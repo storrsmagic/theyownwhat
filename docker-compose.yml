@@ -58,7 +58,11 @@ services:
       - SERPAPI_API_KEY=${SERPAPI_API_KEY}
     networks:
       - default
+
 networks:
   default:
     name: theyownwhat_default
     external: true
+
+volumes:
+  postgres_data:
