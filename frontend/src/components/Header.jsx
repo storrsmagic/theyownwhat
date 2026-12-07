@@ -2,25 +2,8 @@ import React from 'react';
 import { Home, BookOpen, AlertCircle, RefreshCw, Toolbox, LogIn, LayoutDashboard, Database, MessageSquare } from 'lucide-react';
 
 export default function Header({ onHome, onReset, onAbout, OnOpenToolbox, toolboxEnabled, onShowFreshness, onReportIssue }) {
-    const [user, setUser] = React.useState(null);
-
-    React.useEffect(() => {
-        if (toolboxEnabled) {
-            // Only check auth if toolbox is enabled
-            fetch('/api/auth/me')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.authenticated) {
-                        setUser(data.user);
-                    }
-                })
-                .catch(err => console.error("Auth check failed", err));
-        }
-    }, [toolboxEnabled]);
-
-    const handleLogin = () => {
-        window.location.href = '/api/auth/login';
-    };
+    // Auth logic removed to bypass sign-in
+    // const [user, setUser] = React.useState(null);
 
     return (
         <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
@@ -49,7 +32,7 @@ export default function Header({ onHome, onReset, onAbout, OnOpenToolbox, toolbo
                         </button>
                     )}
 
-                    {user ? (
+                    {toolboxEnabled && (
                         <button
                             onClick={OnOpenToolbox}
                             className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-100"
@@ -57,16 +40,6 @@ export default function Header({ onHome, onReset, onAbout, OnOpenToolbox, toolbo
                             <LayoutDashboard className="w-4 h-4" />
                             <span className="hidden sm:inline">Toolbox</span>
                         </button>
-                    ) : (
-                        toolboxEnabled && (
-                            <button
-                                onClick={handleLogin}
-                                className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200"
-                            >
-                                <LogIn className="w-4 h-4" />
-                                <span className="hidden sm:inline">Sign In</span>
-                            </button>
-                        )
                     )}
 
                     {onReset && (

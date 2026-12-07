@@ -707,7 +707,7 @@ function App() {
               animate={{ opacity: 1, x: 0 }}
               className="h-full w-full"
             >
-              <ToolboxDashboard onBack={() => setView('home')} />
+              <ToolboxDashboard onBack={() => setView('home')} toolboxEnabled={toolboxEnabled} />
             </motion.div>
           )}
         </AnimatePresence>

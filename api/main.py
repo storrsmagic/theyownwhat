@@ -60,7 +60,18 @@ def health_check():
     # Check if OpenAI key is present and NOT the placeholder
     ai_key = os.environ.get("OPENAI_API_KEY", "")
     ai_enabled = bool(ai_key and "REPLACE_WITH_API_KEY" not in ai_key)
-    return {"status": "ok", "timestamp": time.time(), "ai_enabled": ai_enabled}
+    
+    # Check if toolbox is enabled (default to True for this branch)
+    # Using 'true', '1', 'yes' as truthy values
+    tb_env = os.environ.get("TOOLBOX_ENABLED", "true").lower() # Default to true
+    toolbox_enabled = True # Force enable for tenant-toolbox branch
+    
+    return {
+        "status": "ok", 
+        "timestamp": time.time(), 
+        "ai_enabled": ai_enabled,
+        "toolbox_enabled": toolbox_enabled
+    }
 
 from api.feedback import router as feedback_router
 app.include_router(feedback_router)
