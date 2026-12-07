@@ -341,7 +341,7 @@ export default function ReviewerReportModal() {
                   <CheckCircle2 size={20} aria-hidden="true" className="text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold">
-                      Report #{submitSuccess.report_id} queued for nightly evaluation
+                      Report #{submitSuccess.report_id} submitted for automated review
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-emerald-900">
                       {submitSuccess.message}
@@ -665,10 +665,10 @@ export default function ReviewerReportModal() {
 
                   <div>
                     <label htmlFor="reviewer-email-input" className="block text-xs font-bold text-slate-700">
-                      Your email (optional — for confirmation)
+                      Your email (optional — to get notified of the result)
                     </label>
                     <span id={emailHintId} className="block text-[11px] text-slate-500 mt-0.5 mb-1">
-                      Format: you@example.com — sends an automatic daily-review confirmation; saved locally.
+                      Format: you@example.com — emails what changed (or why nothing changed) and asks if it looks fixed; saved locally.
                     </span>
                     <input
                       ref={emailInputRef}

@@ -158,9 +158,9 @@ def main():
         from psycopg2.extras import execute_values
         query = """
             UPDATE dc_properties
-            SET year_built = u.year_built,
-                units_res = u.units_res,
-                units_total = u.units_total,
+            SET year_built = u.year_built::int,
+                units_res = u.units_res::int,
+                units_total = u.units_total::int,
                 updated_at = NOW()
             FROM (VALUES %s) AS u(year_built, units_res, units_total, bbl)
             WHERE dc_properties.bbl = u.bbl
@@ -169,7 +169,7 @@ def main():
         chunk_size = 5000
         for i in range(0, len(updates), chunk_size):
             chunk = updates[i:i+chunk_size]
-            execute_values(cur, query, chunk)
+            execute_values(cur, query, chunk, template="(%s::int, %s::int, %s::int, %s::text)")
             conn.commit()
             logger.info(f"  Updated {min(i+chunk_size, len(updates))} properties...")
             

@@ -273,20 +273,25 @@ def unify_nyc_into_ny(conn) -> Dict[str, int]:
         hpd_mail_backfilled = cur.rowcount
 
         # 5. Copy NYC HPD Violations, Litigations, Marshal Evictions, Rent Stabilization & NHPD into ny_bbl_stats
+        cur.execute("ALTER TABLE ny_bbl_stats ADD COLUMN IF NOT EXISTS evictions_last_365d INTEGER DEFAULT 0;")
+        cur.execute("ALTER TABLE nyc_bbl_stats ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;")
+        cur.execute("ALTER TABLE nyc_bbl_stats ADD COLUMN IF NOT EXISTS evictions_last_365d INTEGER DEFAULT 0;")
         cur.execute(
             """
             INSERT INTO ny_bbl_stats (
                 jurisdiction, bbl, violations_total, violations_open, violations_class_c,
-                violations_class_b, violations_class_a, violations_open_c, last_violation_date,
+                violations_class_b, violations_class_a, violations_open_c,
+                violations_last_365d, last_violation_date,
                 litigations_total, litigations_open, litigations_harassment, last_litigation_date,
-                evictions_total, last_eviction_date, is_rent_stabilized, rs_units,
+                evictions_total, evictions_last_365d, last_eviction_date, is_rent_stabilized, rs_units,
                 nhpd_subsidy, nhpd_program, nhpd_expiration, updated_at
             )
             SELECT
                 'ny', s.bbl, s.violations_total, s.violations_open, s.violations_class_c,
-                s.violations_class_b, s.violations_class_a, s.violations_open_c, s.last_violation_date,
+                s.violations_class_b, s.violations_class_a, s.violations_open_c,
+                COALESCE(s.violations_last_365d, 0), s.last_violation_date,
                 s.litigations_total, s.litigations_open, s.litigations_harassment, s.last_litigation_date,
-                s.evictions_total, s.last_eviction_date, s.is_rent_stabilized, s.rs_units,
+                s.evictions_total, COALESCE(s.evictions_last_365d, 0), s.last_eviction_date, s.is_rent_stabilized, s.rs_units,
                 s.nhpd_subsidy, s.nhpd_program, s.nhpd_expiration, NOW()
             FROM nyc_bbl_stats s
             WHERE EXISTS (SELECT 1 FROM ny_properties p WHERE p.bbl = s.bbl)
@@ -297,12 +302,14 @@ def unify_nyc_into_ny(conn) -> Dict[str, int]:
                 violations_class_b = EXCLUDED.violations_class_b,
                 violations_class_a = EXCLUDED.violations_class_a,
                 violations_open_c = EXCLUDED.violations_open_c,
+                violations_last_365d = EXCLUDED.violations_last_365d,
                 last_violation_date = EXCLUDED.last_violation_date,
                 litigations_total = EXCLUDED.litigations_total,
                 litigations_open = EXCLUDED.litigations_open,
                 litigations_harassment = EXCLUDED.litigations_harassment,
                 last_litigation_date = EXCLUDED.last_litigation_date,
                 evictions_total = EXCLUDED.evictions_total,
+                evictions_last_365d = EXCLUDED.evictions_last_365d,
                 last_eviction_date = EXCLUDED.last_eviction_date,
                 is_rent_stabilized = EXCLUDED.is_rent_stabilized,
                 rs_units = EXCLUDED.rs_units,
@@ -467,8 +474,9 @@ def import_ny_spot_extras(conn, parcels_gz: Optional[str], overlays_gz: Optional
 
         reg_rows = []
         contact_rows = []
-        stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "last_v": None})
+        stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "v365": 0, "last_v": None})
         seen_regs = set()
+        cutoff_365 = dt.date.today() - dt.timedelta(days=365)
 
         with gzip.open(overlays_gz, "rt", encoding="utf-8", errors="replace") as gz:
             reader = csv.DictReader(gz)
@@ -509,8 +517,11 @@ def import_ny_spot_extras(conn, parcels_gz: Optional[str], overlays_gz: Optional
                     if any(k in stat_up for k in ("OPEN", "ACTIVE", "VIOLATION", "PENDING", "ISSUED")):
                         st["vo"] += 1
                     vdt = _parse_any_date(r.get("event_date"))
-                    if vdt and (st["last_v"] is None or vdt > st["last_v"]):
-                        st["last_v"] = vdt
+                    if vdt:
+                        if vdt >= cutoff_365:
+                            st["v365"] += 1
+                        if st["last_v"] is None or vdt > st["last_v"]:
+                            st["last_v"] = vdt
 
         with conn.cursor() as cur:
             cur.execute("DELETE FROM ny_hpd_contacts WHERE source_tag = 'SYRACUSE_RENTAL_REGISTRY'")
@@ -556,17 +567,18 @@ def import_ny_spot_extras(conn, parcels_gz: Optional[str], overlays_gz: Optional
                     cur,
                     """
                     INSERT INTO ny_bbl_stats (
-                        jurisdiction, bbl, violations_total, violations_open, last_violation_date, updated_at
+                        jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date, updated_at
                     )
                     VALUES %s
                     ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                         violations_total = EXCLUDED.violations_total,
                         violations_open = EXCLUDED.violations_open,
+                        violations_last_365d = EXCLUDED.violations_last_365d,
                         last_violation_date = COALESCE(EXCLUDED.last_violation_date, ny_bbl_stats.last_violation_date),
                         updated_at = NOW();
                     """,
-                    [("ny", b, s["vt"], s["vo"], s["last_v"]) for b, s in stats.items()],
-                    template="(%s, %s, %s, %s, %s::date, NOW())",
+                    [("ny", b, s["vt"], s["vo"], s["v365"], s["last_v"]) for b, s in stats.items()],
+                    template="(%s, %s, %s, %s, %s, %s::date, NOW())",
                     page_size=2000,
                 )
         conn.commit()

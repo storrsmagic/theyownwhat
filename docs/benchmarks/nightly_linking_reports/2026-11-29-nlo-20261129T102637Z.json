@@ -1,0 +1,1350 @@
+{
+  "run_id": "nlo-20261129T102637Z",
+  "started_at": "2026-11-29T10:26:37Z",
+  "finished_at": "2026-11-29T10:33:29Z",
+  "dry_run": false,
+  "cycle_number": 3,
+  "next_cursor_index": 15,
+  "gemini_primary_model": "gemini-4-neon",
+  "gemini_fallback_model": "gemini-4-hydrogen",
+  "jurisdictions": [
+    "oh",
+    "co",
+    "wi",
+    "ar",
+    "mt"
+  ],
+  "results": [
+    {
+      "jurisdiction": "oh",
+      "label": "Ohio (Cuyahoga / Cleveland)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 10.1,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 1,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 1,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 1.189s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "oh",
+        "props_table": "oh_properties",
+        "nets_table": "oh_networks",
+        "total_parcels": 1870950,
+        "total_networks": 1408613,
+        "multi_entity_networks": 112847,
+        "oc_matched_parcels": 247324,
+        "top_10_networks": [
+          {
+            "network_key": "network_oh_oh-ham-051001130318",
+            "display_name": "VB ELEVEN LLC",
+            "building_count": 3599,
+            "entity_count": 144
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-319125",
+            "display_name": "BVF-V SAW MILL LLC",
+            "building_count": 1618,
+            "entity_count": 52
+          },
+          {
+            "network_key": "network_oh_oh-del-101403",
+            "display_name": "NORTHPARK ENDEAVORS LLC",
+            "building_count": 1502,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-256310",
+            "display_name": "GARDENS OWNER LLC",
+            "building_count": 1398,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_oh_oh-del-100615",
+            "display_name": "ANDREW RESERVE LLC",
+            "building_count": 1195,
+            "entity_count": 42
+          },
+          {
+            "network_key": "network_oh_oh-fra-570-254150",
+            "display_name": "AMH 2015-2 BORROWER LLC",
+            "building_count": 1174,
+            "entity_count": 39
+          },
+          {
+            "network_key": "network_oh_oh-luc-0953761",
+            "display_name": "LARCHMONT TOLEDO LP",
+            "building_count": 1011,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-274119",
+            "display_name": "HOME SFR BORROWER IV LLC",
+            "building_count": 912,
+            "entity_count": 65
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-344498",
+            "display_name": "LC GAHANNA LLC",
+            "building_count": 904,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_oh_oh-fra-040-005710",
+            "display_name": "BAF ASSETS 5 LLC",
+            "building_count": 845,
+            "entity_count": 122
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "oh",
+        "props_table": "oh_properties",
+        "nets_table": "oh_networks",
+        "total_parcels": 1870950,
+        "total_networks": 1408613,
+        "multi_entity_networks": 112847,
+        "oc_matched_parcels": 247324,
+        "top_10_networks": [
+          {
+            "network_key": "network_oh_oh-ham-051001130318",
+            "display_name": "VB ELEVEN LLC",
+            "building_count": 3599,
+            "entity_count": 144
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-319125",
+            "display_name": "BVF-V SAW MILL LLC",
+            "building_count": 1618,
+            "entity_count": 52
+          },
+          {
+            "network_key": "network_oh_oh-del-101403",
+            "display_name": "NORTHPARK ENDEAVORS LLC",
+            "building_count": 1502,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-256310",
+            "display_name": "GARDENS OWNER LLC",
+            "building_count": 1398,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_oh_oh-del-100615",
+            "display_name": "ANDREW RESERVE LLC",
+            "building_count": 1195,
+            "entity_count": 42
+          },
+          {
+            "network_key": "network_oh_oh-fra-570-254150",
+            "display_name": "AMH 2015-2 BORROWER LLC",
+            "building_count": 1174,
+            "entity_count": 39
+          },
+          {
+            "network_key": "network_oh_oh-luc-0953761",
+            "display_name": "LARCHMONT TOLEDO LP",
+            "building_count": 1011,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-274119",
+            "display_name": "HOME SFR BORROWER IV LLC",
+            "building_count": 912,
+            "entity_count": 65
+          },
+          {
+            "network_key": "network_oh_oh-fra-010-344498",
+            "display_name": "LC GAHANNA LLC",
+            "building_count": 904,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_oh_oh-fra-040-005710",
+            "display_name": "BAF ASSETS 5 LLC",
+            "building_count": 845,
+            "entity_count": 122
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "oh_properties": {
+            "total_mb": 1381.3,
+            "live_tuples": 1871636,
+            "dead_tuples": 60554,
+            "dead_ratio": 0.032,
+            "seq_scans": 342,
+            "idx_scans": 2208156,
+            "analyze_age_days": 8.8
+          },
+          "oh_networks": {
+            "total_mb": 1934.8,
+            "live_tuples": 1408041,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 768,
+            "idx_scans": 5502689,
+            "analyze_age_days": 8.7
+          }
+        },
+        "actions_taken": [
+          "ANALYZE oh_properties (dead_ratio=3.24%, elapsed=0.43s)",
+          "ANALYZE oh_networks (dead_ratio=0.00%, elapsed=0.59s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Ohio's entity resolution covers 1,870,950 parcels resolved into 1,408,613 networks (112,847 multi-entity; 247,324 OpenCorporates-matched parcels, or 13.2%) and exhibits strong linking hygiene across deterministic checks, with zero detected dispersed hairballs, emerging third-party hubs, falsely blacklisted HQs, or missed series siblings. However, one clear false-positive cluster merges 508 privacy-redacted parcels under 'Name withheld by request.' into a single Stark County network (network_oh_oh-stk-9502961), and network keys across Hamilton, Franklin, Delaware, Lucas, and Stark counties show the jurisdiction spans multiple Ohio counties rather than only the 'Cuyahoga / Cleveland' label. Database telemetry also flags a disproportionately large oh_networks table (1,934.8 MB) experiencing 768 sequential scans.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Potentially unlinked sibling SPEs around high-building-count single-entity networks",
+              "evidence": "Three top-10 networks hold very large building counts with only 1\u20132 entities\u2014GARDENS OWNER LLC (1,398 buildings, 1 entity), LARCHMONT TOLEDO LP (1,011 buildings, 1 entity), and LC GAHANNA LLC (904 buildings, 2 entities)\u2014while overall OpenCorporates parcel match coverage is 13.2% (247,324 of 1,870,950 parcels). If single-purpose LLCs/LPs use property-level mailing addresses or lack business-registry matches, sister Ohio entities under common officers or sponsors may remain isolated.",
+              "recommended_logic_change": "Measure OpenCorporates/Ohio Secretary of State match rates specifically on parcels carrying corporate suffixes (LLC, LP, LTD, INC, CORP, TRUST) rather than all parcels, and audit high-building-count 1\u20132 entity commercial networks for missing statutory-agent, organizer, or officer links within Ohio.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Cross-county normalization drift within Ohio's multi-county parcel feed",
+              "evidence": "Top networks and placeholder findings contain county-prefixed keys across multiple Ohio counties (oh-ham, oh-fra, oh-del, oh-luc, oh-stk) despite the jurisdiction label 'Ohio (Cuyahoga / Cleveland)', and raw owner strings retain county-specific punctuation such as trailing periods ('Name withheld by request.'). Divergent county auditor formatting rules (truncation limits, punctuation, suite formatting, or name order) can fragment a single Ohio landlord's holdings across counties into separate networks.",
+              "recommended_logic_change": "Audit county-by-county normalization consistency across all ingested Ohio counties (standardizing punctuation stripping, directional/unit tokens, and truncation-tolerant matching against Ohio business registry names) and update the jurisdiction label metadata to accurately reflect multi-county Ohio coverage.",
+              "confidence": "low"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "network_oh_oh-stk-9502961 ('Name withheld by request.')",
+              "evidence": "Deterministic placeholder auditing flagged network_oh_oh-stk-9502961 with display name 'Name withheld by request.' (normalized 'NAME WITHHELD BY REQUEST') grouping 508 buildings. Identical statutory privacy-redaction text from county auditor records is causing unrelated redacted property owners to be falsely merged into a single network.",
+              "recommended_fix": "Add 'NAME WITHHELD BY REQUEST' and pattern-based redaction phrases (e.g., regex matching WITHHELD, REDACTED, CONFIDENTIAL, PUBLIC RECORD EXEMPT, UNDISCLOSED) after punctuation stripping to the non-linkable placeholder blocklist so redacted parcels remain isolated singletons, and scan all Ohio county parcel feeds for localized redaction strings.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "Unflagged county-specific redaction or generic placeholder strings across other Ohio counties",
+              "evidence": "The presence of a 508-building Stark County redaction network ('Name withheld by request.') with trailing punctuation indicates that placeholder filtering did not generalize to county-specific phrasing. Other Ohio counties in the same multi-county table (oh-ham, oh-fra, oh-del, oh-luc, etc.) may use distinct privacy or unknown-owner strings not caught by exact-match rules.",
+              "recommended_fix": "Run a frequency query over normalized owner names in oh_properties that lack corporate suffixes and exceed a small parcel count threshold, manually reviewing top non-corporate strings to expand Ohio's regex-based placeholder exclusion list.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "oh_networks query serving and storage layout",
+              "bottleneck": "oh_networks consumes 1,934.8 MB for 1,408,041 rows (~1.44 KB/row including indexes)\u2014larger than oh_properties (1,381.3 MB for 1,871,636 rows)\u2014and incurred 768 sequential scans, indicating expensive full-table scans and high per-row or index storage overhead across a table where ~92% of rows are single-entity networks.",
+              "optimization": "Identify queries causing the 768 sequential scans via pg_stat_statements/EXPLAIN ANALYZE and add targeted partial or expression indexes (such as partial indexes on multi-entity networks or high building_count networks, and normalized display_name indexes); inspect pg_relation_size vs. pg_indexes_size to eliminate redundant indexes or bloated JSON/text columns on singleton networks."
+            },
+            {
+              "step": "oh_properties batch linking and audit scans",
+              "bottleneck": "oh_properties experienced 342 sequential scans across 1,381.3 MB (1,871,636 live tuples) alongside 60,554 dead tuples (3.24% dead ratio), pointing to unindexed full-table filters during linking/audit passes and in-place row updates.",
+              "optimization": "Add covering or partial indexes aligned with recurring batch predicates (e.g., network_key, OC-match status on corporate-suffixed owners, and normalized address/owner keys) to convert sequential scans to index scans, and vacuum/cluster after large backfill updates."
+            },
+            {
+              "step": "Post-ETL planner statistics maintenance",
+              "bottleneck": "Both oh_properties (8.8 days) and oh_networks (8.7 days) accumulated nearly 9 days of stale statistics before the audit triggered ANALYZE, even though ANALYZE completed in 0.43s and 0.59s respectively.",
+              "optimization": "Append explicit ANALYZE oh_properties and ANALYZE oh_networks commands to the end of every Ohio ingest and network-rebuild pipeline job (~1.0s total cost) so the Postgres planner immediately reflects updated row distributions."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Maintain a punctuation-insensitive, regex-based placeholder and statutory privacy-redaction blocklist (covering variants of WITHHELD, REDACTED, CONFIDENTIAL, EXEMPT, and UNKNOWN) applied before exact-name grouping, and audit high-parcel non-corporate owner strings whenever a new county feed is onboarded.",
+            "Track OpenCorporates and Secretary of State match coverage specifically for corporate/trust-suffixed parcels alongside total parcel match rates so large volumes of residential individual owners do not obscure commercial linking gaps.",
+            "Standardize per-county owner and address formatting rules before entity resolution inside multi-county state schemas, and derive jurisdiction display labels programmatically from ingested county metadata to prevent stale or overly narrow labels.",
+            "Execute ANALYZE automatically at the end of every parcel-ingestion and network-rebuild job and use partial indexes targeting multi-entity networks to control table/index bloat and avoid repeated sequential scans on large network tables."
+          ]
+        },
+        "elapsed_s": 65.41
+      },
+      "rebuilt": false,
+      "elapsed_s": 79.99,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "co",
+      "label": "Colorado (Statewide)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 11.19,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 3
+          },
+          "candidate_rule_count": 1,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 0.635s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "co",
+        "props_table": "co_properties",
+        "nets_table": "co_networks",
+        "total_parcels": 1704979,
+        "total_networks": 1277787,
+        "multi_entity_networks": 133691,
+        "oc_matched_parcels": 158915,
+        "top_10_networks": [
+          {
+            "network_key": "network_co_co049-119112105001",
+            "display_name": "TAYLOR MORRISON OF COLORADO INC",
+            "building_count": 2166,
+            "entity_count": 55
+          },
+          {
+            "network_key": "network_co_co001-0157132313024",
+            "display_name": "CSH PROPERTY ONE LLC",
+            "building_count": 1897,
+            "entity_count": 41
+          },
+          {
+            "network_key": "network_co_co123-146704114016",
+            "display_name": "TOLL WEST INC",
+            "building_count": 1821,
+            "entity_count": 26
+          },
+          {
+            "network_key": "network_co_co014-157331319033",
+            "display_name": "DFC WATERFIELD LLC",
+            "building_count": 1741,
+            "entity_count": 48
+          },
+          {
+            "network_key": "network_co_co005-1977-16-1-04-007",
+            "display_name": "MELODY HOMES INC",
+            "building_count": 1543,
+            "entity_count": 32
+          },
+          {
+            "network_key": "network_co_co031-0023422005000",
+            "display_name": "SFR BORROWER 2021-2 LLC",
+            "building_count": 1476,
+            "entity_count": 104
+          },
+          {
+            "network_key": "network_co_co035-234905414044",
+            "display_name": "RICHMOND AMERICAN HOMES OF COLORADO INC",
+            "building_count": 1446,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_co_co123-147104212024",
+            "display_name": "CENTURY LAND HOLDINGS LLC",
+            "building_count": 1410,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_co_co001-0157302402054",
+            "display_name": "MERITAGE HOMES OF COLORADO INC",
+            "building_count": 1110,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_co_co123-120735147003",
+            "display_name": "KB HOME COLORADO INC",
+            "building_count": 1056,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "co",
+        "props_table": "co_properties",
+        "nets_table": "co_networks",
+        "total_parcels": 1704979,
+        "total_networks": 1277787,
+        "multi_entity_networks": 133691,
+        "oc_matched_parcels": 158915,
+        "top_10_networks": [
+          {
+            "network_key": "network_co_co049-119112105001",
+            "display_name": "TAYLOR MORRISON OF COLORADO INC",
+            "building_count": 2166,
+            "entity_count": 55
+          },
+          {
+            "network_key": "network_co_co001-0157132313024",
+            "display_name": "CSH PROPERTY ONE LLC",
+            "building_count": 1897,
+            "entity_count": 41
+          },
+          {
+            "network_key": "network_co_co123-146704114016",
+            "display_name": "TOLL WEST INC",
+            "building_count": 1821,
+            "entity_count": 26
+          },
+          {
+            "network_key": "network_co_co014-157331319033",
+            "display_name": "DFC WATERFIELD LLC",
+            "building_count": 1741,
+            "entity_count": 48
+          },
+          {
+            "network_key": "network_co_co005-1977-16-1-04-007",
+            "display_name": "MELODY HOMES INC",
+            "building_count": 1543,
+            "entity_count": 32
+          },
+          {
+            "network_key": "network_co_co031-0023422005000",
+            "display_name": "SFR BORROWER 2021-2 LLC",
+            "building_count": 1476,
+            "entity_count": 104
+          },
+          {
+            "network_key": "network_co_co035-234905414044",
+            "display_name": "RICHMOND AMERICAN HOMES OF COLORADO INC",
+            "building_count": 1446,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_co_co123-147104212024",
+            "display_name": "CENTURY LAND HOLDINGS LLC",
+            "building_count": 1410,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_co_co001-0157302402054",
+            "display_name": "MERITAGE HOMES OF COLORADO INC",
+            "building_count": 1110,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_co_co123-120735147003",
+            "display_name": "KB HOME COLORADO INC",
+            "building_count": 1056,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "co_properties": {
+            "total_mb": 1304.7,
+            "live_tuples": 1710675,
+            "dead_tuples": 209533,
+            "dead_ratio": 0.122,
+            "seq_scans": 367,
+            "idx_scans": 121301,
+            "analyze_age_days": 8.0
+          },
+          "co_networks": {
+            "total_mb": 1660.9,
+            "live_tuples": 1277591,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 1368,
+            "idx_scans": 6379041,
+            "analyze_age_days": 9.0
+          }
+        },
+        "actions_taken": [
+          "ANALYZE co_properties (dead_ratio=12.25%, elapsed=0.36s)",
+          "ANALYZE co_networks (dead_ratio=0.00%, elapsed=0.58s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Colorado's statewide entity-resolution pipeline (1,704,979 parcels across 1,277,787 networks and 133,691 multi-entity networks) shows strong structural hygiene, with zero detected dispersed hairballs, placeholder networks, missed business abbreviations, unlinked series siblings, or falsely blacklisted cohesive HQs. The primary accuracy risk is three emerging third-party mailing hubs\u2014one Berthoud PO Box marked auto-fixable and two suite/suite-less variants of the same Aspen address (730 East Durant Avenue) left un-remediated\u2014while OpenCorporates matching covers 9.3% of total parcels (158,915) and warrants verification on large 1-to-3-entity homebuilder networks. On the database side, co_properties carried a 12.25% dead-tuple ratio and co_networks logged 1,368 sequential scans on a 1.66 GB footprint prior to the audit's ANALYZE run.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Potential unlinked subsidiary or land-holding LLCs behind low-entity-count top homebuilder networks",
+              "evidence": "OpenCorporates matching covers 158,915 of 1,704,979 parcels (9.3%). Within the top 10 networks, CENTURY LAND HOLDINGS LLC (1,410 buildings, 1 entity), KB HOME COLORADO INC (1,056 buildings, 1 entity), RICHMOND AMERICAN HOMES OF COLORADO INC (1,446 buildings, 2 entities), and MERITAGE HOMES OF COLORADO INC (1,110 buildings, 3 entities) show far fewer linked entities than peer large-volume networks such as TAYLOR MORRISON OF COLORADO INC (2,166 buildings, 55 entities), DFC WATERFIELD LLC (1,741 buildings, 48 entities), and SFR BORROWER 2021-2 LLC (1,476 buildings, 104 entities).",
+              "recommended_logic_change": "Audit unmatched corporate/LLC parcel owner names in Colorado against the state business registry to measure match coverage specifically on non-individual owners (excluding residential individuals), and verify whether these 1-to-3-entity homebuilder networks genuinely hold all Colorado parcels directly or have unmatched LLC/LP land-bank affiliates dropped due to county-level name truncation or foreign-entity registration naming variants.",
+              "confidence": "low"
+            },
+            {
+              "title": "Risk of over-broad coarse-address suppression masking cohesive tenants at multi-suite buildings",
+              "evidence": "730 EAST DURANT AVENUE ASPEN CO appears as two separate emerging hub entries\u2014one with suite '#200' (40 parcels, 15 owner families, 7 disjoint external OC HQs) and one without a suite (24 parcels, 11 owner families, 6 disjoint external OC HQs). Inconsistent suite capture in raw assessor mailing addresses can both mix unrelated tenants and cause a blunt building-wide block to sever legitimate same-family links if other suites house cohesive owners.",
+              "recommended_logic_change": "When excluding dispersed multi-tenant commercial addresses from address-only linking, retain non-address corporate-registry linking edges (shared principals/officers or identical external OC HQs) and preserve distinct suite-level matching where a specific suite exhibits high owner-family cohesion and shared corporate control.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "PO BOX 1020 BERTHOUD CO (PO BOX 1020 BERTHOUD CO 80513)",
+              "evidence": "Flagged in emerging_third_party_hubs with 17 parcels spanning 16 distinct owner families (top_family_share=0.062) and 13 disjoint external OpenCorporates HQs, and marked auto_fixable=true. This high dispersion with nearly one distinct owner family per parcel indicates a shared third-party PO Box rather than a cohesive landlord.",
+              "recommended_fix": "Execute the automated exclusion of PO BOX 1020 BERTHOUD CO from address-only network merging while continuing to allow links supported by verified shared corporate officers or identical external OpenCorporates HQs.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "730 EAST DURANT AVENUE ASPEN CO (730 E DURANT AVE #200 ASPEN CO 81611 and 730 E DURANT AVE ASPEN CO 81611)",
+              "evidence": "Two emerging_third_party_hubs entries map to the same coarse address: '#200' spans 40 parcels across 15 distinct owner families (top_family_share=0.067, 7 disjoint external OC HQs) and the suite-less variant spans 24 parcels across 11 distinct owner families (top_family_share=0.091, 6 disjoint external OC HQs). Both are marked auto_fixable=false, leaving up to 64 parcels vulnerable to false co-linking through an apparent shared Aspen office/service address.",
+              "recommended_fix": "Block address-only linking at both 730 E DURANT AVE #200 ASPEN CO and the suite-less 730 E DURANT AVE ASPEN CO variant unless entities share verified corporate officers/principals or a common external OC HQ, and update the auto-fix criteria to evaluate combined coarse-address dispersion across suite and suite-less records.",
+              "confidence": "high"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Post-ingest and post-rebuild table maintenance on co_properties",
+              "bottleneck": "co_properties (1,304.7 MB, 1,710,675 live tuples) accumulated 209,533 dead tuples (dead_ratio=12.25%) and had 8.0-day-old planner statistics. The audit's ANALYZE refreshed statistics in 0.36s, but ANALYZE alone does not reclaim dead tuples or refresh visibility maps.",
+              "optimization": "Run VACUUM (ANALYZE) co_properties immediately after statewide parcel refresh/linking batches and lower the table-level autovacuum_vacuum_scale_factor (e.g., to 0.05) so dead tuple bloat is reclaimed well before reaching double-digit percentages."
+            },
+            {
+              "step": "Query execution and indexing on co_networks",
+              "bottleneck": "co_networks (1,660.9 MB, 1,277,591 live tuples) experienced 1,368 sequential scans (nearly 4x the 367 on co_properties) alongside 6,379,041 index scans, and had 9.0-day-old planner statistics before the audit's ANALYZE (0.58s). Sequential scans over a 1.66 GB table generate heavy repeated I/O.",
+              "optimization": "Profile queries causing sequential scans on co_networks via pg_stat_statements (such as unindexed search, sort, or audit-aggregation filters), add targeted B-tree or trigram/GIN indexes for those predicates, and trigger ANALYZE co_networks automatically at the end of every network-rebuild job."
+            },
+            {
+              "step": "Emerging third-party hub classification and auto-remediation",
+              "bottleneck": "Splitting raw variants with and without suite numbers ('#200' vs. no suite) at 730 EAST DURANT AVENUE ASPEN CO kept both entries at auto_fixable=false despite high combined parcel volume (64) and severe owner-family/external-HQ dispersion, pushing avoidable manual triage into the audit cycle.",
+              "optimization": "Add a coarse-address aggregation pass to the emerging-hub detector that evaluates combined distinct owner families, top_family_share, and deduplicated disjoint external OC HQs across suite and suite-less variants of the same address_coarse so multi-variant hubs qualify for automated address-only suppression."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Score emerging third-party hub dispersion at both the suite-normalized and coarse-building address levels so inconsistent county assessor suite capture (e.g., '#200' present on some parcels and omitted on others) does not split a dispersed commercial hub below auto-remediation thresholds.",
+            "Suppress dispersed commercial addresses and PO Boxes strictly for address-only merging rather than hard-blocking all entity links at the address, preserving corporate-registry links backed by shared officers or common external HQs.",
+            "Track OpenCorporates match rates specifically against corporate/LLC/trust parcels in addition to total parcels, enabling faster differentiation between genuinely centralized direct landholdings and registry-matching gaps.",
+            "Embed automated VACUUM ANALYZE steps into the end of bulk statewide ingest and network-rebuild pipelines, and monitor sequential-scan counts on multi-gigabyte network tables to catch unindexed audit or application queries early."
+          ]
+        },
+        "elapsed_s": 64.47
+      },
+      "rebuilt": false,
+      "elapsed_s": 79.73,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "wi",
+      "label": "Wisconsin (Statewide)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 7.81,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "wi",
+        "props_table": "wi_properties",
+        "nets_table": "wi_networks",
+        "total_parcels": 2197909,
+        "total_networks": 1714061,
+        "multi_entity_networks": 133252,
+        "oc_matched_parcels": 158962,
+        "top_10_networks": [
+          {
+            "network_key": "network_wi_wi-0793881642100",
+            "display_name": "BERRADA PROPERTIES 100, LLC",
+            "building_count": 773,
+            "entity_count": 171
+          },
+          {
+            "network_key": "network_wi_wi-0796010324000",
+            "display_name": "VB ONE LLC",
+            "building_count": 727,
+            "entity_count": 17
+          },
+          {
+            "network_key": "network_wi_wi-13980903500000",
+            "display_name": "TE I LLC",
+            "building_count": 351,
+            "entity_count": 60
+          },
+          {
+            "network_key": "network_wi_wi-055016-0513-3621-071",
+            "display_name": "FT. ATKINSON LLC",
+            "building_count": 326,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_wi_wi-087324066301",
+            "display_name": "PLOVER HOLDINGS I LLC BWF PROPERTIES LLC",
+            "building_count": 282,
+            "entity_count": 147
+          },
+          {
+            "network_key": "network_wi_wi-13980800130000",
+            "display_name": "TITAN 2019 LLC",
+            "building_count": 279,
+            "entity_count": 52
+          },
+          {
+            "network_key": "network_wi_wi-07319228083240995",
+            "display_name": "ABC RENTALS LLC",
+            "building_count": 274,
+            "entity_count": 66
+          },
+          {
+            "network_key": "network_wi_wi-0793480749000",
+            "display_name": "RESIDENTIAL PROPERTIES RESOU",
+            "building_count": 258,
+            "entity_count": 19
+          },
+          {
+            "network_key": "network_wi_wi-133nbc_1246051",
+            "display_name": "CLOVER MEADOWS APARTMENTS LLC",
+            "building_count": 256,
+            "entity_count": 164
+          },
+          {
+            "network_key": "network_wi_wi-133delc0742027",
+            "display_name": "PINEWOOD CREEK APARTMENTS LLC",
+            "building_count": 237,
+            "entity_count": 9
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "wi",
+        "props_table": "wi_properties",
+        "nets_table": "wi_networks",
+        "total_parcels": 2197909,
+        "total_networks": 1714061,
+        "multi_entity_networks": 133252,
+        "oc_matched_parcels": 158962,
+        "top_10_networks": [
+          {
+            "network_key": "network_wi_wi-0793881642100",
+            "display_name": "BERRADA PROPERTIES 100, LLC",
+            "building_count": 773,
+            "entity_count": 171
+          },
+          {
+            "network_key": "network_wi_wi-0796010324000",
+            "display_name": "VB ONE LLC",
+            "building_count": 727,
+            "entity_count": 17
+          },
+          {
+            "network_key": "network_wi_wi-13980903500000",
+            "display_name": "TE I LLC",
+            "building_count": 351,
+            "entity_count": 60
+          },
+          {
+            "network_key": "network_wi_wi-055016-0513-3621-071",
+            "display_name": "FT. ATKINSON LLC",
+            "building_count": 326,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_wi_wi-087324066301",
+            "display_name": "PLOVER HOLDINGS I LLC BWF PROPERTIES LLC",
+            "building_count": 282,
+            "entity_count": 147
+          },
+          {
+            "network_key": "network_wi_wi-13980800130000",
+            "display_name": "TITAN 2019 LLC",
+            "building_count": 279,
+            "entity_count": 52
+          },
+          {
+            "network_key": "network_wi_wi-07319228083240995",
+            "display_name": "ABC RENTALS LLC",
+            "building_count": 274,
+            "entity_count": 66
+          },
+          {
+            "network_key": "network_wi_wi-0793480749000",
+            "display_name": "RESIDENTIAL PROPERTIES RESOU",
+            "building_count": 258,
+            "entity_count": 19
+          },
+          {
+            "network_key": "network_wi_wi-133nbc_1246051",
+            "display_name": "CLOVER MEADOWS APARTMENTS LLC",
+            "building_count": 256,
+            "entity_count": 164
+          },
+          {
+            "network_key": "network_wi_wi-133delc0742027",
+            "display_name": "PINEWOOD CREEK APARTMENTS LLC",
+            "building_count": 237,
+            "entity_count": 9
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "wi_properties": {
+            "total_mb": 1521.9,
+            "live_tuples": 2199543,
+            "dead_tuples": 322089,
+            "dead_ratio": 0.146,
+            "seq_scans": 588,
+            "idx_scans": 21042,
+            "analyze_age_days": 4.2
+          },
+          "wi_networks": {
+            "total_mb": 2257.9,
+            "live_tuples": 1714025,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 880,
+            "idx_scans": 6850749,
+            "analyze_age_days": 9.0
+          }
+        },
+        "actions_taken": [
+          "ANALYZE wi_properties (dead_ratio=14.64%, elapsed=0.42s)",
+          "ANALYZE wi_networks (dead_ratio=0.00%, elapsed=0.62s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Wisconsin's statewide dataset links 2,197,909 parcels into 1,714,061 networks (133,252 multi-entity networks), with 158,962 parcels (7.2%) matched to business registry records. Although all eight deterministic audit checks returned zero findings, inspecting the top-10 networks surfaces concrete parcel-string hygiene gaps\u2014including fixed-width name truncation and concatenated dual-LLC owner strings\u2014as well as several high entity-to-building-ratio clusters whose structural cohesion cannot be confirmed from summary counts alone. On the database side, both core tables show hundreds of sequential scans and wi_properties retains 14.6% dead-tuple bloat despite a recent ANALYZE.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Fixed-width owner-name truncation blocking exact registry matching",
+              "evidence": "Top-10 network network_wi_wi-0793480749000 displays 'RESIDENTIAL PROPERTIES RESOU' (28 characters, cut off mid-word with no legal suffix), and statewide oc_matched_parcels covers only 158,962 of 2,197,909 parcels (7.2%).",
+              "recommended_logic_change": "Detect parcel owner strings that hit common county fixed-width field lengths (e.g., 28-30 characters) without a trailing legal suffix and run prefix-based matching against Wisconsin business registry names strictly gated by matching normalized mailing street address or ZIP code.",
+              "confidence": "high"
+            },
+            {
+              "title": "Concatenated multi-entity owner strings splitting registry matches and entity resolution",
+              "evidence": "Top-10 network network_wi_wi-087324066301 displays 'PLOVER HOLDINGS I LLC BWF PROPERTIES LLC', showing two distinct LLC names merged into a single unsplit owner string.",
+              "recommended_logic_change": "Tokenize raw owner strings on internal legal-entity suffix boundaries (such as LLC, INC, LP, LLP followed by additional entity tokens) prior to Wisconsin registry lookup so each co-owner resolves independently while preserving a co-ownership edge between them.",
+              "confidence": "high"
+            },
+            {
+              "title": "Punctuation, abbreviation, and series-LLC variants potentially under-captured by silent deterministic probes",
+              "evidence": "Top-10 names mix punctuation and abbreviation styles ('BERRADA PROPERTIES 100, LLC', 'FT. ATKINSON LLC', 'TE I LLC', 'TITAN 2019 LLC'), yet missed_oc_business_abbrevs, unlinked_series_siblings, and missed_same_zip_hq_aliases all returned empty arrays across 2,197,909 parcels.",
+              "recommended_logic_change": "Verify that Wisconsin's statewide normalization strips pre-suffix commas ('100, LLC' vs '100 LLC'), standardizes geographic abbreviations ('FT.' vs 'FORT'), and confirms deterministic probe queries actually execute against populated Wisconsin columns rather than silently returning empty due to null fields or low registry coverage.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "network_wi_wi-133nbc_1246051 (CLOVER MEADOWS APARTMENTS LLC)",
+              "evidence": "Contains 164 entities across 256 buildings (~0.64 entities per building, or 1.56 buildings per entity)\u2014a markedly higher entity-to-building ratio than peers such as VB ONE LLC (17 entities / 727 buildings) or PINEWOOD CREEK APARTMENTS LLC (9 entities / 237 buildings)\u2014while dispersed_hairballs and emerging_third_party_hubs returned empty.",
+              "recommended_fix": "Audit officer overlap, principal HQ address cohesion, and entity-name diversity across all 164 entities in this component to distinguish a cohesive single-asset-LLC landlord from a shared property manager, law office, or tax-billing hub, without imposing any arbitrary entity-count cap.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "network_wi_wi-087324066301 (PLOVER HOLDINGS I LLC BWF PROPERTIES LLC)",
+              "evidence": "Contains 147 entities across 282 buildings (~0.52 entities per building) with a concatenated dual-LLC display name, indicating multi-entity owner strings or joint-venture co-listings that can act as transitive bridges between otherwise distinct ownership groups.",
+              "recommended_fix": "Inspect the linking edge types inside this network (shared mailing address vs. shared officer vs. concatenated co-owner text) to verify whether a third-party servicer address or an unsplit joint-owner string is chaining unrelated LLC portfolios together.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "Statewide deterministic dispersion and placeholder probes (all empty)",
+              "evidence": "dispersed_hairballs, emerging_third_party_hubs, and placeholder_networks all returned zero items across 133,252 multi-entity networks and 2,197,909 parcels, while only 7.2% of parcels have registry matches.",
+              "recommended_fix": "Validate the SQL thresholds and join requirements of the false-positive probes on Wisconsin data to ensure low registry-match density is not preventing detection of shared mailing-address hubs or county placeholder owner strings.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "wi_properties table vacuuming and dead-tuple reclamation",
+              "bottleneck": "wi_properties (1521.9 MB, 2,199,543 live tuples) has 322,089 dead tuples (14.6% dead_ratio), and the maintenance action only ran ANALYZE (0.42s), which updates statistics without reclaiming dead tuple bloat.",
+              "optimization": "Run VACUUM (ANALYZE) on wi_properties after bulk parcel refreshes and lower autovacuum_vacuum_scale_factor (for example to 0.05) on wi_properties so dead heap tuples are reclaimed automatically before degrading scan I/O."
+            },
+            {
+              "step": "wi_networks storage footprint and sequential scan reduction",
+              "bottleneck": "wi_networks consumes 2257.9 MB for 1,714,025 rows (~1.32 KB/row, larger than the 2.20M-row wi_properties table) and recorded 880 sequential scans (alongside 588 sequential scans on wi_properties).",
+              "optimization": "Profile queries triggering sequential scans on wi_networks and wi_properties via pg_stat_statements and EXPLAIN to add missing B-tree or GIN indexes on frequent filter/join keys, and inspect wi_networks for bloated indexes or oversized denormalized columns/JSON payloads."
+            },
+            {
+              "step": "Post-ETL statistics freshness and count alignment",
+              "bottleneck": "wi_networks had an analyze_age_days of 9.0 days prior to the audit run (4.2 days on wi_properties), and pg_stat_user_tables live-tuple estimates slightly diverge from metrics_summary totals (2,199,543 vs 2,197,909 properties; 1,714,025 vs 1,714,061 networks).",
+              "optimization": "Include an explicit VACUUM ANALYZE step for both wi_properties and wi_networks at the end of every Wisconsin ETL and network-rebuild pipeline run so query planner statistics stay current immediately after data loads."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Account for fixed-width county parcel owner-name truncation (typically 28-30 characters) using address-constrained prefix matching against local business registries rather than relying solely on exact normalized name equality.",
+            "Pre-split concatenated multi-entity owner strings on internal legal-suffix boundaries (LLC, INC, LP, LLP) before registry matching so co-owning entities resolve accurately and network display names remain clean.",
+            "Treat completely empty deterministic audit arrays on multi-million-parcel datasets as a signal to verify probe query execution and coverage\u2014particularly when business-registry match rates are under 10%\u2014rather than assuming zero linking errors.",
+            "Pair post-build ANALYZE with VACUUM and tuned autovacuum thresholds on high-churn parcel tables exceeding 10% dead tuples, and regularly audit sequential scans on multi-gigabyte network summary tables."
+          ]
+        },
+        "elapsed_s": 54.56
+      },
+      "rebuilt": false,
+      "elapsed_s": 66.06,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "ar",
+      "label": "Arkansas (Statewide)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 3.64,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "ar",
+        "props_table": "ar_properties",
+        "nets_table": "ar_networks",
+        "total_parcels": 2139431,
+        "total_networks": 1232987,
+        "multi_entity_networks": 56004,
+        "oc_matched_parcels": 225827,
+        "top_10_networks": [
+          {
+            "network_key": "network_ar_049-420-22012-000",
+            "display_name": "LAND OF LAND INC",
+            "building_count": 1396,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_031-01-144094-00600",
+            "display_name": "HOLDEN CONNER LAND III LLC",
+            "building_count": 985,
+            "entity_count": 27
+          },
+          {
+            "network_key": "network_ar_051-200-14859-047-000",
+            "display_name": "OMNI HOME BUILDERS AT DIAMONDHEAD RESORT",
+            "building_count": 931,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_007-22-01243-000",
+            "display_name": "SCHUBER MITCHELL HOMES LLC",
+            "building_count": 765,
+            "entity_count": 4
+          },
+          {
+            "network_key": "network_ar_145-004-00812-620",
+            "display_name": "LITTLE ROCK LD LLC",
+            "building_count": 735,
+            "entity_count": 8
+          },
+          {
+            "network_key": "network_ar_045-740-00978-095",
+            "display_name": "NEXPOINT SFR SPE 1 LLC",
+            "building_count": 689,
+            "entity_count": 38
+          },
+          {
+            "network_key": "network_ar_043-001-09070-001",
+            "display_name": "BAVARIAN TIMBER 2015 LLC",
+            "building_count": 643,
+            "entity_count": 23
+          },
+          {
+            "network_key": "network_ar_049-385-20779-000",
+            "display_name": "CHEROKEE VILLAGE PROPERTY 22 LLC",
+            "building_count": 620,
+            "entity_count": 4
+          },
+          {
+            "network_key": "network_ar_059-633-19067-001",
+            "display_name": "OMNI HOME BUILDERS AT",
+            "building_count": 607,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_135-364-00015-000",
+            "display_name": "GOINS DUSTIN & CARRIE",
+            "building_count": 606,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "ar",
+        "props_table": "ar_properties",
+        "nets_table": "ar_networks",
+        "total_parcels": 2139431,
+        "total_networks": 1232987,
+        "multi_entity_networks": 56004,
+        "oc_matched_parcels": 225827,
+        "top_10_networks": [
+          {
+            "network_key": "network_ar_049-420-22012-000",
+            "display_name": "LAND OF LAND INC",
+            "building_count": 1396,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_031-01-144094-00600",
+            "display_name": "HOLDEN CONNER LAND III LLC",
+            "building_count": 985,
+            "entity_count": 27
+          },
+          {
+            "network_key": "network_ar_051-200-14859-047-000",
+            "display_name": "OMNI HOME BUILDERS AT DIAMONDHEAD RESORT",
+            "building_count": 931,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_007-22-01243-000",
+            "display_name": "SCHUBER MITCHELL HOMES LLC",
+            "building_count": 765,
+            "entity_count": 4
+          },
+          {
+            "network_key": "network_ar_145-004-00812-620",
+            "display_name": "LITTLE ROCK LD LLC",
+            "building_count": 735,
+            "entity_count": 8
+          },
+          {
+            "network_key": "network_ar_045-740-00978-095",
+            "display_name": "NEXPOINT SFR SPE 1 LLC",
+            "building_count": 689,
+            "entity_count": 38
+          },
+          {
+            "network_key": "network_ar_043-001-09070-001",
+            "display_name": "BAVARIAN TIMBER 2015 LLC",
+            "building_count": 643,
+            "entity_count": 23
+          },
+          {
+            "network_key": "network_ar_049-385-20779-000",
+            "display_name": "CHEROKEE VILLAGE PROPERTY 22 LLC",
+            "building_count": 620,
+            "entity_count": 4
+          },
+          {
+            "network_key": "network_ar_059-633-19067-001",
+            "display_name": "OMNI HOME BUILDERS AT",
+            "building_count": 607,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_ar_135-364-00015-000",
+            "display_name": "GOINS DUSTIN & CARRIE",
+            "building_count": 606,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "ar_properties": {
+            "total_mb": 1188.6,
+            "live_tuples": 2141829,
+            "dead_tuples": 19464,
+            "dead_ratio": 0.009,
+            "seq_scans": 339,
+            "idx_scans": 67417,
+            "analyze_age_days": 8.0
+          },
+          "ar_networks": {
+            "total_mb": 1686.6,
+            "live_tuples": 1232991,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 691,
+            "idx_scans": 6165987,
+            "analyze_age_days": 9.0
+          }
+        },
+        "actions_taken": [
+          "ANALYZE ar_properties (dead_ratio=0.91%, elapsed=1.14s)",
+          "ANALYZE ar_networks (dead_ratio=0.00%, elapsed=0.61s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-hydrogen",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Arkansas (ar) maps 2,139,431 parcels into 1,232,987 networks, including 56,004 multi-entity networks and 225,827 OpenCorporates-matched parcels (10.56%). All eight deterministic audit checks returned zero findings, indicating no detected dispersed hairballs, placeholder networks, or falsely blacklisted cohesive HQs, while multi-entity clusters such as NEXPOINT SFR SPE 1 LLC (38 entities), HOLDEN CONNER LAND III LLC (27 entities), and BAVARIAN TIMBER 2015 LLC (23 entities) are actively consolidated. However, the top-10 network list reveals a likely missed intra-state split caused by owner-name truncation between OMNI HOME BUILDERS AT DIAMONDHEAD RESORT and OMNI HOME BUILDERS AT, each sitting as an isolated single-entity network.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "County field-length truncation splitting Omni Home Builders networks",
+              "evidence": "In top_10_networks, network_ar_051-200-14859-047-000 ('OMNI HOME BUILDERS AT DIAMONDHEAD RESORT', 931 buildings, entity_count=1) and network_ar_059-633-19067-001 ('OMNI HOME BUILDERS AT', 607 buildings, entity_count=1) appear as separate single-entity networks across parcel prefixes 051 and 059, with the latter truncated mid-phrase at 21 characters.",
+              "recommended_logic_change": "Introduce truncation-aware intra-jurisdiction matching when a parcel owner name ends in a dangling preposition or hits common county fixed-width character limits, allowing unification with the full-name entity when supported by a matching normalized mailing address, registered agent, or unique state-registry prefix match.",
+              "confidence": "high"
+            },
+            {
+              "title": "Low overall OpenCorporates parcel coverage and isolated top-10 corporate entities",
+              "evidence": "Only 225,827 of 2,139,431 parcels (10.56%) are OpenCorporates-matched, and LAND OF LAND INC (network_ar_049-420-22012-000, 1,396 buildings) remains at entity_count=1 alongside CHEROKEE VILLAGE PROPERTY 22 LLC (network_ar_049-385-20779-000, 620 buildings, entity_count=4) in the same 049 parcel prefix.",
+              "recommended_logic_change": "Audit top-tier single-entity corporate networks and numbered-LLC entities for unindexed abbreviation variants, minor punctuation differences, or mailing-address formatting discrepancies against Arkansas business registry records to confirm whether legitimate corporate siblings are unlinked.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "High-entity-count top-10 networks (NEXPOINT SFR SPE 1 LLC, HOLDEN CONNER LAND III LLC, BAVARIAN TIMBER 2015 LLC)",
+              "evidence": "Deterministic checks flagged zero dispersed_hairballs, placeholder_networks, or emerging_third_party_hubs, and these three networks consolidate 38, 27, and 23 entities respectively across 643 to 985 buildings.",
+              "recommended_fix": "No immediate split is warranted given zero deterministic hairball flags; periodically verify via structural officer, manager, and principal-HQ cohesion (rather than entity-count limits) that all linked entities in 20+ entity networks share genuine corporate control rather than a third-party servicer or registered agent address.",
+              "confidence": "low"
+            },
+            {
+              "network_or_hub": "network_ar_135-364-00015-000 (GOINS DUSTIN & CARRIE)",
+              "evidence": "Appears in top_10_networks with 606 buildings and entity_count=1 under an individual/couple name rather than a corporate entity.",
+              "recommended_fix": "Spot-check underlying parcel records in prefix 135 to confirm the 606 buildings reflect genuine single-owner holdings (e.g., subdivided lots or multi-building parcels) rather than a county-level owner-name collision or unflagged default string.",
+              "confidence": "low"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "ar_networks query execution and index utilization",
+              "bottleneck": "ar_networks occupies 1,686.6 MB for 1,232,991 live tuples and accumulated 691 sequential scans alongside 6,165,987 index scans, with analyze_age_days reaching 9.0 days prior to the logged ANALYZE run.",
+              "optimization": "Identify the audit or API queries driving the 691 sequential scans on ar_networks and add targeted indexes (or partial/expression indexes) for their filter predicates, while running ANALYZE automatically immediately after network rebuilds."
+            },
+            {
+              "step": "ar_properties table scans and statistics freshness",
+              "bottleneck": "ar_properties spans 1,188.6 MB (2,141,829 live tuples, 19,464 dead tuples / 0.91% dead_ratio), recorded 339 sequential scans vs. 67,417 index scans, and had an analyze_age_days of 8.0 days.",
+              "optimization": "Review batch entity-resolution and audit queries against ar_properties to ensure join and filter keys use indexes rather than sequential scans, and lower autovacuum_analyze_scale_factor so planner statistics update promptly after parcel ingestion."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Add automated detection for truncated owner-name strings (such as names ending in trailing prepositions like 'AT' or 'OF' or hitting fixed county assessor column widths) so intra-jurisdiction parcels from the same corporate owner are not split across county feeds.",
+            "Distinguish legitimate multi-SPE corporate landlords (e.g., 20-40 entity clusters) from third-party hubs using structural officer and principal-office cohesion checks rather than static entity-count thresholds.",
+            "Run automated ANALYZE immediately after statewide parcel ingestion and network generation to prevent 8-9 day planner-statistics staleness and reduce sequential scans on multi-gigabyte property and network tables."
+          ]
+        },
+        "elapsed_s": 114.11
+      },
+      "rebuilt": false,
+      "elapsed_s": 121.3,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "mt",
+      "label": "Montana (56 Counties)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 5.1,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 2
+          },
+          "candidate_rule_count": 1,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 0.611s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "mt",
+        "props_table": "mt_properties",
+        "nets_table": "mt_networks",
+        "total_parcels": 434089,
+        "total_networks": 315173,
+        "multi_entity_networks": 43875,
+        "oc_matched_parcels": 42165,
+        "top_10_networks": [
+          {
+            "network_key": "network_mt_mt-03103232304250000",
+            "display_name": "OWN IT PROPERTIES LLC",
+            "building_count": 205,
+            "entity_count": 108
+          },
+          {
+            "network_key": "network_mt_mt-01119829306530000",
+            "display_name": "FOSTER LANE LLC",
+            "building_count": 188,
+            "entity_count": 195
+          },
+          {
+            "network_key": "network_mt_mt-06090434403170000",
+            "display_name": "2B HOLDINGS LLC",
+            "building_count": 183,
+            "entity_count": 188
+          },
+          {
+            "network_key": "network_mt_mt-02301202202020000",
+            "display_name": "PLACID RENTALS LLC",
+            "building_count": 155,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_mt_mt-07429329401100000",
+            "display_name": "AVERILL HOSPITALITY LLC",
+            "building_count": 153,
+            "entity_count": 71
+          },
+          {
+            "network_key": "network_mt_mt-03082110211019053",
+            "display_name": "REGAL LAND DEVELOPMENT INC",
+            "building_count": 150,
+            "entity_count": 89
+          },
+          {
+            "network_key": "network_mt_mt-03082111219170000",
+            "display_name": "VILLAGE ESTATES MHP LLC",
+            "building_count": 145,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_mt_mt-06033802160170000",
+            "display_name": "HF GATEWAY VILLAGE LLC",
+            "building_count": 143,
+            "entity_count": 31
+          },
+          {
+            "network_key": "network_mt_mt-04264933301070099",
+            "display_name": "TOLLEFSON PROPERTIES LLC",
+            "building_count": 119,
+            "entity_count": 51
+          },
+          {
+            "network_key": "network_mt_mt-15358429401080000",
+            "display_name": "JAMES D CARAS FAMILY LLLP",
+            "building_count": 117,
+            "entity_count": 83
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "mt",
+        "props_table": "mt_properties",
+        "nets_table": "mt_networks",
+        "total_parcels": 434089,
+        "total_networks": 315173,
+        "multi_entity_networks": 43875,
+        "oc_matched_parcels": 42165,
+        "top_10_networks": [
+          {
+            "network_key": "network_mt_mt-03103232304250000",
+            "display_name": "OWN IT PROPERTIES LLC",
+            "building_count": 205,
+            "entity_count": 108
+          },
+          {
+            "network_key": "network_mt_mt-01119829306530000",
+            "display_name": "FOSTER LANE LLC",
+            "building_count": 188,
+            "entity_count": 195
+          },
+          {
+            "network_key": "network_mt_mt-06090434403170000",
+            "display_name": "2B HOLDINGS LLC",
+            "building_count": 183,
+            "entity_count": 188
+          },
+          {
+            "network_key": "network_mt_mt-02301202202020000",
+            "display_name": "PLACID RENTALS LLC",
+            "building_count": 155,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_mt_mt-07429329401100000",
+            "display_name": "AVERILL HOSPITALITY LLC",
+            "building_count": 153,
+            "entity_count": 71
+          },
+          {
+            "network_key": "network_mt_mt-03082110211019053",
+            "display_name": "REGAL LAND DEVELOPMENT INC",
+            "building_count": 150,
+            "entity_count": 89
+          },
+          {
+            "network_key": "network_mt_mt-03082111219170000",
+            "display_name": "VILLAGE ESTATES MHP LLC",
+            "building_count": 145,
+            "entity_count": 1
+          },
+          {
+            "network_key": "network_mt_mt-06033802160170000",
+            "display_name": "HF GATEWAY VILLAGE LLC",
+            "building_count": 143,
+            "entity_count": 31
+          },
+          {
+            "network_key": "network_mt_mt-04264933301070099",
+            "display_name": "TOLLEFSON PROPERTIES LLC",
+            "building_count": 119,
+            "entity_count": 51
+          },
+          {
+            "network_key": "network_mt_mt-15358429401080000",
+            "display_name": "JAMES D CARAS FAMILY LLLP",
+            "building_count": 117,
+            "entity_count": 83
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "mt_properties": {
+            "total_mb": 518.0,
+            "live_tuples": 433816,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 343,
+            "idx_scans": 1433939,
+            "analyze_age_days": 8.8
+          },
+          "mt_networks": {
+            "total_mb": 467.9,
+            "live_tuples": 315149,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 797,
+            "idx_scans": 2205813,
+            "analyze_age_days": 9.1
+          }
+        },
+        "actions_taken": [
+          "ANALYZE mt_properties (dead_ratio=0.00%, elapsed=1.29s)",
+          "ANALYZE mt_networks (dead_ratio=0.00%, elapsed=0.69s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Montana's entity resolution pipeline across 434,089 parcels and 315,173 networks (43,875 multi-entity) shows clean deterministic hygiene, with zero flagged dispersed hairballs, placeholder networks, false HQ blacklists, or missed abbreviation/series patterns. However, two emerging third-party mailing hubs in Bozeman (totaling 76 parcels across 52 distinct owner families with 14 disjoint external OpenCorporates HQs) remain active false-positive risks, and two top-10 networks exhibit more distinct entities than buildings, warranting structural cohesion verification. Additionally, OpenCorporates parcel coverage sits at 9.71% (42,165 parcels), and `mt_networks` shows elevated sequential scan counts (797) relative to its 467.9 MB size.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Over-broad coarse-address suppression risking missed links in multi-tenant office buildings",
+              "evidence": "Both flagged emerging hubs (`1276 N 15TH AVE STE 103, BOZEMAN, MT, 59715` and `2246 BOOT HILL CT STE 1, BOZEMAN, MT, 59715`) contain suite identifiers that are collapsed into `address_coarse` (`1276 NORTH 15 AVENUE BOZEMAN MT` and `2246 BOOT HILL COURT BOZEMAN MT`).",
+              "recommended_logic_change": "Scope third-party hub suppression to suite/unit-level normalized addresses first when suite data is present, only escalating to coarse-address suppression if dispersion spans multiple suites or unsuited records at the building.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Post-suppression fragmentation of legitimate owners using shared Bozeman third-party mailing hubs",
+              "evidence": "The two Bozeman hubs contain 57 parcels (40 owner families, 8 external OC HQs) and 19 parcels (12 owner families, 6 external OC HQs); once address-based linking is blocked at these hubs, multiple parcels owned by the same underlying family or entity group that only share the third-party mailing address will disconnect unless corroborated by another edge type.",
+              "recommended_logic_change": "Ensure entities stripped of third-party mailing-address edges still undergo full linking via OpenCorporates external principal-office HQ addresses, shared corporate officers/principals, and normalized entity-root matching.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Potential OpenCorporates matching gaps across specialized entity suffixes or non-matched corporate owners",
+              "evidence": "Only 42,165 of 434,089 parcels (9.71%) are matched to OpenCorporates records, while specialized structures such as `LLLP` (`JAMES D CARAS FAMILY LLLP`, 117 buildings, 83 entities) appear among Montana's largest networks and deterministic abbreviation/alias checks returned zero hits.",
+              "recommended_logic_change": "Audit unmatched non-individual parcel owner strings in `mt_properties` (filtering for legal designators like LLC, LLLP, LLP, LP, INC, CORP, TRUST) to verify whether unindexed entity suffixes, punctuation variants, or foreign-registered entities are failing OpenCorporates lookup.",
+              "confidence": "low"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "1276 NORTH 15 AVENUE BOZEMAN MT (sample: 1276 N 15TH AVE STE 103, BOZEMAN, MT, 59715)",
+              "evidence": "57 parcels spanning 40 distinct owner families with a 0.025 (2.5%) top family share and 8 disjoint external OpenCorporates HQs; marked `auto_fixable: true`.",
+              "recommended_fix": "Apply the automated third-party hub exclusion at `1276 N 15TH AVE STE 103` (verifying whether non-STE-103 suites at 1276 N 15th Ave exhibit dispersion before suppressing the entire building address) and break address-only edges traversing this hub.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "2246 BOOT HILL COURT BOZEMAN MT (sample: 2246 BOOT HILL CT STE 1, BOZEMAN, MT, 59715)",
+              "evidence": "19 parcels spanning 12 distinct owner families with a 0.083 (8.3%) top family share and 6 disjoint external OpenCorporates HQs; currently marked `auto_fixable: false` despite strong structural dispersion.",
+              "recommended_fix": "Manually verify and suppress address-only linking at `2246 BOOT HILL CT STE 1` (or coarse address if dispersion is building-wide), and update the `auto_fixable` rule to prioritize dispersion metrics (e.g., high disjoint external OC HQ count and low top family share) rather than requiring high parcel volume alone.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "FOSTER LANE LLC (network_mt_mt-01119829306530000) and 2B HOLDINGS LLC (network_mt_mt-06090434403170000)",
+              "evidence": "Both top-10 networks have more distinct entities than buildings (`FOSTER LANE LLC`: 195 entities across 188 buildings; `2B HOLDINGS LLC`: 188 entities across 183 buildings), which is structurally unusual compared to cohesive single- or low-entity portfolios like `VILLAGE ESTATES MHP LLC` (145 buildings, 1 entity).",
+              "recommended_fix": "Do not impose an entity cap; instead, run a structural cohesion audit on both networks measuring distinct owner families, top family share, shared OpenCorporates officers/principals, disjoint external HQs, and bridge-node edge types to confirm whether they are cohesive multi-SPE/joint-venture portfolios or unflagged shared-agent/property-manager merges.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Query execution against mt_networks and mt_properties",
+              "bottleneck": "`mt_networks` (467.9 MB, 315,149 live tuples) logged 797 sequential scans and `mt_properties` (518.0 MB, 433,816 live tuples) logged 343 sequential scans despite millions of index scans.",
+              "optimization": "Profile recurring queries in `pg_stat_statements` targeting `mt_networks` and `mt_properties` to identify unindexed filter, sort, or audit predicates (such as normalized address, owner family, or network-size lookups) and add targeted B-tree, GIN, or partial indexes."
+            },
+            {
+              "step": "Post-ETL PostgreSQL planner statistics refresh",
+              "bottleneck": "Table statistics had aged 8.8 days on `mt_properties` and 9.1 days on `mt_networks` prior to this audit, even though running `ANALYZE` required only 1.29s and 0.69s respectively (with 0.0% dead tuple ratio).",
+              "optimization": "Trigger `ANALYZE mt_properties` and `ANALYZE mt_networks` automatically at the end of every Montana ingestion or network-rebuild job to keep planner cardinality estimates accurate at minimal (~2s) runtime cost."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Scope third-party hub suppression to normalized suite/unit granularity when suite identifiers are present, preventing a single registered agent or property-management suite from severing legitimate address links for unrelated landlords in other suites of the same building.",
+            "Calibrate `auto_fixable` third-party hub detection using structural dispersion ratios\u2014specifically multiple disjoint external OpenCorporates HQs combined with low top-family share\u2014so moderate-volume hubs (e.g., 15-25 parcels) are remediated automatically before growing into large hairballs.",
+            "Include entity-to-building ratios alongside officer/HQ cohesion metrics in top-network audit outputs so large networks where entity counts approach or exceed building counts are proactively audited for bridge-node chaining without applying arbitrary entity-count caps.",
+            "Embed automatic post-build `ANALYZE` steps into jurisdiction ETL pipelines and alert on high sequential-scan counts on large `*_networks` tables to catch missing indexes before query latency degrades."
+          ]
+        },
+        "elapsed_s": 55.5
+      },
+      "rebuilt": false,
+      "elapsed_s": 64.37,
+      "peak_rss_mb": 87.2
+    }
+  ],
+  "propagated_rules": [],
+  "propagation_queued_jurisdictions": [],
+  "landing_refresh_s": null,
+  "total_elapsed_s": 411.68,
+  "peak_rss_mb": 87.2
+}

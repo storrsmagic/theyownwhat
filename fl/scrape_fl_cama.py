@@ -611,7 +611,8 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
             elif co3 == "C11" and anorm:
                 alachua_by_addr.setdefault(anorm, bbl)
 
-    stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "last_v": None})
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
+    stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "v365": 0, "last_v": None})
     counts = {"miami_dade_rer": 0, "orlando": 0, "gainesville": 0}
     session = requests.Session()
     session.headers.update(HTTP_HEADERS)
@@ -665,8 +666,11 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
                     if is_open_layer or any(k in sdesc for k in ("OPEN", "LIEN", "ACTIVE", "PENDING")):
                         st["vo"] += 1
                     cdt = _parse_any_date(a.get("CASE_DATE"))
-                    if cdt and (st["last_v"] is None or cdt > st["last_v"]):
-                        st["last_v"] = cdt
+                    if cdt:
+                        if cdt >= cutoff_365d:
+                            st["v365"] += 1
+                        if st["last_v"] is None or cdt > st["last_v"]:
+                            st["last_v"] = cdt
                 if len(feats) < 2000 and not r.get("exceededTransferLimit"):
                     break
 
@@ -706,8 +710,11 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
                 if cstat not in ("CLOSED", "VOID", "CANCELLED", "CANCELED", "COMPLIED", "DISMISSED"):
                     st["vo"] += 1
                 cdt = _parse_any_date(r.get("casedt"))
-                if cdt and (st["last_v"] is None or cdt > st["last_v"]):
-                    st["last_v"] = cdt
+                if cdt:
+                    if cdt >= cutoff_365d:
+                        st["v365"] += 1
+                    if st["last_v"] is None or cdt > st["last_v"]:
+                        st["last_v"] = cdt
             if len(rows) < 5000:
                 break
             offset += len(rows)
@@ -746,8 +753,11 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
                 if cstat in ("OPEN", "ACTIVE", "PENDING", "IN VIOLATION"):
                     st["vo"] += 1
                 cdt = _parse_any_date(r.get("infraction"))
-                if cdt and (st["last_v"] is None or cdt > st["last_v"]):
-                    st["last_v"] = cdt
+                if cdt:
+                    if cdt >= cutoff_365d:
+                        st["v365"] += 1
+                    if st["last_v"] is None or cdt > st["last_v"]:
+                        st["last_v"] = cdt
             if len(rows) < 5000:
                 break
             offset += len(rows)
@@ -756,7 +766,7 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
 
     if stats:
         stat_rows = [
-            ("fl", bbl, s["vt"], s["vo"], s["last_v"])
+            ("fl", bbl, s["vt"], s["vo"], s["v365"], s["last_v"])
             for bbl, s in stats.items()
         ]
         with conn.cursor() as cur:
@@ -764,17 +774,18 @@ def enrich_fl_code_enforcement(conn) -> Dict[str, Any]:
                 cur,
                 """
                 INSERT INTO fl_bbl_stats (
-                    jurisdiction, bbl, violations_total, violations_open, last_violation_date, updated_at
+                    jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date, updated_at
                 )
                 VALUES %s
                 ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                     violations_total = EXCLUDED.violations_total,
                     violations_open = EXCLUDED.violations_open,
+                    violations_last_365d = EXCLUDED.violations_last_365d,
                     last_violation_date = COALESCE(EXCLUDED.last_violation_date, fl_bbl_stats.last_violation_date),
                     updated_at = NOW();
                 """,
                 stat_rows,
-                template="(%s, %s, %s, %s, %s::date, NOW())",
+                template="(%s, %s, %s, %s, %s, %s::date, NOW())",
                 page_size=2500,
             )
         conn.commit()

@@ -480,7 +480,7 @@ def fetch_boston_sam_to_parcel(sam_ids: Iterable[str]) -> Dict[str, str]:
                 BOSTON_SAM_LAYER_URL,
                 data={
                     "where": where,
-                    "outFields": "SAM_ADDRESS_ID,PARCEL_ID,MAP_PAR_ID",
+                    "outFields": "sam_address_id,parcel_id,map_par_id",
                     "returnGeometry": "false",
                     "f": "json",
                 },
@@ -492,8 +492,18 @@ def fetch_boston_sam_to_parcel(sam_ids: Iterable[str]) -> Dict[str, str]:
                 raise RuntimeError(f"Boston SAM crosswalk error: {data['error']}")
             for feature in data.get("features", []):
                 attrs = feature.get("attributes") or {}
-                sam_id = clean_text(attrs.get("SAM_ADDRESS_ID"))
-                parcel = clean_text(attrs.get("PARCEL_ID") or attrs.get("MAP_PAR_ID") or attrs.get("PARCEL"))
+                sam_id = clean_text(
+                    attrs.get("SAM_ADDRESS_ID")
+                    or attrs.get("sam_address_id")
+                )
+                parcel = clean_text(
+                    attrs.get("PARCEL_ID")
+                    or attrs.get("parcel_id")
+                    or attrs.get("MAP_PAR_ID")
+                    or attrs.get("map_par_id")
+                    or attrs.get("PARCEL")
+                    or attrs.get("parcel")
+                )
                 if sam_id and parcel:
                     sam_to_parcel[sam_id] = parcel
     finally:
@@ -507,6 +517,7 @@ def merge_stat(
     total: int,
     open_count: int,
     last_date: Optional[dt.date],
+    last_365d: int = 0,
     class_a: int = 0,
     class_b: int = 0,
     class_c: int = 0,
@@ -514,6 +525,7 @@ def merge_stat(
 ):
     bucket["violations_total"] += total
     bucket["violations_open"] += open_count
+    bucket["violations_last_365d"] += last_365d
     bucket["violations_class_a"] += class_a
     bucket["violations_class_b"] += class_b
     bucket["violations_class_c"] += class_c
@@ -525,6 +537,7 @@ def empty_stat() -> Dict[str, Any]:
     return {
         "violations_total": 0,
         "violations_open": 0,
+        "violations_last_365d": 0,
         "violations_class_a": 0,
         "violations_class_b": 0,
         "violations_class_c": 0,
@@ -541,6 +554,7 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
             bbl,
             int(stats["violations_total"]),
             int(stats["violations_open"]),
+            int(stats.get("violations_last_365d", 0)),
             int(stats.get("violations_class_a", 0)),
             int(stats.get("violations_class_b", 0)),
             int(stats.get("violations_class_c", 0)),
@@ -551,12 +565,14 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
         if stats.get("violations_total", 0) > 0
     ]
     with conn.cursor() as cur:
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;")
         # Reset stale violation counts first while preserving NHPD, litigation, eviction, and rent-stab columns
         cur.execute(
             f"""
             UPDATE {table}
             SET violations_total = 0,
                 violations_open = 0,
+                violations_last_365d = 0,
                 violations_class_a = 0,
                 violations_class_b = 0,
                 violations_class_c = 0,
@@ -565,6 +581,7 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
                 updated_at = NOW()
             WHERE COALESCE(violations_total, 0) > 0
                OR COALESCE(violations_open, 0) > 0
+               OR COALESCE(violations_last_365d, 0) > 0
                OR COALESCE(violations_open_c, 0) > 0
                OR last_violation_date IS NOT NULL
             """
@@ -577,6 +594,7 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
                     bbl,
                     violations_total,
                     violations_open,
+                    violations_last_365d,
                     violations_class_a,
                     violations_class_b,
                     violations_class_c,
@@ -588,6 +606,7 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
                 ON CONFLICT (bbl) DO UPDATE SET
                     violations_total = EXCLUDED.violations_total,
                     violations_open = EXCLUDED.violations_open,
+                    violations_last_365d = EXCLUDED.violations_last_365d,
                     violations_class_a = EXCLUDED.violations_class_a,
                     violations_class_b = EXCLUDED.violations_class_b,
                     violations_class_c = EXCLUDED.violations_class_c,
@@ -596,7 +615,7 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
                     updated_at = NOW()
                 """,
                 values,
-                template="(%s, %s, %s, %s, %s, %s, %s, %s, NOW())",
+                template="(%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())",
                 page_size=2000,
             )
         # Clean up completely empty rows that have neither violations nor subsidies/evictions
@@ -613,7 +632,16 @@ def rebuild_city_bbl_stats(conn, city: str, stats_by_bbl: Dict[str, Dict[str, An
               AND NOT COALESCE(nhpd_subsidy, false)
             """
         )
-        cur.execute("DELETE FROM kv_cache WHERE key LIKE %s", (f"%{city}%",))
+        cur.execute(
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', %s, %s)
+               OR key LIKE %s
+               OR key LIKE %s
+            """,
+            (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%", f"monitor_non_ct:%:{city}:%"),
+        )
     conn.commit()
 
 
@@ -624,6 +652,7 @@ def enrich_boston(conn, limit: Optional[int] = None) -> Dict[str, Any]:
     external_dates = []
     total_records = 0
     records_without_sam = 0
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
 
     for feed in BOSTON_FEEDS:
         label = feed["label"]
@@ -640,11 +669,13 @@ def enrich_boston(conn, limit: Optional[int] = None) -> Dict[str, Any]:
                 resource_without_sam += 1
                 records_without_sam += 1
                 continue
+            rec_date = parse_source_date(record.get("status_dttm"))
             merge_stat(
                 stats_by_sam[sam_id],
                 total=1,
                 open_count=1 if is_explicitly_open(record.get("status")) else 0,
-                last_date=parse_source_date(record.get("status_dttm")),
+                last_date=rec_date,
+                last_365d=1 if (rec_date and rec_date >= cutoff_365d) else 0,
             )
         feed_details.append(
             {
@@ -679,9 +710,57 @@ def enrich_boston(conn, limit: Optional[int] = None) -> Dict[str, Any]:
             total=total,
             open_count=sam_stats["violations_open"],
             last_date=sam_stats.get("last_violation_date"),
+            last_365d=sam_stats.get("violations_last_365d", 0),
         )
 
     rebuild_city_bbl_stats(conn, "boston", stats_by_bbl)
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.ma_bbl_stats') IS NOT NULL AND to_regclass('public.ma_properties') IS NOT NULL")
+        if cur.fetchone()[0]:
+            cur.execute(
+                """
+                INSERT INTO ma_bbl_stats (
+                    jurisdiction, bbl, violations_total, violations_open, violations_last_365d,
+                    violations_class_c, violations_class_b, violations_class_a, violations_open_c,
+                    last_violation_date, updated_at
+                )
+                SELECT
+                    'ma',
+                    'M035-' || LPAD(s.bbl, 10, '0'),
+                    COALESCE(s.violations_total, 0),
+                    COALESCE(s.violations_open, 0),
+                    COALESCE(s.violations_last_365d, 0),
+                    COALESCE(s.violations_class_c, 0),
+                    COALESCE(s.violations_class_b, 0),
+                    COALESCE(s.violations_class_a, 0),
+                    COALESCE(s.violations_open_c, 0),
+                    s.last_violation_date,
+                    NOW()
+                FROM boston_bbl_stats s
+                JOIN ma_properties m ON m.bbl = 'M035-' || LPAD(s.bbl, 10, '0')
+                WHERE COALESCE(s.violations_total, 0) > 0 OR COALESCE(s.violations_open, 0) > 0
+                ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
+                    violations_total = GREATEST(COALESCE(ma_bbl_stats.violations_total, 0), EXCLUDED.violations_total),
+                    violations_open = GREATEST(COALESCE(ma_bbl_stats.violations_open, 0), EXCLUDED.violations_open),
+                    violations_last_365d = GREATEST(COALESCE(ma_bbl_stats.violations_last_365d, 0), EXCLUDED.violations_last_365d),
+                    violations_class_c = GREATEST(COALESCE(ma_bbl_stats.violations_class_c, 0), EXCLUDED.violations_class_c),
+                    violations_class_b = GREATEST(COALESCE(ma_bbl_stats.violations_class_b, 0), EXCLUDED.violations_class_b),
+                    violations_class_a = GREATEST(COALESCE(ma_bbl_stats.violations_class_a, 0), EXCLUDED.violations_class_a),
+                    violations_open_c = GREATEST(COALESCE(ma_bbl_stats.violations_open_c, 0), EXCLUDED.violations_open_c),
+                    last_violation_date = COALESCE(EXCLUDED.last_violation_date, ma_bbl_stats.last_violation_date),
+                    updated_at = NOW();
+                """
+            )
+            cur.execute(
+                """
+                UPDATE kv_cache
+                SET created_at = NOW() - INTERVAL '25 hours'
+                WHERE key IN ('completeness_matrix', 'city_stats:v2:ma', 'city_stats:v1:ma', 'city_stats:v2:boston', 'city_stats:v1:boston')
+                   OR key LIKE 'city_top_nets:%:ma:%'
+                   OR key LIKE 'city_top_nets:%:boston:%'
+                """
+            )
+    conn.commit()
     external_dates = [value for value in external_dates if value]
     details = {
         "sources": feed_details,
@@ -716,6 +795,7 @@ def enrich_baltimore(conn, limit: Optional[int] = None) -> Dict[str, Any]:
     matched_records = 0
     records_without_blocklot = 0
     records_without_property = 0
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
 
     for feed in BALTIMORE_FEEDS:
         label = feed["label"]
@@ -747,6 +827,7 @@ def enrich_baltimore(conn, limit: Optional[int] = None) -> Dict[str, Any]:
                 total=1,
                 open_count=open_count,
                 last_date=rec_date,
+                last_365d=1 if (rec_date and rec_date >= cutoff_365d) else 0,
             )
             matched_records += 1
             resource_matched += 1
@@ -794,6 +875,7 @@ def enrich_minneapolis(conn, limit: Optional[int] = None) -> Dict[str, Any]:
     records_without_apn = 0
     records_without_property = 0
     distinct_cases = set()
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
 
     out_fields = (
         "OBJECTID,APN,Violation_Case_Number,Case_Type,Case_Group_Desc,"
@@ -834,9 +916,61 @@ def enrich_minneapolis(conn, limit: Optional[int] = None) -> Dict[str, Any]:
             total=1,
             open_count=1 if is_open else 0,
             last_date=proc_date,
+            last_365d=1 if (proc_date and proc_date >= cutoff_365d) else 0,
         )
 
     rebuild_city_bbl_stats(conn, "minneapolis", stats_by_bbl)
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.mn_bbl_stats') IS NOT NULL AND to_regclass('public.mn_properties') IS NOT NULL")
+        if cur.fetchone()[0]:
+            cur.execute("SELECT bbl FROM mn_properties WHERE borough ILIKE 'MINNEAPOLIS%' OR bbl LIKE 'MN-MPLS-%'")
+            mn_by_digits = {}
+            mn_all_bbls = set()
+            for (mbbl,) in cur.fetchall():
+                mn_all_bbls.add(mbbl)
+                d = re.sub(r"[^0-9]", "", (mbbl or "").replace("MN-HENNEPIN-", "").replace("MN-", ""))
+                if d:
+                    mn_by_digits[d] = mbbl
+                    mn_by_digits[d.lstrip("0")] = mbbl
+            cur.execute("SELECT bbl, violations_total, violations_open, violations_last_365d, last_violation_date FROM minneapolis_bbl_stats WHERE COALESCE(violations_total, 0) > 0")
+            mn_upserts = {}
+            for obbl, vt, vo, v365, lvd in cur.fetchall():
+                od = re.sub(r"[^0-9]", "", obbl or "")
+                tbbl = mn_by_digits.get(od) or mn_by_digits.get(od.lstrip("0"))
+                if not tbbl and f"MN-MPLS-{obbl}" in mn_all_bbls:
+                    tbbl = f"MN-MPLS-{obbl}"
+                if tbbl:
+                    prev = mn_upserts.get(tbbl)
+                    if prev is None or (vt or 0) > prev[2]:
+                        mn_upserts[tbbl] = ("mn", tbbl, vt or 0, vo or 0, v365 or 0, lvd)
+            if mn_upserts:
+                execute_values(
+                    cur,
+                    """
+                    INSERT INTO mn_bbl_stats (
+                        jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date, updated_at
+                    ) VALUES %s
+                    ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
+                        violations_total = GREATEST(COALESCE(mn_bbl_stats.violations_total, 0), EXCLUDED.violations_total),
+                        violations_open = GREATEST(COALESCE(mn_bbl_stats.violations_open, 0), EXCLUDED.violations_open),
+                        violations_last_365d = GREATEST(COALESCE(mn_bbl_stats.violations_last_365d, 0), EXCLUDED.violations_last_365d),
+                        last_violation_date = COALESCE(EXCLUDED.last_violation_date, mn_bbl_stats.last_violation_date),
+                        updated_at = NOW();
+                    """,
+                    list(mn_upserts.values()),
+                    template="(%s, %s, %s, %s, %s, %s::date, NOW())",
+                    page_size=2000,
+                )
+                cur.execute(
+                    """
+                    UPDATE kv_cache
+                    SET created_at = NOW() - INTERVAL '25 hours'
+                    WHERE key IN ('completeness_matrix', 'city_stats:v2:mn', 'city_stats:v1:mn', 'city_stats:v2:minneapolis', 'city_stats:v1:minneapolis')
+                       OR key LIKE 'city_top_nets:%:mn:%'
+                       OR key LIKE 'city_top_nets:%:minneapolis:%'
+                    """
+                )
+    conn.commit()
     latest_date = max(external_dates) if external_dates else None
     details = {
         "sources": [
@@ -950,6 +1084,7 @@ def enrich_dc(conn, limit: Optional[int] = None) -> Dict[str, Any]:
     total_records = len(df)
     external_dates = []
     has_status_col = any(col in df.columns for col in ("Status", "Record Status", "Case Status"))
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
 
     for _, row in df.iterrows():
         raw_addr = row.get("Full Address")
@@ -986,6 +1121,7 @@ def enrich_dc(conn, limit: Optional[int] = None) -> Dict[str, Any]:
                 total=1,
                 open_count=open_cnt,
                 last_date=violation_date,
+                last_365d=1 if (violation_date and violation_date >= cutoff_365d) else 0,
             )
         else:
             unmatched_records += 1
@@ -1054,6 +1190,7 @@ def enrich_philadelphia(conn, limit: Optional[int] = None) -> Dict[str, Any]:
                 "SELECT opa_account_num, "
                 "COUNT(*)::int AS total_cnt, "
                 f"COUNT(*) FILTER (WHERE {open_pred})::int AS open_cnt, "
+                "COUNT(*) FILTER (WHERE violationdate >= CURRENT_DATE - INTERVAL '365 days')::int AS last_365d_cnt, "
                 f"COUNT(*) FILTER (WHERE {class_a_pred})::int AS class_a_cnt, "
                 f"COUNT(*) FILTER (WHERE {class_b_pred})::int AS class_b_cnt, "
                 f"COUNT(*) FILTER (WHERE {class_c_pred})::int AS class_c_cnt, "
@@ -1090,6 +1227,7 @@ def enrich_philadelphia(conn, limit: Optional[int] = None) -> Dict[str, Any]:
                     stats_by_bbl[bbl],
                     total=tot,
                     open_count=int(row.get("open_cnt") or 0),
+                    last_365d=int(row.get("last_365d_cnt") or 0),
                     class_a=int(row.get("class_a_cnt") or 0),
                     class_b=int(row.get("class_b_cnt") or 0),
                     class_c=int(row.get("class_c_cnt") or 0),

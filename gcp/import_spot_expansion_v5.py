@@ -168,6 +168,8 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                     "subsidy_type": stype[:80],
                     "units": ass_u or tot_u,
                     "expiry": exp_dt,
+                    "reac_score": reac_sc,
+                    "reac_date": reac_dt,
                     "zip": zcode,
                     "city": city.upper(),
                     "source_url": surl,
@@ -185,6 +187,12 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                             prev["expiry"] = exp_dt
                         if (ass_u or 0) > (prev["units"] or 0):
                             prev["units"] = ass_u
+                        if reac_sc is not None and (
+                            prev.get("reac_score") is None
+                            or (reac_dt and (prev.get("reac_date") is None or reac_dt > prev["reac_date"]))
+                        ):
+                            prev["reac_score"] = reac_sc
+                            prev["reac_date"] = reac_dt
 
     rows = list(by_key.values())
     with conn.cursor() as cur:
@@ -296,7 +304,7 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                 bor_col = "borough" if "borough" in pcols else "NULL"
                 where_j = f"WHERE jurisdiction = '{jur_val}'" if (jur_val and "jurisdiction" in pcols) else ""
                 cur.execute(f"SELECT bbl, address, {zip_col}, {bor_col} FROM {tbl} {where_j}")
-                updates_by_bbl: Dict[str, Tuple[str, Any]] = {}
+                updates_by_bbl: Dict[str, Tuple[str, Any, Any, Any]] = {}
                 for bbl, addr, zc, bor in cur.fetchall():
                     if not addr or not bbl or bbl in updates_by_bbl:
                         continue
@@ -311,9 +319,16 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                             if (cand["zip"] and z5 and cand["zip"] == z5) or (cand["city"] and cand["city"] in bor_u):
                                 hit = cand
                     if hit:
-                        updates_by_bbl[bbl] = (hit["program"], hit["expiry"])
+                        updates_by_bbl[bbl] = (
+                            hit["program"],
+                            hit["expiry"],
+                            hit.get("reac_score"),
+                            hit.get("reac_date"),
+                        )
                 updates = list(updates_by_bbl.items())
                 if updates:
+                    cur.execute(f"ALTER TABLE {stats_tbl} ADD COLUMN IF NOT EXISTS reac_score INTEGER;")
+                    cur.execute(f"ALTER TABLE {stats_tbl} ADD COLUMN IF NOT EXISTS reac_date DATE;")
                     has_jur_stats = bool(jur_val and "jurisdiction" in scols)
                     for i in range(0, len(updates), 5000):
                         chunk = updates[i : i + 5000]
@@ -322,7 +337,8 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                                 cur,
                                 f"""
                                 INSERT INTO {stats_tbl} (
-                                    jurisdiction, bbl, nhpd_subsidy, nhpd_program, nhpd_expiration, updated_at
+                                    jurisdiction, bbl, nhpd_subsidy, nhpd_program, nhpd_expiration,
+                                    reac_score, reac_date, updated_at
                                 )
                                 VALUES %s
                                 ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
@@ -335,10 +351,12 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                                         ELSE {stats_tbl}.nhpd_program
                                     END,
                                     nhpd_expiration = COALESCE({stats_tbl}.nhpd_expiration, EXCLUDED.nhpd_expiration),
+                                    reac_score = COALESCE(EXCLUDED.reac_score, {stats_tbl}.reac_score),
+                                    reac_date = COALESCE(EXCLUDED.reac_date, {stats_tbl}.reac_date),
                                     updated_at = NOW();
                                 """,
-                                [(jur_val, bbl, prog, exp) for bbl, (prog, exp) in chunk],
-                                template="(%s, %s, TRUE, %s, %s::date, NOW())",
+                                [(jur_val, bbl, prog, exp, rsc, rdt) for bbl, (prog, exp, rsc, rdt) in chunk],
+                                template="(%s, %s, TRUE, %s, %s::date, %s, %s::date, NOW())",
                                 page_size=2500,
                             )
                         else:
@@ -346,7 +364,8 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                                 cur,
                                 f"""
                                 INSERT INTO {stats_tbl} (
-                                    bbl, nhpd_subsidy, nhpd_program, nhpd_expiration, updated_at
+                                    bbl, nhpd_subsidy, nhpd_program, nhpd_expiration,
+                                    reac_score, reac_date, updated_at
                                 )
                                 VALUES %s
                                 ON CONFLICT (bbl) DO UPDATE SET
@@ -359,10 +378,12 @@ def import_federal_subsidies(conn, gz_path: str) -> Dict[str, Any]:
                                         ELSE {stats_tbl}.nhpd_program
                                     END,
                                     nhpd_expiration = COALESCE({stats_tbl}.nhpd_expiration, EXCLUDED.nhpd_expiration),
+                                    reac_score = COALESCE(EXCLUDED.reac_score, {stats_tbl}.reac_score),
+                                    reac_date = COALESCE(EXCLUDED.reac_date, {stats_tbl}.reac_date),
                                     updated_at = NOW();
                                 """,
-                                [(bbl, prog, exp) for bbl, (prog, exp) in chunk],
-                                template="(%s, TRUE, %s, %s::date, NOW())",
+                                [(bbl, prog, exp, rsc, rdt) for bbl, (prog, exp, rsc, rdt) in chunk],
+                                template="(%s, TRUE, %s, %s::date, %s, %s::date, NOW())",
                                 page_size=2500,
                             )
                     conn.commit()

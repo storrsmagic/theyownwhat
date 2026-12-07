@@ -1,3 +1,4 @@
+import os
 import unittest
 import psycopg2
 from api.shared_utils import (
@@ -79,7 +80,10 @@ class TestSharedUtilsVertexHardening(unittest.TestCase):
             self.assertTrue(is_excluded_third_party_address(addr), f"Expected hub exclusion for: {addr}")
 
     def test_postgres_are_regex_compiles_cleanly(self):
-        conn = psycopg2.connect("postgresql://user:password@127.0.0.1:5432/ctdata")
+        dsn = os.environ.get("DATABASE_URL", "postgresql://user:password@127.0.0.1:5432/ctdata")
+        if "@ctdata_db" in dsn and not os.path.exists("/.dockerenv"):
+            dsn = dsn.replace("@ctdata_db", "@127.0.0.1")
+        conn = psycopg2.connect(dsn)
         try:
             with conn.cursor() as cur:
                 cur.execute(

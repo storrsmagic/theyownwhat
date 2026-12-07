@@ -24,6 +24,7 @@ services:
       - ./updater:/app/updater
       - ./data:/app/data
       - ./docs:/app/docs
+      - /home/sk/dev/docker/google-tag-manager/renter-help-key.json:/app/renter-help-ga4-key.json:ro
     environment:
       - DATABASE_URL=postgresql://user:password@ctdata_db:5432/ctdata
       - OPENAI_API_KEY=${OPENAI_API_KEY}
@@ -45,6 +46,8 @@ services:
       - OPENCORPORATES_SFTP_PORT=${OPENCORPORATES_SFTP_PORT:-22}
       - OPENCORPORATES_SFTP_USER=${OPENCORPORATES_SFTP_USER:-}
       - OPENCORPORATES_SFTP_PASSWORD=${OPENCORPORATES_SFTP_PASSWORD:-}
+      - GA4_PROPERTY_ID=${GA4_PROPERTY_ID:-553638487}
+      - GA4_SERVICE_ACCOUNT_FILE=${GA4_SERVICE_ACCOUNT_FILE:-/app/renter-help-ga4-key.json}
     command: python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8000/api/health" ]
@@ -100,6 +103,8 @@ services:
       - OPENCORPORATES_SFTP_PORT=${OPENCORPORATES_SFTP_PORT:-22}
       - OPENCORPORATES_SFTP_USER=${OPENCORPORATES_SFTP_USER:-}
       - OPENCORPORATES_SFTP_PASSWORD=${OPENCORPORATES_SFTP_PASSWORD:-}
+      - GA4_PROPERTY_ID=${GA4_PROPERTY_ID:-553638487}
+      - GA4_SERVICE_ACCOUNT_FILE=${GA4_SERVICE_ACCOUNT_FILE:-/app/renter-help-ga4-key.json}
     networks:
       - default
 

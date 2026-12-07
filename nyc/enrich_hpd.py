@@ -262,7 +262,7 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
     stats: dict[str, dict] = defaultdict(lambda: {
         "total": 0, "open": 0,
         "class_c": 0, "class_b": 0, "class_a": 0,
-        "open_c": 0, "last_date": None,
+        "open_c": 0, "last_365d": 0, "last_date": None,
     })
 
     base_params = {
@@ -313,6 +313,22 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
         stats[bbl]["open"] += cnt
         if cls == "C":
             stats[bbl]["open_c"] += cnt
+
+    # Last 365-day counts by inspectiondate
+    import datetime as dt
+    cutoff_365 = (dt.date.today() - dt.timedelta(days=365)).isoformat()
+    recent_params = {
+        "$select": "bbl, COUNT(*) AS cnt",
+        "$where":  f"bbl IS NOT NULL AND bbl != '0' AND class IS NOT NULL AND inspectiondate >= '{cutoff_365}T00:00:00.000'",
+        "$group":  "bbl",
+    }
+    rows_recent = soql_get_all(VIOLATIONS_DS, recent_params, "bbl", limit)
+    logger.info(f"  Violations last-365d rows: {len(rows_recent):,}")
+    for r in rows_recent:
+        bbl = (r.get("bbl") or "").strip()
+        cnt = int(float(r.get("cnt", 0)))
+        if is_valid_nyc_bbl(bbl):
+            stats[bbl]["last_365d"] += cnt
 
     if skipped_invalid or skipped_invalid_open:
         logger.warning(
@@ -370,9 +386,9 @@ def fetch_litigations(limit: int = 0) -> dict[str, dict]:
 # 3. DOI Marshal Evictions — aggregated per BBL
 # ---------------------------------------------------------------------------
 def fetch_evictions(limit: int = 0) -> dict[str, dict]:
-    """Returns {bbl: {total, last_date}}"""
+    """Returns {bbl: {total, last_365d, last_date}}"""
     logger.info("Fetching DOI Evictions (aggregated by BBL) …")
-    stats: dict[str, dict] = defaultdict(lambda: {"total": 0, "last_date": None})
+    stats: dict[str, dict] = defaultdict(lambda: {"total": 0, "last_365d": 0, "last_date": None})
 
     params = {
         "$select": "bbl, COUNT(*) AS cnt, MAX(executed_date) AS last_date",
@@ -393,6 +409,25 @@ def fetch_evictions(limit: int = 0) -> dict[str, dict]:
         stats[bbl]["total"] += cnt
         if last and (not stats[bbl]["last_date"] or last > stats[bbl]["last_date"]):
             stats[bbl]["last_date"] = last
+
+    import datetime as dt
+    cutoff_365 = (dt.date.today() - dt.timedelta(days=365)).isoformat()
+    recent_params = {
+        "$select": "bbl, COUNT(*) AS cnt",
+        "$where": (
+            "bbl IS NOT NULL AND bbl != '0' "
+            "AND (residential_commercial_ind = 'Residential' OR residential_commercial_ind = 'RESIDENTIAL') "
+            f"AND executed_date >= '{cutoff_365}T00:00:00.000'"
+        ),
+        "$group": "bbl",
+    }
+    rows_recent = soql_get_all(EVICTIONS_DS, recent_params, "bbl", limit)
+    logger.info(f"  Evictions last-365d rows: {len(rows_recent):,}")
+    for r in rows_recent:
+        bbl = (r.get("bbl") or "").strip()
+        cnt = int(float(r.get("cnt", 0)))
+        if is_valid_nyc_bbl(bbl):
+            stats[bbl]["last_365d"] += cnt
 
     if skipped_invalid:
         logger.warning(f"  Skipped invalid eviction BBL rows: {skipped_invalid:,}")
@@ -425,12 +460,14 @@ def write_stats(conn, violations: Optional[dict], litigations: Optional[dict], e
             v.get("class_b", 0) if v is not None else None,
             v.get("class_a", 0) if v is not None else None,
             v.get("open_c", 0) if v is not None else None,
+            v.get("last_365d", 0) if v is not None else None,
             (v.get("last_date") or None) if v is not None else None,
             l.get("total", 0) if l is not None else None,
             l.get("open", 0) if l is not None else None,
             l.get("harassment", 0) if l is not None else None,
             (l.get("last_date") or None) if l is not None else None,
             e.get("total", 0) if e is not None else None,
+            e.get("last_365d", 0) if e is not None else None,
             (e.get("last_date") or None) if e is not None else None,
         ))
     logger.info(f"  {len(rows):,} valid NYC BBLs ready to write.")
@@ -442,31 +479,33 @@ def write_stats(conn, violations: Optional[dict], litigations: Optional[dict], e
             bbl,
             violations_total, violations_open,
             violations_class_c, violations_class_b, violations_class_a,
-            violations_open_c, last_violation_date,
+            violations_open_c, violations_last_365d, last_violation_date,
             litigations_total, litigations_open, litigations_harassment,
             last_litigation_date,
-            evictions_total, last_eviction_date,
+            evictions_total, evictions_last_365d, last_eviction_date,
             updated_at
         ) VALUES %s
         ON CONFLICT (bbl) DO UPDATE SET
-            violations_total    = COALESCE(EXCLUDED.violations_total, nyc_bbl_stats.violations_total),
-            violations_open     = COALESCE(EXCLUDED.violations_open, nyc_bbl_stats.violations_open),
-            violations_class_c  = COALESCE(EXCLUDED.violations_class_c, nyc_bbl_stats.violations_class_c),
-            violations_class_b  = COALESCE(EXCLUDED.violations_class_b, nyc_bbl_stats.violations_class_b),
-            violations_class_a  = COALESCE(EXCLUDED.violations_class_a, nyc_bbl_stats.violations_class_a),
-            violations_open_c   = COALESCE(EXCLUDED.violations_open_c, nyc_bbl_stats.violations_open_c),
-            last_violation_date = COALESCE(EXCLUDED.last_violation_date, nyc_bbl_stats.last_violation_date),
-            litigations_total   = COALESCE(EXCLUDED.litigations_total, nyc_bbl_stats.litigations_total),
-            litigations_open    = COALESCE(EXCLUDED.litigations_open, nyc_bbl_stats.litigations_open),
+            violations_total     = COALESCE(EXCLUDED.violations_total, nyc_bbl_stats.violations_total),
+            violations_open      = COALESCE(EXCLUDED.violations_open, nyc_bbl_stats.violations_open),
+            violations_class_c   = COALESCE(EXCLUDED.violations_class_c, nyc_bbl_stats.violations_class_c),
+            violations_class_b   = COALESCE(EXCLUDED.violations_class_b, nyc_bbl_stats.violations_class_b),
+            violations_class_a   = COALESCE(EXCLUDED.violations_class_a, nyc_bbl_stats.violations_class_a),
+            violations_open_c    = COALESCE(EXCLUDED.violations_open_c, nyc_bbl_stats.violations_open_c),
+            violations_last_365d = COALESCE(EXCLUDED.violations_last_365d, nyc_bbl_stats.violations_last_365d),
+            last_violation_date  = COALESCE(EXCLUDED.last_violation_date, nyc_bbl_stats.last_violation_date),
+            litigations_total    = COALESCE(EXCLUDED.litigations_total, nyc_bbl_stats.litigations_total),
+            litigations_open     = COALESCE(EXCLUDED.litigations_open, nyc_bbl_stats.litigations_open),
             litigations_harassment = COALESCE(EXCLUDED.litigations_harassment, nyc_bbl_stats.litigations_harassment),
             last_litigation_date = COALESCE(EXCLUDED.last_litigation_date, nyc_bbl_stats.last_litigation_date),
-            evictions_total     = COALESCE(EXCLUDED.evictions_total, nyc_bbl_stats.evictions_total),
-            last_eviction_date  = COALESCE(EXCLUDED.last_eviction_date, nyc_bbl_stats.last_eviction_date),
-            updated_at          = NOW()
+            evictions_total      = COALESCE(EXCLUDED.evictions_total, nyc_bbl_stats.evictions_total),
+            evictions_last_365d  = COALESCE(EXCLUDED.evictions_last_365d, nyc_bbl_stats.evictions_last_365d),
+            last_eviction_date   = COALESCE(EXCLUDED.last_eviction_date, nyc_bbl_stats.last_eviction_date),
+            updated_at           = NOW()
     """
 
     # Inject NOW() as a value placeholder
-    template = "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW())"
+    template = "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW())"
 
     batch_size = 5_000
     total = 0

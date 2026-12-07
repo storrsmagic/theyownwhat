@@ -1,7 +1,7 @@
 # shared_utils.py
 import re
 from functools import lru_cache
-from typing import Set
+from typing import Optional, Set
 
 from api.linking_rules import (
     get_learned_address_aliases,
@@ -285,6 +285,65 @@ def looks_like_business_name(name: str) -> bool:
     if any(part in BUSINESS_ENTITY_TERMS for part in cleaned.split()):
         return True
     if len(cleaned) >= 20 and _TRUNCATED_BUSINESS_TAIL_RE.search(cleaned):
+        return True
+    return False
+
+
+STRICT_CORPORATE_ENTITY_TERMS = frozenset({
+    'LLC', 'LLP', 'LLLP', 'LP', 'LPS', 'INC', 'INCORPORATED', 'CORP', 'CORPORATION',
+    'LTD', 'LIMITED', 'PC', 'PLLC', 'PA', 'COMPANY', 'CO',
+    'HOLDINGS', 'HOLDING', 'HOLDCO', 'OPCO', 'PROPCO',
+    'PROPERTIES', 'PROPERTY', 'REALTY', 'REAL', 'ESTATES',
+    'PARTNERS', 'PARTNERSHIP', 'ASSOCIATES', 'ASSOC',
+    'INVESTMENTS', 'INVESTMENT', 'MANAGEMENT', 'CAPITAL', 'EQUITIES', 'EQUITY',
+    'DEVELOPMENT', 'DEVELOPERS', 'BUILDERS', 'VENTURES', 'GROUP', 'ENTERPRISES', 'ENTERPRISE',
+    'APARTMENTS', 'APARTMENT', 'RESIDENTIAL', 'PORTFOLIO', 'FUND', 'REIT', 'SFR',
+    'HDFC', 'LDHA', 'COOPERATIVE', 'CONDOMINIUM', 'CONDOMINIUMS', 'DBA',
+})
+
+_PERSONAL_TRUST_OR_ESTATE_RE = re.compile(
+    r"\b(?:LIVING\s+TRUST|REVOCABLE\s+TRUST|IRREVOCABLE\s+TRUST|FAMILY\s+TRUST|"
+    r"ESTATE\s+OF|DECEDENT|HEIRS\s+OF|LIFE\s+ESTATE|L/E|ET\s+AL|ET\s+UX|H/W|J/T|T/E)\b",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_LEGAL_SUFFIX_RE = re.compile(
+    r"\b(?:L\.?L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
+    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?C\.?|H\.?D\.?F\.?C\.?|REIT)\b",
+    re.IGNORECASE,
+)
+
+
+@lru_cache(maxsize=65536)
+def is_business_owned_parcel(
+    owner_name: Optional[str],
+    has_corporate_registry_match: bool = False,
+) -> bool:
+    """Strictly determine whether a parcel is owned by a private business/corporate entity.
+
+    Used to gate sensitive parcel-level overlays (such as municipal tax delinquency)
+    so individual homeowners, personal/family trusts, decedent estates, and government
+    or religious institutions are never surfaced as business tax delinquents.
+    """
+    if not owner_name or not str(owner_name).strip():
+        return False
+    raw = str(owner_name).strip()
+    if looks_like_person_owner(raw):
+        return False
+    if is_excluded_third_party_entity(raw):
+        return False
+    has_explicit_suffix = bool(_EXPLICIT_LEGAL_SUFFIX_RE.search(raw))
+    if _PERSONAL_TRUST_OR_ESTATE_RE.search(raw) and not has_explicit_suffix:
+        return False
+    cleaned = normalize_business_name(raw)
+    if not cleaned:
+        return False
+    tokens = cleaned.split()
+    if any(tok in STRICT_CORPORATE_ENTITY_TERMS for tok in tokens):
+        return True
+    if len(cleaned) >= 20 and _TRUNCATED_BUSINESS_TAIL_RE.search(cleaned):
+        return True
+    if has_corporate_registry_match:
         return True
     return False
 

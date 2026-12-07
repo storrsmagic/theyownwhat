@@ -1271,8 +1271,9 @@ def enrich_ny_buffalo_enforcement_and_registry(conn) -> Dict[str, int]:
             ))
 
     # 2. Buffalo Code Violations (ivrf-k9vm) & Housing Court (k3vq-gzry)
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
     stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
-        "vt": 0, "vo": 0, "last_v": None, "lt": 0, "lo": 0, "last_l": None
+        "vt": 0, "vo": 0, "v365": 0, "last_v": None, "lt": 0, "lo": 0, "last_l": None
     })
     matched_viols = 0
     with _stream_csv_via_curl("https://data.buffalony.gov/api/views/ivrf-k9vm/rows.csv?accessType=DOWNLOAD") as reader:
@@ -1293,8 +1294,11 @@ def enrich_ny_buffalo_enforcement_and_registry(conn) -> Dict[str, int]:
             if status_up in ("ACTIVE", "OPEN", "IN VIOLATION", "PENDING"):
                 st["vo"] += 1
             vdt = _parse_any_date(row[idx["date"]]) if "date" in idx else None
-            if vdt and (st["last_v"] is None or vdt > st["last_v"]):
-                st["last_v"] = vdt
+            if vdt:
+                if vdt >= cutoff_365d:
+                    st["v365"] += 1
+                if st["last_v"] is None or vdt > st["last_v"]:
+                    st["last_v"] = vdt
 
     matched_court = 0
     with _stream_csv_via_curl("https://data.buffalony.gov/api/views/k3vq-gzry/rows.csv?accessType=DOWNLOAD") as reader:
@@ -1346,20 +1350,21 @@ def enrich_ny_buffalo_enforcement_and_registry(conn) -> Dict[str, int]:
             )
         if stats:
             stat_rows = [
-                ("ny", bbl, s["vt"], s["vo"], s["last_v"], s["lt"], s["lo"], s["last_l"])
+                ("ny", bbl, s["vt"], s["vo"], s["v365"], s["last_v"], s["lt"], s["lo"], s["last_l"])
                 for bbl, s in stats.items()
             ]
             execute_values(
                 cur,
                 """
                 INSERT INTO ny_bbl_stats (
-                    jurisdiction, bbl, violations_total, violations_open, last_violation_date,
+                    jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date,
                     litigations_total, litigations_open, last_litigation_date, updated_at
                 )
                 VALUES %s
                 ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                     violations_total = EXCLUDED.violations_total,
                     violations_open = EXCLUDED.violations_open,
+                    violations_last_365d = EXCLUDED.violations_last_365d,
                     last_violation_date = EXCLUDED.last_violation_date,
                     litigations_total = EXCLUDED.litigations_total,
                     litigations_open = EXCLUDED.litigations_open,
@@ -1367,7 +1372,7 @@ def enrich_ny_buffalo_enforcement_and_registry(conn) -> Dict[str, int]:
                     updated_at = NOW();
                 """,
                 stat_rows,
-                template="(%s, %s, %s, %s, %s::date, %s, %s, %s::date, NOW())",
+                template="(%s, %s, %s, %s, %s, %s::date, %s, %s, %s::date, NOW())",
                 page_size=2000,
             )
     conn.commit()

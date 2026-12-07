@@ -566,7 +566,7 @@ def cross_enrich_boston_and_ma(conn) -> Dict[str, int]:
             cur.execute(
                 """
                 INSERT INTO ma_bbl_stats (
-                    jurisdiction, bbl, violations_total, violations_open,
+                    jurisdiction, bbl, violations_total, violations_open, violations_last_365d,
                     violations_class_c, violations_class_b, violations_class_a, violations_open_c,
                     last_violation_date, updated_at
                 )
@@ -575,6 +575,7 @@ def cross_enrich_boston_and_ma(conn) -> Dict[str, int]:
                     'M035-' || LPAD(s.bbl, 10, '0'),
                     COALESCE(s.violations_total, 0),
                     COALESCE(s.violations_open, 0),
+                    COALESCE(s.violations_last_365d, 0),
                     COALESCE(s.violations_class_c, 0),
                     COALESCE(s.violations_class_b, 0),
                     COALESCE(s.violations_class_a, 0),
@@ -587,6 +588,7 @@ def cross_enrich_boston_and_ma(conn) -> Dict[str, int]:
                 ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                     violations_total = GREATEST(COALESCE(ma_bbl_stats.violations_total, 0), EXCLUDED.violations_total),
                     violations_open = GREATEST(COALESCE(ma_bbl_stats.violations_open, 0), EXCLUDED.violations_open),
+                    violations_last_365d = GREATEST(COALESCE(ma_bbl_stats.violations_last_365d, 0), EXCLUDED.violations_last_365d),
                     violations_class_c = GREATEST(COALESCE(ma_bbl_stats.violations_class_c, 0), EXCLUDED.violations_class_c),
                     violations_class_b = GREATEST(COALESCE(ma_bbl_stats.violations_class_b, 0), EXCLUDED.violations_class_b),
                     violations_class_a = GREATEST(COALESCE(ma_bbl_stats.violations_class_a, 0), EXCLUDED.violations_class_a),
@@ -881,7 +883,12 @@ def build_and_save_ma_networks(conn, *, skip_oc_relink: bool = False) -> Tuple[i
             execute_values(cur, insert_sql, batch, page_size=2500)
             batch.clear()
         cur.execute(
-            "DELETE FROM kv_cache WHERE key IN ('completeness_matrix', 'city_stats:v1:ma') OR key LIKE 'city_top_nets:v1:ma:%'"
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', 'city_stats:v2:ma', 'city_stats:v1:ma')
+               OR key LIKE 'city_top_nets:%:ma:%'
+            """
         )
         cur.execute(
             """
@@ -925,7 +932,14 @@ def build_and_save_ma_networks(conn, *, skip_oc_relink: bool = False) -> Tuple[i
                 }),
             ),
         )
-        cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix' OR key LIKE '%ma%'")
+        cur.execute(
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', 'city_stats:v2:ma', 'city_stats:v1:ma')
+               OR key LIKE 'city_top_nets:%:ma:%'
+            """
+        )
     conn.commit()
     del oc_resolved
     gc.collect()

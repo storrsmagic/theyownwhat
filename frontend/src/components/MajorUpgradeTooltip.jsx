@@ -37,8 +37,8 @@ export default function MajorUpgradeButton({
     variant === 'hero'
       ? 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold tracking-wide transition-all cursor-pointer whitespace-nowrap'
       : variant === 'mobile-header'
-        ? 'md:hidden inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg shrink-0 whitespace-nowrap'
-        : 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/90 shrink-0 whitespace-nowrap cursor-pointer';
+        ? 'md:hidden inline-flex items-center gap-1 min-h-[30px] px-2 min-[380px]:px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg shrink-0 whitespace-nowrap cursor-pointer'
+        : 'inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/90 shrink-0 whitespace-nowrap cursor-pointer';
 
   return (
     <div ref={wrapperRef} className={`upgrade-interest-scope inline-flex items-center shrink-0 ${className}`}>
@@ -46,6 +46,7 @@ export default function MajorUpgradeButton({
         type="button"
         {...{ interestfor: tooltipId }}
         onClick={handleClick}
+        aria-label={variant === 'mobile-header' ? "What's New" : undefined}
         className={buttonClasses}
       >
         <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
@@ -56,6 +57,10 @@ export default function MajorUpgradeButton({
               1 &rarr; {jurisdictionCount}
             </span>
           </>
+        ) : variant === 'mobile-header' ? (
+          <span>
+            <span className="hidden min-[380px]:inline">What&apos;s </span>New
+          </span>
         ) : (
           <span>What&apos;s New</span>
         )}

@@ -211,7 +211,8 @@ def import_il_spot_parcels_and_overlays(
                 if an:
                     chi_by_addr.setdefault(an, bbl)
 
-        stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "last_v": None})
+        cutoff_365d = dt.date.today() - dt.timedelta(days=365)
+        stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "v365": 0, "last_v": None})
         with gzip.open(overlays_gz, "rt", encoding="utf-8", errors="replace") as gz:
             reader = csv.DictReader(gz)
             for r in reader:
@@ -228,8 +229,11 @@ def import_il_spot_parcels_and_overlays(
                 if vstat in ("OPEN", "NO ENTRY", "FAILED"):
                     st["vo"] += 1
                 vdt = _parse_any_date(r.get("event_date"))
-                if vdt and (st["last_v"] is None or vdt > st["last_v"]):
-                    st["last_v"] = vdt
+                if vdt:
+                    if vdt >= cutoff_365d:
+                        st["v365"] += 1
+                    if st["last_v"] is None or vdt > st["last_v"]:
+                        st["last_v"] = vdt
 
         if stats:
             with conn.cursor() as cur:
@@ -237,17 +241,18 @@ def import_il_spot_parcels_and_overlays(
                     cur,
                     """
                     INSERT INTO il_bbl_stats (
-                        jurisdiction, bbl, violations_total, violations_open, last_violation_date, updated_at
+                        jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date, updated_at
                     )
                     VALUES %s
                     ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                         violations_total = EXCLUDED.violations_total,
                         violations_open = EXCLUDED.violations_open,
+                        violations_last_365d = EXCLUDED.violations_last_365d,
                         last_violation_date = COALESCE(EXCLUDED.last_violation_date, il_bbl_stats.last_violation_date),
                         updated_at = NOW();
                     """,
-                    [("il", b, s["vt"], s["vo"], s["last_v"]) for b, s in stats.items()],
-                    template="(%s, %s, %s, %s, %s::date, NOW())",
+                    [("il", b, s["vt"], s["vo"], s["v365"], s["last_v"]) for b, s in stats.items()],
+                    template="(%s, %s, %s, %s, %s, %s::date, NOW())",
                     page_size=2500,
                 )
             conn.commit()

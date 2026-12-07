@@ -1,0 +1,1364 @@
+{
+  "run_id": "nlo-20261122T104422Z",
+  "started_at": "2026-11-22T10:44:22Z",
+  "finished_at": "2026-11-22T10:49:41Z",
+  "dry_run": false,
+  "cycle_number": 2,
+  "next_cursor_index": 0,
+  "gemini_primary_model": "gemini-4-neon",
+  "gemini_fallback_model": "gemini-4-hydrogen",
+  "jurisdictions": [
+    "vt",
+    "dc",
+    "baltimore",
+    "detroit",
+    "philadelphia"
+  ],
+  "results": [
+    {
+      "jurisdiction": "vt",
+      "label": "Vermont (Statewide)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 3.14,
+          "findings_summary": {
+            "cohesive_hqs": 2,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 2
+          },
+          "candidate_rule_count": 3,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 1.237s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "vt",
+        "props_table": "vt_properties",
+        "nets_table": "vt_networks",
+        "total_parcels": 244872,
+        "total_networks": 202505,
+        "multi_entity_networks": 19347,
+        "oc_matched_parcels": 14477,
+        "top_10_networks": [
+          {
+            "network_key": "network_vt_vt-396-123-14174",
+            "display_name": "CHAMPLAIN HOUSING TRUST",
+            "building_count": 166,
+            "entity_count": 147
+          },
+          {
+            "network_key": "network_vt_vt-208-066-12613",
+            "display_name": "SWB LLC",
+            "building_count": 127,
+            "entity_count": 38
+          },
+          {
+            "network_key": "network_vt_vt-207-067-11535",
+            "display_name": "SISTERS & BROTHERS INVESTMENT GROUP LLP",
+            "building_count": 119,
+            "entity_count": 105
+          },
+          {
+            "network_key": "network_vt_vt-294-093-11444",
+            "display_name": "WINDHAM & WINDSOR HOUSING TRUST INC",
+            "building_count": 102,
+            "entity_count": 57
+          },
+          {
+            "network_key": "network_vt_vt-177-056-12255",
+            "display_name": "SPATES FAMILY LLC",
+            "building_count": 88,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_vt_vt-540-170-10218",
+            "display_name": "GIANCOLA JOSEPH A & GIANCOLA BARBARA A",
+            "building_count": 86,
+            "entity_count": 22
+          },
+          {
+            "network_key": "network_vt_vt-405-126-12403",
+            "display_name": "RIBOLINI STEPHEN A & RIBOLINI ANDREW S",
+            "building_count": 78,
+            "entity_count": 45
+          },
+          {
+            "network_key": "network_vt_vt-063-019-10521",
+            "display_name": "HOUSING FOUNDATION INC",
+            "building_count": 68,
+            "entity_count": 39
+          },
+          {
+            "network_key": "network_vt_vt-060-018-10895",
+            "display_name": "SUPERIOR DEVELOPMENT LTD",
+            "building_count": 67,
+            "entity_count": 54
+          },
+          {
+            "network_key": "network_vt_vt-114-035-15174",
+            "display_name": "SHANDEC PROPERTIES LLC",
+            "building_count": 62,
+            "entity_count": 73
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "vt",
+        "props_table": "vt_properties",
+        "nets_table": "vt_networks",
+        "total_parcels": 244872,
+        "total_networks": 202505,
+        "multi_entity_networks": 19347,
+        "oc_matched_parcels": 14477,
+        "top_10_networks": [
+          {
+            "network_key": "network_vt_vt-396-123-14174",
+            "display_name": "CHAMPLAIN HOUSING TRUST",
+            "building_count": 166,
+            "entity_count": 147
+          },
+          {
+            "network_key": "network_vt_vt-208-066-12613",
+            "display_name": "SWB LLC",
+            "building_count": 127,
+            "entity_count": 38
+          },
+          {
+            "network_key": "network_vt_vt-207-067-11535",
+            "display_name": "SISTERS & BROTHERS INVESTMENT GROUP LLP",
+            "building_count": 119,
+            "entity_count": 105
+          },
+          {
+            "network_key": "network_vt_vt-294-093-11444",
+            "display_name": "WINDHAM & WINDSOR HOUSING TRUST INC",
+            "building_count": 102,
+            "entity_count": 57
+          },
+          {
+            "network_key": "network_vt_vt-177-056-12255",
+            "display_name": "SPATES FAMILY LLC",
+            "building_count": 88,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_vt_vt-540-170-10218",
+            "display_name": "GIANCOLA JOSEPH A & GIANCOLA BARBARA A",
+            "building_count": 86,
+            "entity_count": 22
+          },
+          {
+            "network_key": "network_vt_vt-405-126-12403",
+            "display_name": "RIBOLINI STEPHEN A & RIBOLINI ANDREW S",
+            "building_count": 78,
+            "entity_count": 45
+          },
+          {
+            "network_key": "network_vt_vt-063-019-10521",
+            "display_name": "HOUSING FOUNDATION INC",
+            "building_count": 68,
+            "entity_count": 39
+          },
+          {
+            "network_key": "network_vt_vt-060-018-10895",
+            "display_name": "SUPERIOR DEVELOPMENT LTD",
+            "building_count": 67,
+            "entity_count": 54
+          },
+          {
+            "network_key": "network_vt_vt-114-035-15174",
+            "display_name": "SHANDEC PROPERTIES LLC",
+            "building_count": 62,
+            "entity_count": 73
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "vt_properties": {
+            "total_mb": 187.8,
+            "live_tuples": 0,
+            "dead_tuples": 788,
+            "dead_ratio": 788.0,
+            "seq_scans": 421,
+            "idx_scans": 1455,
+            "analyze_age_days": null
+          },
+          "vt_networks": {
+            "total_mb": 277.6,
+            "live_tuples": 202505,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 611,
+            "idx_scans": 809568,
+            "analyze_age_days": 2.1
+          }
+        },
+        "actions_taken": [
+          "ANALYZE vt_properties (dead_ratio=78800.00%, elapsed=0.31s)"
+        ],
+        "recommendations": [
+          "vt_properties has 78800% dead tuples (188 MB) \u2014 schedule off-peak VACUUM (ANALYZE) vt_properties."
+        ]
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Vermont's statewide resolution of 244,872 parcels into 202,505 networks (19,347 multi-entity; 14,477 OpenCorporates-matched) is structurally clean overall, with zero detected placeholder networks, dispersed hairballs, missed business abbreviations, or unlinked series siblings. The primary linking gaps are two cohesive multi-LLC portfolios erroneously suppressed by the empirical registered-agent hub classifier despite 81.2% to 100% officer concentration, alongside two emerging PO Box hubs with high owner-family dispersion and multiple disjoint external corporate headquarters that pose false-positive merge risks. On the database side, vt_properties shows anomalous catalog statistics (live_tuples=0, dead_tuples=788, analyze_age_days=null on a 187.8 MB table) that warrant a full VACUUM (ANALYZE).",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Cohesive multi-LLC headquarters at 186 MAIN STREET VERGENNES VT suppressed as an empirical registered-agent hub",
+              "evidence": "186 MAIN STREET VERGENNES VT 05491 was blacklisted under empirical_oc_agent_hub (auto_fixable=true) even though its 16 local OpenCorporates companies (44 total OC companies) covering 19 Vermont parcels and 18 distinct owners exhibit 81.2% officer concentration under NORTH RIVER LLC, with low owner-name family concentration (0.056, top family WHITE SULPHUR) reflecting property-specific SPEs rather than unrelated clients.",
+              "recommended_logic_change": "Require low structural officer cohesion in addition to high entity/family dispersion before empirical_oc_agent_hub blacklists an address, exempting addresses with high officer concentration (such as >=0.75 across local OC companies), and apply the auto-fix whitelist for 186 MAIN STREET VERGENNES VT.",
+              "confidence": "high"
+            },
+            {
+              "title": "Cohesive single-operator portfolio at 89 FOX LANE LUDLOW VT suppressed as an empirical registered-agent hub",
+              "evidence": "89 FOX LANE LUDLOW VT 05149 was blacklisted under empirical_oc_agent_hub (auto_fixable=true) despite 100% officer concentration (1.0) under TROY CARUSO across 12 local OpenCorporates companies (32 total OC companies), spanning 15 Vermont parcels and 14 distinct owners with low owner-name family concentration (0.143, top family ROUTE).",
+              "recommended_logic_change": "Update the empirical_oc_agent_hub classifier to check officer dispersion across local OC entities before suppressing address-based links so single-officer multi-LLC portfolios remain eligible for linking, and apply the auto-fix restoration for 89 FOX LANE LUDLOW VT.",
+              "confidence": "high"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "PO BOX 66 WINDSOR VT (PO BOX 66 WINDSOR VT 05089)",
+              "evidence": "Flagged as an auto-fixable emerging third-party hub covering 42 parcels across 26 distinct owner families (top_family_share=0.074) while connected OpenCorporates entities resolve to 8 disjoint external headquarters (disjoint_external_oc_hqs=8), structurally consistent with a third-party servicer, law firm, or manager rather than a unified owner.",
+              "recommended_fix": "Apply the automated third-party hub suppression for PO BOX 66 WINDSOR VT so parcels sharing this PO Box are not merged on mailing address alone unless corroborated by shared officers or a shared corporate HQ.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "PO BOX 766 BARRE VT (PO BOX 766 BARRE VT 05641)",
+              "evidence": "Flagged as an emerging third-party hub (auto_fixable=false) spanning 42 parcels across 36 distinct owner families (top_family_share=0.028) with 6 disjoint external OpenCorporates headquarters (disjoint_external_oc_hqs=6), indicating severe owner dispersion and high risk of unrelated entities being bridged via a shared PO Box.",
+              "recommended_fix": "Audit officer overlap across the 6 external OpenCorporates headquarters tied to PO BOX 766 BARRE VT; if officer cohesion is low, add the PO Box to the third-party mailing hub exclusion list and require officer or HQ corroboration for any entity merges at this address.",
+              "confidence": "high"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "vt_properties post-load vacuum and statistics refresh",
+              "bottleneck": "vt_properties (187.8 MB) reported live_tuples=0, dead_tuples=788 (dead_ratio=788.0), and analyze_age_days=null prior to the ad-hoc 0.31s ANALYZE, indicating missing post-load maintenance and severely distorted planner row estimates.",
+              "optimization": "Run off-peak VACUUM (ANALYZE) vt_properties to clear dead tuples and restore accurate live-tuple counts, and make VACUUM (ANALYZE) a mandatory final step immediately after bulk loads or updates to vt_properties."
+            },
+            {
+              "step": "Query plan and index usage on vt_properties and vt_networks",
+              "bottleneck": "vt_properties recorded 421 sequential scans versus 1,455 index scans (22.4% sequential scan share on 187.8 MB), likely exacerbated by live_tuples=0 biasing the planner toward sequential scans; vt_networks (277.6 MB) also logged 611 sequential scans alongside 809,568 index scans.",
+              "optimization": "After VACUUM (ANALYZE) refreshes statistics on vt_properties, audit recurring sequential-scan queries against both vt_properties and vt_networks (via pg_stat_statements) and verify that frequent lookup/filter predicates align with existing B-tree or functional indexes."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Gate empirical registered-agent hub suppression (empirical_oc_agent_hub) on structural officer dispersion rather than entity count or owner-name family dispersion alone, so cohesive single-operator portfolios using property-specific LLCs are not erroneously blacklisted.",
+            "Use structural dispersion signals\u2014specifically low owner-family share combined with multiple disjoint external corporate headquarters\u2014to detect emerging PO Box third-party hubs and require officer or corporate-HQ corroboration before merging, avoiding arbitrary entity-count caps.",
+            "Enforce an automatic VACUUM (ANALYZE) after bulk parcel table ingestion or rebuilds so PostgreSQL statistics do not remain at live_tuples=0 or analyze_age_days=null, preventing dead-tuple bloat and suboptimal sequential-scan query plans."
+          ]
+        },
+        "elapsed_s": 52.49
+      },
+      "rebuilt": false,
+      "elapsed_s": 57.91,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "dc",
+      "label": "Washington, D.C.",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 1.81,
+          "findings_summary": {
+            "cohesive_hqs": 4,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 6
+          },
+          "candidate_rule_count": 8,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 0.608s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "dc",
+        "props_table": "dc_properties",
+        "nets_table": "dc_networks",
+        "total_parcels": 132960,
+        "total_networks": 98201,
+        "multi_entity_networks": 8425,
+        "oc_matched_parcels": 10740,
+        "top_10_networks": [
+          {
+            "network_key": "network_dc_3094____0072",
+            "display_name": "2817 Q STREET SE LLC",
+            "building_count": 149,
+            "entity_count": 141
+          },
+          {
+            "network_key": "network_dc_0527____0872",
+            "display_name": "17TH ST DEVELOPMENT LLC",
+            "building_count": 146,
+            "entity_count": 139
+          },
+          {
+            "network_key": "network_dc_0788____0050",
+            "display_name": "CIH UPLAND LP",
+            "building_count": 115,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_dc_3359____0051",
+            "display_name": "JEMAL'S HECHT'S LLC",
+            "building_count": 110,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_dc_6214____0018",
+            "display_name": "RUPSHA 2011 LLC",
+            "building_count": 98,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_dc_1394____0035",
+            "display_name": "OAK PARK APARTMENTS LLC",
+            "building_count": 94,
+            "entity_count": 82
+          },
+          {
+            "network_key": "network_dc_5633____7007",
+            "display_name": "SKYLAND PHASE C-2, LLC",
+            "building_count": 81,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_dc_6153____0023",
+            "display_name": "HAUSER, CHRISTOPHER",
+            "building_count": 79,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_dc_5419____0002",
+            "display_name": "H & B ASSOCIATES",
+            "building_count": 79,
+            "entity_count": 30
+          },
+          {
+            "network_key": "network_dc_5523____0125",
+            "display_name": "FIRST DC LIENS LLC",
+            "building_count": 79,
+            "entity_count": 5
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "dc",
+        "props_table": "dc_properties",
+        "nets_table": "dc_networks",
+        "total_parcels": 132960,
+        "total_networks": 98201,
+        "multi_entity_networks": 8425,
+        "oc_matched_parcels": 10740,
+        "top_10_networks": [
+          {
+            "network_key": "network_dc_3094____0072",
+            "display_name": "2817 Q STREET SE LLC",
+            "building_count": 149,
+            "entity_count": 141
+          },
+          {
+            "network_key": "network_dc_0527____0872",
+            "display_name": "17TH ST DEVELOPMENT LLC",
+            "building_count": 146,
+            "entity_count": 139
+          },
+          {
+            "network_key": "network_dc_0788____0050",
+            "display_name": "CIH UPLAND LP",
+            "building_count": 115,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_dc_3359____0051",
+            "display_name": "JEMAL'S HECHT'S LLC",
+            "building_count": 110,
+            "entity_count": 62
+          },
+          {
+            "network_key": "network_dc_6214____0018",
+            "display_name": "RUPSHA 2011 LLC",
+            "building_count": 98,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_dc_1394____0035",
+            "display_name": "OAK PARK APARTMENTS LLC",
+            "building_count": 94,
+            "entity_count": 82
+          },
+          {
+            "network_key": "network_dc_5633____7007",
+            "display_name": "SKYLAND PHASE C-2, LLC",
+            "building_count": 81,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_dc_6153____0023",
+            "display_name": "HAUSER, CHRISTOPHER",
+            "building_count": 79,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_dc_5419____0002",
+            "display_name": "H & B ASSOCIATES",
+            "building_count": 79,
+            "entity_count": 30
+          },
+          {
+            "network_key": "network_dc_5523____0125",
+            "display_name": "FIRST DC LIENS LLC",
+            "building_count": 79,
+            "entity_count": 5
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "dc_properties": {
+            "total_mb": 161.5,
+            "live_tuples": 132960,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 430,
+            "idx_scans": 1709884,
+            "analyze_age_days": 0.0
+          },
+          "dc_networks": {
+            "total_mb": 150.4,
+            "live_tuples": 98201,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 967,
+            "idx_scans": 1762526,
+            "analyze_age_days": 0.0
+          }
+        },
+        "actions_taken": [
+          "Created missing index idx_dc_props_ocnum_opt ON dc_properties (oc_company_number) WHERE oc_company_number IS NOT NULL (0.03s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Washington, D.C. resolves 132,960 parcels into 98,201 networks (8,425 multi-entity; 10,740 OpenCorporates-matched parcels) with zero detected placeholder networks, dispersed hairballs, missed business abbreviations, or benign care-of exclusions. However, two structural address-classification errors directly impair accuracy: 4 cohesive landlord HQ addresses covering 197 DC parcels are falsely suppressed by the empirical_oc_agent_hub blacklist despite 83.3%\u2013100% officer concentration, while 6 unblocked third-party mailing hubs covering 281 DC parcels (17\u201343 owner families and 6\u20139 disjoint external OC HQs each) create active false-positive merging risk.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Cohesive multi-SPE landlord HQs falsely suppressed as empirical_oc_agent_hubs",
+              "evidence": "Three DC headquarters addresses are blacklisted under ra_source='empirical_oc_agent_hub' despite overwhelming single-officer cohesion: 3939 WISCONSIN AVE NW # 100 (67 parcels, 14 owners, 60 OC companies / 11 local, top officer MIKE FULLEN at 1.0 officer concentration), 3223 PROSPECT ST NW STE 200 (64 parcels, 32 owners, 83 OC companies / 15 local, top officer ANTHONY LANIER at 0.833 officer concentration), and 519 11TH ST SE (37 parcels, 28 owners, 48 OC companies / 15 local, top officer GREG SELFRIDGE at 0.857 officer concentration). All three have low owner-name family concentration (0.062\u20130.143), consistent with portfolios holding property-specific SPEs.",
+              "recommended_logic_change": "Require low officer concentration and external HQ dispersion before classifying an address as an empirical_oc_agent_hub, rather than relying on raw OC company volume or name-family dispersion alone; remove these three confirmed cohesive HQs from the DC blacklist so their constituent DC parcels link cleanly.",
+              "confidence": "high"
+            },
+            {
+              "title": "Coarse-address blacklisting penalizing a cohesive tenant suite inside a multi-tenant commercial building",
+              "evidence": "1101 30 STREET NORTHWEST WASHINGTON DC (sample raw address 1101 30TH ST NW STE 100A) has 339 total OC companies at the coarse street address, which triggered empirical_oc_agent_hub suppression, yet only 6 local OC companies and 7 distinct DC owners (29 parcels) appear in DC records with top officer KEVIN WHITE at 0.833 officer concentration.",
+              "recommended_logic_change": "Evaluate empirical_oc_agent_hub suppression and cohesive-HQ overrides at suite-normalized address granularity (address_with_suite) before falling back to coarse street address, allowing STE 100A to link its cohesive DC parcels without merging unrelated suites at 1101 30TH ST NW.",
+              "confidence": "high"
+            },
+            {
+              "title": "Unmatched DC parcel SPEs separated from OC-matched sibling entities at suppressed cohesive HQs",
+              "evidence": "Across the 4 falsely blacklisted cohesive HQs, distinct DC parcel owners substantially outnumber local OC-matched companies (e.g., 32 distinct owners vs. 15 local OC companies at 3223 PROSPECT ST NW STE 200; 28 distinct owners vs. 15 local OC companies at 519 11TH ST SE), and owner names have low family concentration (0.062\u20130.143, e.g., address-named entities such as 3145 MOUNT PLEASANT ST). Because mailing-address linking is blocked at these hubs, non-OC-matched SPEs cannot link via shared officers or shared name families.",
+              "recommended_logic_change": "Un-block mailing-address linking (at suite granularity where suites exist) for verified high-officer-concentration HQs so non-OC-matched DC parcel SPEs automatically reunite with their OC-matched siblings at the same suite.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "Four DC-located emerging third-party hubs (6901 4TH ST NW; 1111 14TH ST NW STE 200; 1200 POTOMAC AVE SE; 3628 12TH ST NE)",
+              "evidence": "These four unblocked hubs span 204 DC parcels combined and exhibit clear third-party dispersion signatures (auto_fixable=true): 6901 4TH ST NW (69 parcels, 37 owner families, 0.027 top family share, 8 disjoint external OC HQs), 1111 14TH ST NW STE 200 (60 parcels, 43 owner families, 0.045 top share, 8 disjoint external OC HQs), 1200 POTOMAC AVE SE (39 parcels, 35 owner families, 0.029 top share, 9 disjoint external OC HQs), and 3628 12TH ST NE (36 parcels, 30 owner families, 0.062 top share, 8 disjoint external OC HQs).",
+              "recommended_fix": "Add all four addresses to DC's non-linking third-party hub exclusion list (preserving suite specificity for 1111 14TH ST NW STE 200 if other suites occupy the building) so DC parcels sharing these addresses only link through verified shared officers or non-hub HQ addresses.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "Two out-of-state Maryland mailing hubs on DC parcel records (7101 WISCONSIN AVE STE 700, BETHESDA MD; 10909 ROSEMONT DR, ROCKVILLE MD)",
+              "evidence": "Both Maryland mailing addresses appear on DC parcel records with strong dispersion signatures yet are flagged auto_fixable=false: 7101 WISCONSIN AVE STE 700, BETHESDA MD (57 DC parcels, 38 distinct owner families, 0.026 top family share, 6 disjoint external OC HQs) and 10909 ROSEMONT DR, ROCKVILLE MD (20 DC parcels, 17 distinct owner families, 0.059 top family share, 6 disjoint external OC HQs).",
+              "recommended_fix": "Verify officer dispersion and add both Maryland mailing addresses to DC's address-exclusion list (strictly for resolving DC parcel ownership), and refine auto-fix eligibility to use combined dispersion signals (low top-family share, low officer concentration, and multiple disjoint external OC HQs) rather than excluding addresses with 6 disjoint external OC HQs or out-of-state status.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "High entity-to-building ratio top DC networks (network_dc_3094____0072 '2817 Q STREET SE LLC'; network_dc_0527____0872 '17TH ST DEVELOPMENT LLC'; network_dc_1394____0035 'OAK PARK APARTMENTS LLC')",
+              "evidence": "Three of the top six DC networks exhibit near 1:1 building-to-entity ratios: network_dc_3094____0072 (149 buildings, 141 entities), network_dc_0527____0872 (146 buildings, 139 entities), and network_dc_1394____0035 (94 buildings, 82 entities). While none tripped the dispersed_hairballs detector, single-asset SPE networks of this ratio warrant verification against the 6 newly detected third-party hubs to ensure no unrelated owners were bridged.",
+              "recommended_fix": "After excluding the 6 emerging third-party hubs and re-running DC network resolution, inspect constituent officer concentration and external OC HQ cohesion for these top networks to confirm whether they are cohesive single-operator SPE portfolios or partially inflated by a shared agent/manager address.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "dc_networks query and audit reads",
+              "bottleneck": "dc_networks recorded 967 sequential scans (more than double dc_properties's 430 seq_scans) across 150.4 MB / 98,201 live tuples (~1.57 KB/row), despite zero dead tuples and fresh ANALYZE statistics (analyze_age_days=0.0).",
+              "optimization": "Profile queries causing sequential scans on dc_networks (via pg_stat_statements) and add targeted indexes for recurring filter/sort columns (such as building_count, entity_count, or display_name search), while checking whether oversized text/JSONB columns can be slimmed or deferred."
+            },
+            {
+              "step": "dc_properties OpenCorporates joins and address-hub scans",
+              "bottleneck": "dc_properties accumulated 430 sequential scans across 161.5 MB / 132,960 live tuples and lacked an index on oc_company_number until idx_dc_props_ocnum_opt was created during the audit (0.03s).",
+              "optimization": "Persist idx_dc_props_ocnum_opt (WHERE oc_company_number IS NOT NULL) in the DC table-build migration scripts so it survives rebuilds, and add supporting indexes on normalized mailing address (coarse + suite) and network_key to keep hub-dispersion audits index-backed."
+            },
+            {
+              "step": "Pre-linking address hub classification",
+              "bottleneck": "Cohesive HQ over-blacklisting (4 addresses) and emerging third-party hubs (6 addresses) are currently detected post-hoc, requiring a second rebuild cycle and manual intervention for the 2 auto_fixable=false hubs.",
+              "optimization": "Compute per-address officer concentration, owner-family concentration, and disjoint external OC HQ counts inline during the pre-linking address-classification stage so cohesive HQs and third-party hubs are separated deterministically in one pass."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Gate empirical_oc_agent_hub blacklisting with officer-concentration and external-HQ-dispersion checks rather than raw OC entity counts alone, preventing large cohesive single-operator landlords from being falsely fragmented.",
+            "Evaluate both third-party hub exclusions and cohesive-HQ overrides at suite-normalized address granularity before falling back to coarse street addresses so multi-tenant commercial buildings do not trigger cross-suite false blacklists or false merges.",
+            "Treat low owner-name family concentration as normal for single-asset SPE real estate portfolios; rely on officer cohesion versus disjoint external OC HQs to distinguish legitimate large landlords from third-party registered agents, law firms, or servicers.",
+            "Apply uniform structural dispersion thresholds to both in-jurisdiction and out-of-state mailing addresses appearing on local parcel records so out-of-state third-party mailing hubs are not left unblocked by narrower auto-fix rules.",
+            "Promote audit-created database indexes (such as partial indexes on non-null oc_company_number) directly into pipeline build scripts and monitor sequential-scan counts on network summary tables alongside property tables."
+          ]
+        },
+        "elapsed_s": 78.1
+      },
+      "rebuilt": false,
+      "elapsed_s": 80.98,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "baltimore",
+      "label": "Baltimore, MD",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 0.51,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "baltimore",
+        "props_table": "baltimore_properties",
+        "nets_table": "baltimore_networks",
+        "total_parcels": 237029,
+        "total_networks": 172231,
+        "multi_entity_networks": 7523,
+        "oc_matched_parcels": 38559,
+        "top_10_networks": [
+          {
+            "network_key": "network_baltimore_4178g033",
+            "display_name": "BALTIMORE SFR PORTFOLIO I, LLC",
+            "building_count": 712,
+            "entity_count": 16
+          },
+          {
+            "network_key": "network_baltimore_0107_015",
+            "display_name": "BALTIMORE EXCEL 02 LLC",
+            "building_count": 582,
+            "entity_count": 20
+          },
+          {
+            "network_key": "network_baltimore_7136_026",
+            "display_name": "DOMINION RENTAL HOLDINGS, LLC",
+            "building_count": 441,
+            "entity_count": 34
+          },
+          {
+            "network_key": "network_baltimore_6287_089",
+            "display_name": "SHELBY COMPANY LLC",
+            "building_count": 340,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_baltimore_3012_017",
+            "display_name": "WESTPORT LN, LLC",
+            "building_count": 337,
+            "entity_count": 35
+          },
+          {
+            "network_key": "network_baltimore_5929_043",
+            "display_name": "FPBC LLC",
+            "building_count": 290,
+            "entity_count": 145
+          },
+          {
+            "network_key": "network_baltimore_4572_003g",
+            "display_name": "YS ESTATES LLC",
+            "building_count": 278,
+            "entity_count": 69
+          },
+          {
+            "network_key": "network_baltimore_8363a017",
+            "display_name": "BALTIMORE AFFORDABLE HOUSING DEVELOPMENT, INC",
+            "building_count": 203,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_baltimore_2034_003",
+            "display_name": "WALL STREET PROPERTIES, LLC",
+            "building_count": 170,
+            "entity_count": 15
+          },
+          {
+            "network_key": "network_baltimore_2034_001",
+            "display_name": "MERRITT-HA1, LLC",
+            "building_count": 158,
+            "entity_count": 10
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "baltimore",
+        "props_table": "baltimore_properties",
+        "nets_table": "baltimore_networks",
+        "total_parcels": 237029,
+        "total_networks": 172231,
+        "multi_entity_networks": 7523,
+        "oc_matched_parcels": 38559,
+        "top_10_networks": [
+          {
+            "network_key": "network_baltimore_4178g033",
+            "display_name": "BALTIMORE SFR PORTFOLIO I, LLC",
+            "building_count": 712,
+            "entity_count": 16
+          },
+          {
+            "network_key": "network_baltimore_0107_015",
+            "display_name": "BALTIMORE EXCEL 02 LLC",
+            "building_count": 582,
+            "entity_count": 20
+          },
+          {
+            "network_key": "network_baltimore_7136_026",
+            "display_name": "DOMINION RENTAL HOLDINGS, LLC",
+            "building_count": 441,
+            "entity_count": 34
+          },
+          {
+            "network_key": "network_baltimore_6287_089",
+            "display_name": "SHELBY COMPANY LLC",
+            "building_count": 340,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_baltimore_3012_017",
+            "display_name": "WESTPORT LN, LLC",
+            "building_count": 337,
+            "entity_count": 35
+          },
+          {
+            "network_key": "network_baltimore_5929_043",
+            "display_name": "FPBC LLC",
+            "building_count": 290,
+            "entity_count": 145
+          },
+          {
+            "network_key": "network_baltimore_4572_003g",
+            "display_name": "YS ESTATES LLC",
+            "building_count": 278,
+            "entity_count": 69
+          },
+          {
+            "network_key": "network_baltimore_8363a017",
+            "display_name": "BALTIMORE AFFORDABLE HOUSING DEVELOPMENT, INC",
+            "building_count": 203,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_baltimore_2034_003",
+            "display_name": "WALL STREET PROPERTIES, LLC",
+            "building_count": 170,
+            "entity_count": 15
+          },
+          {
+            "network_key": "network_baltimore_2034_001",
+            "display_name": "MERRITT-HA1, LLC",
+            "building_count": 158,
+            "entity_count": 10
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "baltimore_properties": {
+            "total_mb": 217.5,
+            "live_tuples": 237029,
+            "dead_tuples": 33047,
+            "dead_ratio": 0.139,
+            "seq_scans": 438,
+            "idx_scans": 1070733,
+            "analyze_age_days": 0.0
+          },
+          "baltimore_networks": {
+            "total_mb": 253.8,
+            "live_tuples": 172231,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 1061,
+            "idx_scans": 4675521,
+            "analyze_age_days": 0.1
+          }
+        },
+        "actions_taken": [
+          "ANALYZE baltimore_properties (dead_ratio=13.94%, elapsed=0.20s)",
+          "Created missing index idx_baltimore_props_ocnum_opt ON baltimore_properties (oc_company_number) WHERE oc_company_number IS NOT NULL (0.04s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Baltimore links 237,029 parcels into 172,231 networks (7,523 multi-entity networks) with 38,559 OpenCorporates-matched parcels (16.3% of all parcels) and zero alerts across all eight deterministic audit checks. While the clean deterministic results and plausible top-10 portfolios indicate baseline linking stability, the absence of a corporate-parcel denominator prevents verifying true OC match coverage, and two high-entity-count top-10 networks (FPBC LLC and YS ESTATES LLC) warrant structural officer/HQ cohesion checks to rule out undetected third-party intermediary hubs.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Unmeasured OpenCorporates Match Coverage Among Corporate Parcels",
+              "evidence": "Only 38,559 of 237,029 parcels (16.3%) are OpenCorporates-matched, and metrics_summary does not report the total count of corporate/LLC-owned parcels; additionally, idx_baltimore_props_ocnum_opt was missing until the audit run, which may reflect incomplete OC enrichment instrumentation.",
+              "recommended_logic_change": "Compute and log the total corporate-entity parcel count alongside oc_matched_parcels to track true corporate match rate, and inspect unmatched corporate owner strings (including hyphenated or numbered patterns like MERRITT-HA1, LLC and BALTIMORE EXCEL 02 LLC) against Maryland business-registry normalization rules.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Potential Sensitivity Gaps Behind All-Empty Deterministic Findings",
+              "evidence": "All eight deterministic_findings arrays returned empty on a 237,029-parcel dataset containing 7,523 multi-entity networks, despite multiple top-10 networks exhibiting series-style naming patterns (BALTIMORE SFR PORTFOLIO I, LLC; BALTIMORE EXCEL 02 LLC; MERRITT-HA1, LLC) where unlinked siblings or address variants commonly occur.",
+              "recommended_logic_change": "Verify deterministic detector predicates against Baltimore's column formats\u2014specifically alphanumeric/hyphenated series tokens (e.g., HA1), Roman numerals (e.g., I), and Maryland care-of/address formatting\u2014to confirm zero findings represent clean data rather than overly narrow matching rules or unpopulated fields.",
+              "confidence": "low"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "network_baltimore_5929_043 (FPBC LLC)",
+              "evidence": "Contains 145 distinct entities across 290 buildings (2.0 buildings per entity), by far the largest entity count and lowest building-to-entity ratio in the top 10 (peer top-10 networks hold 3 to 35 entities except YS ESTATES LLC). While this could reflect a cohesive landlord using single-asset LLCs, a 145-entity cluster is also a strong structural signal of a third-party registered agent, law firm, property manager, or loan servicer hub not caught by dispersed_hairballs or emerging_third_party_hubs.",
+              "recommended_fix": "Audit the linking edges across all 145 entities to measure shared officer/principal-office cohesion versus address-only dispersion; retain the cluster if common beneficial control or officer overlap is confirmed, or sever address-only edges if the shared hub is an intermediary.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "network_baltimore_4572_003g (YS ESTATES LLC)",
+              "evidence": "Contains 69 entities across 278 buildings (4.0 buildings per entity), the second-highest entity count in the top 10 and notably more fragmented than larger portfolios like BALTIMORE SFR PORTFOLIO I, LLC (16 entities / 712 buildings) or DOMINION RENTAL HOLDINGS, LLC (34 entities / 441 buildings).",
+              "recommended_fix": "Evaluate officer overlap, principal business addresses, and mailing-address provenance across the 69 entities to confirm cohesive ownership rather than incidental bridging through a shared property manager or filing agent.",
+              "confidence": "low"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Post-ETL maintenance on baltimore_properties",
+              "bottleneck": "baltimore_properties carries 33,047 dead tuples (dead_ratio = 0.139 / 13.94%); the automated action ran ANALYZE only, which updates planner statistics without reclaiming dead tuple bloat or refreshing the visibility map.",
+              "optimization": "Run VACUUM (ANALYZE) on baltimore_properties after bulk update stages and lower table-level autovacuum_vacuum_scale_factor (e.g., to 0.05) to keep dead tuples low and preserve index-only scan performance."
+            },
+            {
+              "step": "Query indexing and storage profiling on baltimore_networks",
+              "bottleneck": "baltimore_networks logged 1,061 sequential scans on a 253.8 MB table\u2014larger on disk than baltimore_properties (217.5 MB) despite holding 27% fewer live rows (172,231 vs. 237,029).",
+              "optimization": "Inspect pg_stat_statements to identify the queries driving the 1,061 sequential scans and add targeted indexes for common filter/sort predicates (such as display_name, building_count, or entity_count); also check relation vs. index/TOAST sizes to eliminate redundant indexes or oversized JSONB payloads."
+            },
+            {
+              "step": "Schema/index provisioning during OpenCorporates enrichment",
+              "bottleneck": "idx_baltimore_props_ocnum_opt (partial index on oc_company_number WHERE oc_company_number IS NOT NULL) was missing until the audit created it reactively, likely contributing to the 438 sequential scans on baltimore_properties.",
+              "optimization": "Bake idx_baltimore_props_ocnum_opt creation into the standard Baltimore ETL pipeline immediately after OC matching and before downstream network-building or audit queries run."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Report the corporate-parcel denominator alongside oc_matched_parcels in every jurisdiction summary so OpenCorporates match rates can be evaluated against actual corporate ownership rather than all parcels.",
+            "Include entity-to-building ratios and officer/HQ cohesion metrics in automated top-network audits so high-entity-count clusters are systematically evaluated for cohesive single-asset-LLC structure versus third-party intermediary dispersion without imposing arbitrary entity caps.",
+            "Run VACUUM (ANALYZE) rather than ANALYZE alone after heavy in-place pipeline updates when dead_ratio exceeds 10% so dead tuples are reclaimed and visibility maps stay current.",
+            "Enforce required partial indexes (such as oc_company_number IS NOT NULL) inside the standard per-jurisdiction ETL build scripts rather than relying on post-hoc audit creation.",
+            "Periodically test deterministic audit queries against synthetic or historical known-positive cases so an all-empty deterministic_findings payload can be confidently distinguished from silent schema mismatch or overly strict regex predicates."
+          ]
+        },
+        "elapsed_s": 49.82
+      },
+      "rebuilt": false,
+      "elapsed_s": 51.07,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "detroit",
+      "label": "Detroit, MI",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 5.29,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 1,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 10
+          },
+          "candidate_rule_count": 5,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "rolled_back_unit_gate",
+          "gate_output": "    return f\"MA_MUNI_{(town_name or \"\").strip().upper()}\"\n                                                         ^\nSyntaxError: f-string: unmatched '('\n\n----------------------------------------------------------------------\nRan 34 tests in 0.634s\n\nFAILED (errors=1)"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "detroit",
+        "props_table": "detroit_properties",
+        "nets_table": "detroit_networks",
+        "total_parcels": 380403,
+        "total_networks": 183115,
+        "multi_entity_networks": 23058,
+        "oc_matched_parcels": 36582,
+        "top_10_networks": [
+          {
+            "network_key": "network_detroit_13009435-42",
+            "display_name": "HANTZ WOODLANDS LLC",
+            "building_count": 1506,
+            "entity_count": 7
+          },
+          {
+            "network_key": "network_detroit_22104192-3",
+            "display_name": "DETROIT INTERNATIONAL HOLDING LLC",
+            "building_count": 604,
+            "entity_count": 369
+          },
+          {
+            "network_key": "network_detroit_21062423.",
+            "display_name": "NEW FAR EAST SIDE DEVELOPMENT",
+            "building_count": 539,
+            "entity_count": 11
+          },
+          {
+            "network_key": "network_detroit_21058103.",
+            "display_name": "RIUSA II LLC",
+            "building_count": 465,
+            "entity_count": 269
+          },
+          {
+            "network_key": "network_detroit_15009004.",
+            "display_name": "CROWN ENTERPRISES INC",
+            "building_count": 454,
+            "entity_count": 15
+          },
+          {
+            "network_key": "network_detroit_10006369-70",
+            "display_name": "RECOVERYPARK FARMS INC",
+            "building_count": 419,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_detroit_22060227.078",
+            "display_name": "GJP 2017 LLC",
+            "building_count": 335,
+            "entity_count": 167
+          },
+          {
+            "network_key": "network_detroit_16012802.001",
+            "display_name": "JDK INVESTMENTS LLC",
+            "building_count": 316,
+            "entity_count": 77
+          },
+          {
+            "network_key": "network_detroit_21061637.",
+            "display_name": "DEARING 1 EXPRESS TRUST",
+            "building_count": 304,
+            "entity_count": 12
+          },
+          {
+            "network_key": "network_detroit_21006756.",
+            "display_name": "MICHIGAN STATE HOLDINGS LLC",
+            "building_count": 298,
+            "entity_count": 53
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "detroit",
+        "props_table": "detroit_properties",
+        "nets_table": "detroit_networks",
+        "total_parcels": 380403,
+        "total_networks": 183115,
+        "multi_entity_networks": 23058,
+        "oc_matched_parcels": 36582,
+        "top_10_networks": [
+          {
+            "network_key": "network_detroit_13009435-42",
+            "display_name": "HANTZ WOODLANDS LLC",
+            "building_count": 1506,
+            "entity_count": 7
+          },
+          {
+            "network_key": "network_detroit_22104192-3",
+            "display_name": "DETROIT INTERNATIONAL HOLDING LLC",
+            "building_count": 604,
+            "entity_count": 369
+          },
+          {
+            "network_key": "network_detroit_21062423.",
+            "display_name": "NEW FAR EAST SIDE DEVELOPMENT",
+            "building_count": 539,
+            "entity_count": 11
+          },
+          {
+            "network_key": "network_detroit_21058103.",
+            "display_name": "RIUSA II LLC",
+            "building_count": 465,
+            "entity_count": 269
+          },
+          {
+            "network_key": "network_detroit_15009004.",
+            "display_name": "CROWN ENTERPRISES INC",
+            "building_count": 454,
+            "entity_count": 15
+          },
+          {
+            "network_key": "network_detroit_10006369-70",
+            "display_name": "RECOVERYPARK FARMS INC",
+            "building_count": 419,
+            "entity_count": 10
+          },
+          {
+            "network_key": "network_detroit_22060227.078",
+            "display_name": "GJP 2017 LLC",
+            "building_count": 335,
+            "entity_count": 167
+          },
+          {
+            "network_key": "network_detroit_16012802.001",
+            "display_name": "JDK INVESTMENTS LLC",
+            "building_count": 316,
+            "entity_count": 77
+          },
+          {
+            "network_key": "network_detroit_21061637.",
+            "display_name": "DEARING 1 EXPRESS TRUST",
+            "building_count": 304,
+            "entity_count": 12
+          },
+          {
+            "network_key": "network_detroit_21006756.",
+            "display_name": "MICHIGAN STATE HOLDINGS LLC",
+            "building_count": 298,
+            "entity_count": 53
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "detroit_properties": {
+            "total_mb": 424.9,
+            "live_tuples": 380403,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 385,
+            "idx_scans": 1178864,
+            "analyze_age_days": 0.0
+          },
+          "detroit_networks": {
+            "total_mb": 276.9,
+            "live_tuples": 183115,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 843,
+            "idx_scans": 8376340,
+            "analyze_age_days": 0.1
+          }
+        },
+        "actions_taken": [
+          "Created missing index idx_detroit_props_ocnum_opt ON detroit_properties (oc_company_number) WHERE oc_company_number IS NOT NULL (0.06s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Detroit links 380,403 parcels into 183,115 networks (23,058 multi-entity) with 36,582 OpenCorporates-matched parcels (~9.6%), and deterministic checks found zero dispersed hairballs, placeholder networks, or unlinked series siblings. However, six emerging third-party hubs\u2014led by 500 Griswold Street (60,279 parcels) and a split-normalized 8039 Lane / 8039 Lane Street pair\u2014present immediate over-linking risks, while an unnormalized typo (AQUISTION vs. ACQUISITION) broke OpenCorporates matching for 99 parcels. Additionally, three of the top ten networks exhibit very high entity-to-building ratios (~1.6 to 2.0 buildings per entity) that warrant structural officer and HQ cohesion checks.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Single-character spelling typos blocking OpenCorporates entity matching",
+              "evidence": "LAFAYETTE AQUISTION PARTNERS LLC (99 parcels, ZIP 48301) failed to match OpenCorporates record LAFAYETTE ACQUISITION PARTNERS LLC (company number 802122925) due to the missing 'C' in 'AQUISTION', and this finding was flagged auto_fixable: false.",
+              "recommended_logic_change": "Add a bounded edit-distance fallback (e.g., Damerau-Levenshtein distance <= 1 on tokens of 6+ characters, or a curated high-frequency business typo dictionary) gated by exact matching on remaining tokens, legal entity suffix, and ZIP5/jurisdiction.",
+              "confidence": "high"
+            },
+            {
+              "title": "Street-suffix normalization inconsistency splitting identical mailing addresses",
+              "evidence": "8039 LANE DETROIT MI (sample: '8039 LANE, DETROIT, MI, 48209', 273 parcels) and 8039 LANE STREET DETROIT MI (sample: '8039 LANE ST, DETROIT, MI, 48209', 173 parcels) appear as two separate coarse addresses despite sharing the same street number, primary street name, and ZIP 48209.",
+              "recommended_logic_change": "Fix the address normalizer to use position-aware USPS suffix parsing so primary street names that collide with suffix keywords (such as LANE, COURT, or PARK) are canonicalized consistently with or without an explicit trailing street suffix, preventing split owner addresses and split hub metrics.",
+              "confidence": "high"
+            },
+            {
+              "title": "Potential loss of legitimate tenant links if multi-suite buildings are blocklisted solely at coarse street level",
+              "evidence": "Three flagged coarse hubs have raw address samples containing distinct suite/unit identifiers: '500 GRISWOLD STREET, SUITE 1200', '16700 LAHSER RD UNIT 6', and '2222 W GRAND RIVER AVE STE A'.",
+              "recommended_logic_change": "Compute owner-family dispersion and disjoint external OC HQ metrics at both building-level and unit/suite-level so blocklisting suppresses third-party suites or unsuited building-level links without breaking legitimate cohesive tenants that share a verified suite and OC officers.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "500 GRISWOLD STREET DETROIT MI (sample: SUITE 1200, 48226)",
+              "evidence": "Spans 60,279 parcels across 117 distinct owner families with a top family share of only 0.025 and 16 disjoint external OC HQs (auto_fixable: true), indicating extreme structural dispersion rather than a single cohesive owner.",
+              "recommended_fix": "Apply the auto-fix blocklist to disable address-only linking at this coarse hub, requiring shared OC officers, verified principal HQ, or suite-specific cohesion checks before merging entities.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "8039 LANE DETROIT MI & 8039 LANE STREET DETROIT MI (ZIP 48209)",
+              "evidence": "Two normalized variants of the same physical address account for a combined 446 parcels (273 and 173), 113 and 119 distinct owner families, a 0.017 top family share on each, and 10 and 15 disjoint external OC HQs (both auto_fixable: true).",
+              "recommended_fix": "Blocklist both coarse variants from address-only linking immediately and unify the address normalizer so future hub checks aggregate both forms together.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "2701 GRIFFIN ROAD FORT LAUDERDALE FL, 16700 LAHSER ROAD DETROIT MI, and 2222 WEST GRAND RIVER AVENUE OKEMOS MI",
+              "evidence": "All three show high owner-family dispersion and multiple disjoint external OC HQs: 2701 Griffin Rd (197 parcels, 106 families, 0.033 top share, 7 disjoint HQs, auto_fixable: false), 16700 Lahser Rd (270 parcels, 103 families, 0.033 top share, 8 disjoint HQs, auto_fixable: true), and 2222 W Grand River Ave (55 parcels, 46 families, 0.042 top share, 11 disjoint HQs, auto_fixable: true).",
+              "recommended_fix": "Apply auto-fix exclusions to the Lahser Rd and Okemos addresses, and manually review and blocklist 2701 GRIFFIN ROAD FORT LAUDERDALE FL from mailing-address-only linking since auto_fixable is false; rely on shared OC officers or principal HQ for any valid links.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "High entity-to-building top networks: DETROIT INTERNATIONAL HOLDING LLC (network_detroit_22104192-3), RIUSA II LLC (network_detroit_21058103.), and GJP 2017 LLC (network_detroit_22060227.078)",
+              "evidence": "These top-10 networks combine 369 entities across 604 buildings (~1.6 buildings/entity), 269 entities across 465 buildings (~1.7 buildings/entity), and 167 entities across 335 buildings (~2.0 buildings/entity), contrasting sharply with cohesive top networks such as HANTZ WOODLANDS LLC (7 entities / 1,506 buildings) and CROWN ENTERPRISES INC (15 entities / 454 buildings).",
+              "recommended_fix": "Audit the linking edges inside these three networks for officer cohesion versus registered-agent/mailing-address dispersion and disjoint external OC HQs; split only if linked by a shared third-party intermediary rather than imposing an artificial entity-count cap.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "detroit_networks querying and post-linking audit scans",
+              "bottleneck": "detroit_networks (276.9 MB for 183,115 live tuples, ~1.5 KB/row) recorded 843 sequential scans alongside 8,376,340 index scans.",
+              "optimization": "Inspect query plans hitting detroit_networks to add targeted B-tree or GIN indexes on unindexed filter/sort columns used by audit and UI queries, and ensure wide JSONB/text columns are not needlessly scanned during summary aggregations."
+            },
+            {
+              "step": "detroit_properties registry matching and hub detection",
+              "bottleneck": "detroit_properties (424.9 MB, 380,403 live tuples) incurred 385 sequential scans, and the partial index idx_detroit_props_ocnum_opt had to be created reactively during the audit run.",
+              "optimization": "Define idx_detroit_props_ocnum_opt and functional/partial indexes on normalized coarse address and normalized owner name declaratively during table ingestion (and a pg_trgm GIN index on normalized owner names if bounded typo matching is enabled) to eliminate full-table scans."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Use position-aware USPS suffix canonicalization so street names that overlap with suffix tokens (e.g., LANE vs. LANE STREET) do not split into separate coarse keys and distort both hub detection and owner matching.",
+            "Evaluate third-party hub dispersion metrics (distinct owner families, top family share, disjoint external OC HQs) at both building-level and suite/unit-level to separate single-suite servicers from multi-tenant office buildings.",
+            "Supplement exact abbreviation expansion with ZIP-constrained single-character typo matching on long business tokens (such as AQUISTION -> ACQUISITION) to recover missed OpenCorporates matches safely.",
+            "Run automated officer and principal-HQ cohesion audits on top networks with very low building-to-entity ratios (~1 to 2 parcels per entity) to distinguish legitimate single-asset SPE portfolios from undetected third-party intermediaries without hard entity caps.",
+            "Provision partial indexes on oc_company_number (WHERE oc_company_number IS NOT NULL) and normalized coarse address declaratively during ingestion across all jurisdictions rather than relying on post-run remediation."
+          ]
+        },
+        "elapsed_s": 58.05
+      },
+      "rebuilt": false,
+      "elapsed_s": 65.22,
+      "peak_rss_mb": 87.2
+    },
+    {
+      "jurisdiction": "philadelphia",
+      "label": "Philadelphia, PA",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 6.07,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 5,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 1
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "philadelphia",
+        "props_table": "philadelphia_properties",
+        "nets_table": "philadelphia_networks",
+        "total_parcels": 583696,
+        "total_networks": 390938,
+        "multi_entity_networks": 41009,
+        "oc_matched_parcels": 27191,
+        "top_10_networks": [
+          {
+            "network_key": "network_philadelphia_151067410",
+            "display_name": "PHILADELPHIA LOTUS 04A LLC",
+            "building_count": 962,
+            "entity_count": 48
+          },
+          {
+            "network_key": "network_philadelphia_431100200",
+            "display_name": "SOILED LLC",
+            "building_count": 787,
+            "entity_count": 125
+          },
+          {
+            "network_key": "network_philadelphia_362229297",
+            "display_name": "1-4 RENTAL SFIG LLC",
+            "building_count": 663,
+            "entity_count": 204
+          },
+          {
+            "network_key": "network_philadelphia_551022000",
+            "display_name": "BID PROPERTIES LLC",
+            "building_count": 603,
+            "entity_count": 133
+          },
+          {
+            "network_key": "network_philadelphia_886563900",
+            "display_name": "NEIGHBORHOOD RESTORATIONS",
+            "building_count": 591,
+            "entity_count": 66
+          },
+          {
+            "network_key": "network_philadelphia_881001433",
+            "display_name": "DEMARCO DREW & DEMARCO CHRISTINE",
+            "building_count": 564,
+            "entity_count": 28
+          },
+          {
+            "network_key": "network_philadelphia_871064000",
+            "display_name": "BELMONT AFFORDABLE HOUSIN",
+            "building_count": 448,
+            "entity_count": 59
+          },
+          {
+            "network_key": "network_philadelphia_453145700",
+            "display_name": "STEAMBOAT SCM FUND B LLC",
+            "building_count": 441,
+            "entity_count": 49
+          },
+          {
+            "network_key": "network_philadelphia_312196800",
+            "display_name": "GOLDEN INVESTMENTS LLC",
+            "building_count": 423,
+            "entity_count": 133
+          },
+          {
+            "network_key": "network_philadelphia_888054037",
+            "display_name": "BENJAMIN FRANKLIN HOUSE",
+            "building_count": 414,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "philadelphia",
+        "props_table": "philadelphia_properties",
+        "nets_table": "philadelphia_networks",
+        "total_parcels": 583696,
+        "total_networks": 390938,
+        "multi_entity_networks": 41009,
+        "oc_matched_parcels": 27191,
+        "top_10_networks": [
+          {
+            "network_key": "network_philadelphia_151067410",
+            "display_name": "PHILADELPHIA LOTUS 04A LLC",
+            "building_count": 962,
+            "entity_count": 48
+          },
+          {
+            "network_key": "network_philadelphia_431100200",
+            "display_name": "SOILED LLC",
+            "building_count": 787,
+            "entity_count": 125
+          },
+          {
+            "network_key": "network_philadelphia_362229297",
+            "display_name": "1-4 RENTAL SFIG LLC",
+            "building_count": 663,
+            "entity_count": 204
+          },
+          {
+            "network_key": "network_philadelphia_551022000",
+            "display_name": "BID PROPERTIES LLC",
+            "building_count": 603,
+            "entity_count": 133
+          },
+          {
+            "network_key": "network_philadelphia_886563900",
+            "display_name": "NEIGHBORHOOD RESTORATIONS",
+            "building_count": 591,
+            "entity_count": 66
+          },
+          {
+            "network_key": "network_philadelphia_881001433",
+            "display_name": "DEMARCO DREW & DEMARCO CHRISTINE",
+            "building_count": 564,
+            "entity_count": 28
+          },
+          {
+            "network_key": "network_philadelphia_871064000",
+            "display_name": "BELMONT AFFORDABLE HOUSIN",
+            "building_count": 448,
+            "entity_count": 59
+          },
+          {
+            "network_key": "network_philadelphia_453145700",
+            "display_name": "STEAMBOAT SCM FUND B LLC",
+            "building_count": 441,
+            "entity_count": 49
+          },
+          {
+            "network_key": "network_philadelphia_312196800",
+            "display_name": "GOLDEN INVESTMENTS LLC",
+            "building_count": 423,
+            "entity_count": 133
+          },
+          {
+            "network_key": "network_philadelphia_888054037",
+            "display_name": "BENJAMIN FRANKLIN HOUSE",
+            "building_count": 414,
+            "entity_count": 1
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "philadelphia_properties": {
+            "total_mb": 733.5,
+            "live_tuples": 581029,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 390,
+            "idx_scans": 1914637,
+            "analyze_age_days": 0.1
+          },
+          "philadelphia_networks": {
+            "total_mb": 568.1,
+            "live_tuples": 390919,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 827,
+            "idx_scans": 15272496,
+            "analyze_age_days": 0.1
+          }
+        },
+        "actions_taken": [
+          "Created missing index idx_philadelphia_props_ocnum_opt ON philadelphia_properties (oc_company_number) WHERE oc_company_number IS NOT NULL (0.10s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Philadelphia's entity-resolution pipeline groups 583,696 parcels into 390,938 networks (41,009 multi-entity) with zero flagged placeholder networks, dispersed hairballs, or falsely blacklisted cohesive HQs. However, OpenCorporates matching covers only 27,191 parcels (4.66%), 25-character owner-field truncation is evident in top network names (e.g., BELMONT AFFORDABLE HOUSIN), and blanket C/O exclusions fragment several corporate and transit owners. Additionally, an emerging high-dispersion hub at 2755 PHILMONT AVENUE HUNTINGDON VALLEY PA presents a clear false-positive merging risk that requires structural cohesion gating.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Benign C/O exclusions fragmenting cohesive corporate, utility, and transit owners",
+              "evidence": "Deterministic findings flag 28 parcels across four consistent institutional C/O tokens: AMTRAK (11 parcels at 400 N CAPITOL ST NW, WASHINGTON DC, 20001), VERIZON (8 parcels at 600 Hidden Ridge, IRVING TX, 75038), SEPTA (7 parcels at 1234 MARKET ST / 1234 MARKET STREET, PHILADELPHIA PA, 19107), and SUNOCO (2 parcels at 1900 DALROCK RD, ROWLETT TX, 75088). By contrast, CHURCH (3 parcels) spans disparate local addresses (609 S CLIFTON ST and 6103 N LAWRENCE ST).",
+              "recommended_logic_change": "Replace blanket C/O exclusion with address-cohesion evaluation: allow C/O address linking when the C/O token consistently resolves to a single corporate HQ address with high owner-family cohesion, while keeping generic tokens like CHURCH excluded when they map to multiple unrelated local addresses.",
+              "confidence": "high"
+            },
+            {
+              "title": "25-character assessor owner-name truncation suppressing exact name and OpenCorporates matching",
+              "evidence": "Top network #7 (network_philadelphia_871064000) has display name 'BELMONT AFFORDABLE HOUSIN' (exactly 25 characters, truncated mid-word), and only 27,191 of 583,696 parcels (4.66%) are matched to OpenCorporates. Fixed-width truncation strips entity suffixes (LLC, LP, INC) and trailing words needed for exact registry matching.",
+              "recommended_logic_change": "Detect owner names at the 25-character length boundary and enable constrained prefix matching against Pennsylvania/OpenCorporates entity names when corroborated by matching mailing ZIP, coarse address, or shared officer/principal records.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Inconsistent street-suffix normalization on C/O mailing addresses",
+              "evidence": "The SEPTA benign_care_of_exclusions samples contain unstandardized street-suffix variants for the same address ('1234 MARKET ST, PHILADELPHIA PA, 19107' and '1234 MARKET STREET, PHILADELPHIA PA, 19107'). If suffix normalization is skipped on C/O-extracted addresses, identical mailing locations can split across separate keys and distort hub dispersion counts.",
+              "recommended_logic_change": "Run USPS street-suffix and secondary-unit standardization (e.g., STREET -> ST, AVENUE -> AVE) on both primary and C/O-extracted mailing addresses before address hashing, entity linking, and dispersion scoring.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "2755 PHILMONT AVENUE HUNTINGDON VALLEY PA (sample raw: 2755 PHILMONT AVE, HUNTINGDON VALLEY PA, 19006)",
+              "evidence": "Flagged under emerging_third_party_hubs with 236 parcels, 62 distinct owner families, a 0.032 (3.2%) top_family_share, and 7 disjoint external OpenCorporates HQs. This high structural dispersion and lack of unit/suite differentiation indicate a third-party service office, multi-tenant commercial building, or shared intermediary rather than a cohesive landlord.",
+              "recommended_fix": "Block coarse-address-only linking at 2755 PHILMONT AVENUE HUNTINGDON VALLEY PA and any address exhibiting low top-family share combined with multiple disjoint external OC HQs; require suite/unit-level precision plus corroborating officer, external HQ, or owner-family evidence before merging entities there.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "High-entity-count top networks (network_philadelphia_362229297 '1-4 RENTAL SFIG LLC' with 204 entities; network_philadelphia_551022000 'BID PROPERTIES LLC' with 133; network_philadelphia_312196800 'GOLDEN INVESTMENTS LLC' with 133; network_philadelphia_431100200 'SOILED LLC' with 125)",
+              "evidence": "Four of the top 10 networks link 125 to 204 distinct entities across 423 to 787 buildings while overall OC coverage is only 4.66%. Without high OC officer/HQ corroboration, large multi-entity clusters bridged primarily by shared mailing addresses risk merging unrelated clients of a property manager, servicer, or legal office that sits just below current dispersed_hairballs thresholds.",
+              "recommended_fix": "Audit edge provenance for high-entity networks by measuring internal owner-family dispersion, ratio of address-only vs. OC-corroborated edges, and disjoint external OC HQs; break low-cohesion address bridges rather than applying arbitrary entity-count caps.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "network_philadelphia_888054037 ('BENJAMIN FRANKLIN HOUSE', 414 buildings, 1 entity)",
+              "evidence": "This top-10 network reports 414 buildings under a single entity name ('BENJAMIN FRANKLIN HOUSE'), which is characteristic of condominium sub-parcels or unit records sharing a building/association label rather than 414 distinct physical buildings.",
+              "recommended_fix": "Verify whether the 414 parcels share a single street address or condo master footprint; separate unit-level parcel counts from distinct physical building counts so single-building condominium complexes are not misranked as large multi-building portfolios.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Network resolution and audit queries against philadelphia_networks and philadelphia_properties",
+              "bottleneck": "philadelphia_networks (568.1 MB, 390,919 live tuples) has accumulated 827 sequential scans and philadelphia_properties (733.5 MB, 581,029 live tuples) has 390 sequential scans despite heavy index usage (15.27M and 1.91M index scans), creating unnecessary I/O during linking and audit passes.",
+              "optimization": "Profile top sequential-scan queries via pg_stat_statements and add targeted partial or expression indexes (following the low-cost pattern of idx_philadelphia_props_ocnum_opt, built in 0.10s) on frequently filtered resolution keys such as normalized address_coarse, network_key, and non-null C/O tokens."
+            },
+            {
+              "step": "OpenCorporates candidate matching and prefix resolution",
+              "bottleneck": "Only 27,191 of 583,696 parcels (4.66%) are OC-matched; expanding matching to handle 25-character truncated names or fuzzy/prefix lookups directly against the 581k-row philadelphia_properties table would trigger expensive scans.",
+              "optimization": "Extract a deduplicated staging table or materialized view of distinct normalized non-individual owner strings (with a boolean flag for 25-char truncation and a text_pattern_ops or pg_trgm index) so OC registry matching executes once per unique owner string and joins back to parcels via indexed keys."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Evaluate C/O tokens by address-level owner cohesion rather than blanket exclusion so legitimate corporate, utility, and transit tax-department addresses are preserved while generic terms (such as CHURCH) spanning unrelated local addresses remain unlinked.",
+            "Detect fixed-width owner-name truncation from local assessment rolls (such as 25-character cutoffs) as a standard preprocessing step and enable address- or officer-constrained prefix matching against state business registries.",
+            "Promote emerging third-party hub signals (many distinct owner families, low top-family share, and multiple disjoint external registry HQs per coarse address) into a pre-linking quarantine gate that requires suite-level or officer-level corroboration instead of relying on arbitrary entity-count limits.",
+            "Distinguish physical building counts from unit-level condominium parcel counts during network aggregation so multi-hundred-unit condo buildings are not conflated with large multi-building landlord portfolios."
+          ]
+        },
+        "elapsed_s": 54.7
+      },
+      "rebuilt": false,
+      "elapsed_s": 63.29,
+      "peak_rss_mb": 87.2
+    }
+  ],
+  "propagated_rules": [],
+  "propagation_queued_jurisdictions": [],
+  "landing_refresh_s": null,
+  "total_elapsed_s": 318.73,
+  "peak_rss_mb": 87.2
+}

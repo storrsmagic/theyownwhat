@@ -22,6 +22,7 @@ import requests
 
 import api.db as db_module
 from api.network_profile import (
+    CITY_TO_OC_JUR,
     dedupe_human_name_list,
     dedupe_network_contacts,
     derive_network_business_profile,
@@ -30,6 +31,7 @@ from api.network_profile import (
 from api.shared_utils import (
     THIRD_PARTY_ENTITY_REGEX_BODY,
     THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN,
+    is_business_owned_parcel,
     is_excluded_third_party_address,
     is_excluded_third_party_entity,
     looks_like_person_owner,
@@ -175,6 +177,7 @@ def _query(sql: str, params=None, *, timeout_ms: int | None = 15000, lock_timeou
         ) from exc
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SET LOCAL jit = off")
             if timeout_ms is not None:
                 cur.execute("SET LOCAL statement_timeout = %s", (int(timeout_ms),))
             if lock_timeout_ms is not None:
@@ -297,6 +300,65 @@ def _load_cached_representative_profiles(city: str, network_keys: list[str]) -> 
                 "external_source_url": r.get("external_source_url"),
                 "external_source_label": r.get("external_source_label"),
             }
+        # Merge owner_typology classifications (batch-classified top networks)
+        try:
+            typ_rows = _query(
+                """
+                SELECT network_key, owner_typology
+                FROM network_owner_typology
+                WHERE jurisdiction = %s
+                  AND network_key = ANY(%s)
+                """,
+                (city, list(dict.fromkeys(network_keys))),
+            )
+            for tr in typ_rows:
+                prof = out.setdefault(tr["network_key"], {})
+                if not prof.get("owner_typology") and tr.get("owner_typology"):
+                    prof["owner_typology"] = tr["owner_typology"]
+        except Exception:
+            pass
+        # Merge verified grounded web enrichment (parent_brand, primary executive, typology, official URL)
+        try:
+            web_rows = _query(
+                """
+                SELECT
+                    network_key,
+                    parent_brand,
+                    owner_typology,
+                    official_website,
+                    hq_address,
+                    key_executives,
+                    grounding_sources
+                FROM network_web_enrichment
+                WHERE jurisdiction = %s
+                  AND network_key = ANY(%s)
+                  AND confident = TRUE
+                  AND parent_brand IS NOT NULL
+                """,
+                (city, list(dict.fromkeys(network_keys))),
+            )
+            for wr in web_rows:
+                nk = wr["network_key"]
+                prof = out.setdefault(nk, {})
+                prof["parent_brand"] = wr.get("parent_brand")
+                prof["owner_typology"] = wr.get("owner_typology")
+                prof["parent_official_website"] = wr.get("official_website")
+                g_sources = _parse_jsonish(wr.get("grounding_sources"), [])
+                first_url = g_sources[0].get("url") if (isinstance(g_sources, list) and g_sources and isinstance(g_sources[0], dict)) else wr.get("official_website")
+                if first_url:
+                    prof["parent_source_url"] = first_url
+                    if not prof.get("external_source_url"):
+                        prof["external_source_url"] = first_url
+                        prof["external_source_label"] = "Public web source"
+                execs = _parse_jsonish(wr.get("key_executives"), [])
+                if isinstance(execs, list) and execs:
+                    first_exec = execs[0].get("name") if isinstance(execs[0], dict) else str(execs[0])
+                    if first_exec:
+                        prof["parent_primary_executive"] = first_exec
+                        if not prof.get("representative_human_name"):
+                            prof["representative_human_name"] = first_exec
+        except Exception:
+            pass
         return out
     except Exception:
         return {}
@@ -314,7 +376,7 @@ def _resolve_network_business_profiles(city: str, rows: list[dict], compute_miss
     missing_rows = []
     for r in rows:
         nk = r.get("network_key")
-        if nk and nk not in profiles:
+        if nk and (nk not in profiles or not profiles[nk].get("operator_name")):
             sigs = _parse_jsonish(r.get("connection_signals"), {})
             missing_rows.append({**r, "connection_signals": sigs})
 
@@ -322,13 +384,15 @@ def _resolve_network_business_profiles(city: str, rows: list[dict], compute_miss
         oc_enr = fetch_batch_network_oc_profiles(_query, city, missing_rows)
         for r in missing_rows:
             nk = r["network_key"]
-            profiles[nk] = derive_network_business_profile(
+            derived = derive_network_business_profile(
                 r.get("display_name"),
                 r.get("member_names") or [],
                 r.get("member_addresses") or [],
                 r.get("connection_signals") or {},
                 oc_enr.get(nk),
             )
+            existing_web = profiles.get(nk) or {}
+            profiles[nk] = {**derived, **{k: v for k, v in existing_web.items() if v is not None}}
     return profiles
 
 
@@ -540,7 +604,7 @@ def _spawn_kv_refresh(cache_key: str, fn) -> None:
 def city_stats(city: str, force_refresh: bool = False):
     c = _validate_city(city)
     global _stats_cache, _stats_ts
-    cache_key = f"city_stats:v1:{c}"
+    cache_key = f"city_stats:v2:{c}"
     now = time.time()
     if not force_refresh:
         if cache_key in _stats_cache and cache_key in _stats_ts and now - _stats_ts[cache_key] < L1_MEM_TTL:
@@ -658,6 +722,7 @@ def city_stats(city: str, force_refresh: bool = False):
             "active_refreshes": refresh_snapshot["active_refreshes"],
             "eviction_data":   _city_eviction_summary(c),
             "code_data":       _city_code_summary(c),
+            "tax_delinquency": _city_tax_delinquency_summary(c),
         }
 
         _stats_cache[cache_key] = result
@@ -796,6 +861,47 @@ def _city_code_summary(city: str) -> dict:
         "rent_stabilized_units": _safe_int(row.get("rent_stabilized_units")),
         "subsidized_buildings": _safe_int(row.get("subsidized_buildings")),
         "last_violation_date": str(row["last_violation_date"]) if row.get("last_violation_date") else None,
+    }
+
+
+def _city_tax_delinquency_summary(city: str) -> dict:
+    """Summarize verified business-owned-only tax delinquency records for a jurisdiction."""
+    status_name = f"{city.upper()}_TAX_DELINQUENCY"
+    status_rows = _query("""
+        SELECT external_last_updated, last_refreshed_at, refresh_status, details
+        FROM data_source_status
+        WHERE source_name = %s
+        LIMIT 1
+    """, (status_name,))
+    status = status_rows[0] if status_rows else {}
+    details = _parse_jsonish(status.get("details"), {})
+
+    rows = _query(f"""
+        SELECT
+            COUNT(*) FILTER (WHERE COALESCE(tax_delinquent, FALSE))::int AS business_parcels_delinquent,
+            SUM(tax_delinquent_amount) FILTER (WHERE COALESCE(tax_delinquent, FALSE) AND tax_delinquent_amount IS NOT NULL) AS total_delinquent_amount,
+            MAX(tax_delinquent_as_of) FILTER (WHERE COALESCE(tax_delinquent, FALSE)) AS max_as_of,
+            (array_agg(tax_delinquent_source) FILTER (WHERE COALESCE(tax_delinquent, FALSE) AND tax_delinquent_source IS NOT NULL))[1] AS sample_source
+        FROM {city}_bbl_stats
+    """)
+    row = rows[0] if rows else {}
+    biz_cnt = _safe_int(row.get("business_parcels_delinquent"))
+    total_amt = _safe_num(row.get("total_delinquent_amount"))
+    as_of = row.get("max_as_of") or status.get("external_last_updated") or details.get("as_of")
+    source_name = details.get("source_name") or row.get("sample_source")
+
+    return {
+        "source_available": bool(biz_cnt > 0),
+        "status_source": status_name,
+        "refresh_status": status.get("refresh_status"),
+        "source_name": source_name,
+        "as_of": str(as_of)[:10] if as_of else None,
+        "last_refreshed_at": str(status.get("last_refreshed_at")) if status.get("last_refreshed_at") else None,
+        "business_parcels_delinquent": biz_cnt,
+        "individual_parcels_excluded": _safe_int(details.get("individual_parcels_excluded")),
+        "total_delinquent_amount": round(total_amt, 2) if (total_amt is not None and total_amt > 0) else None,
+        "business_owned_only": True,
+        "scope_note": "Displayed for business-owned parcels only; individual-owned parcels are excluded.",
     }
 
 
@@ -941,6 +1047,36 @@ def city_search(
             if rr["network_key"] not in seen_network_keys:
                 seen_network_keys.add(rr["network_key"])
                 direct_net_rows.append(rr)
+    except Exception:
+        pass
+
+    # 0b. Also match grounded parent_brand / DBA brands in network_web_enrichment
+    try:
+        where_web_brand, web_brand_params = _build_where(
+            "CONCAT_WS(' ', COALESCE(we.parent_brand, ''), array_to_string(we.dba_brands, ' '))"
+        )
+        web_net_rows = _search_query(f"""
+            SELECT
+                n.network_key,
+                n.display_name,
+                n.building_count,
+                n.unit_count,
+                n.borough_summary,
+                n.member_names,
+                n.connection_signals
+            FROM network_web_enrichment we
+            JOIN {c}_networks n ON n.network_key = we.network_key
+            WHERE we.jurisdiction = %s
+              AND we.confident = TRUE
+              AND we.parent_brand IS NOT NULL
+              AND ({where_web_brand})
+            ORDER BY n.building_count DESC NULLS LAST, n.display_name
+            LIMIT %s
+        """, [c] + web_brand_params + [min(limit, 8)])
+        for wr in web_net_rows:
+            if wr["network_key"] not in seen_network_keys:
+                seen_network_keys.add(wr["network_key"])
+                direct_net_rows.append(wr)
     except Exception:
         pass
 
@@ -1255,9 +1391,22 @@ def city_top_networks(
     min_buildings: int = Query(1, ge=0, le=1000),
     sort_by: str = Query("buildings"),
     include_institutional: bool = Query(False),
+    owner_typology: Optional[str] = Query(None),
     force_refresh: bool = Query(False),
 ):
     c = _validate_city(city)
+    allowed_typologies = {
+        "institutional_sfr_reit", "corporate_multifamily", "regional_operator",
+        "out_of_state_investor", "nonprofit_cdc_housing", "public_housing_authority",
+        "hoa_condo_coop", "commercial_or_industrial", "government_or_utility",
+        "local_small_owner", "residential_landlords",
+    }
+    typ_filter = (owner_typology or "").strip().lower()
+    if typ_filter in ("", "all"):
+        typ_filter = ""
+    elif typ_filter not in allowed_typologies:
+        raise HTTPException(status_code=400, detail="Unsupported owner_typology filter")
+
     sort_columns = {
         "buildings": "building_count",
         "units": "unit_count",
@@ -1271,9 +1420,11 @@ def city_top_networks(
         "total_violations": "total_violations",
         "evictions": "evictions_total",
         "evictions_total": "evictions_total",
+        "tax_delinquent": "tax_delinquent_buildings",
+        "tax_delinquent_buildings": "tax_delinquent_buildings",
     }
     sort_col = sort_columns.get(sort_by, "building_count")
-    net_cache_key = f"city_top_nets:v2:{c}:{sort_col}:{limit}:{min_buildings}:{int(bool(include_institutional))}"
+    net_cache_key = f"city_top_nets:v4:{c}:{sort_col}:{limit}:{min_buildings}:{int(bool(include_institutional))}:{typ_filter or 'all'}"
     now = time.time()
     if limit <= 25 and not force_refresh:
         if net_cache_key in _networks_cache and net_cache_key in _networks_ts and now - _networks_ts[net_cache_key] < L1_MEM_TTL:
@@ -1287,7 +1438,7 @@ def city_top_networks(
                     net_cache_key,
                     lambda: city_top_networks(
                         c, limit=limit, min_buildings=min_buildings, sort_by=sort_by,
-                        include_institutional=include_institutional, force_refresh=True,
+                        include_institutional=include_institutional, owner_typology=owner_typology, force_refresh=True,
                     ),
                 )
             return kv_nets
@@ -1305,6 +1456,24 @@ def city_top_networks(
     oc_ids_expr = "n.oc_company_ids" if "oc_company_ids" in net_cols else "NULL::text[] AS oc_company_ids"
     member_addrs_expr = "n.member_addresses" if "member_addresses" in net_cols else "ARRAY[]::text[] AS member_addresses"
 
+    typ_join_sql = ""
+    typ_where_sql = ""
+    typ_params: list = []
+    if typ_filter == "residential_landlords":
+        typ_join_sql = (
+            "JOIN network_owner_typology nt ON nt.jurisdiction = %s AND nt.network_key = n.network_key "
+            "AND nt.owner_typology IN ("
+            "'institutional_sfr_reit','corporate_multifamily','regional_operator','out_of_state_investor','local_small_owner'"
+            ")"
+        )
+        typ_params = [c]
+    elif typ_filter:
+        typ_join_sql = (
+            "JOIN network_owner_typology nt ON nt.jurisdiction = %s AND nt.network_key = n.network_key "
+            "AND nt.owner_typology = %s"
+        )
+        typ_params = [c, typ_filter]
+
     candidate_limit = min(max(limit + 200, limit * 4), 1000)
     if sort_col in ("building_count", "unit_count", "display_name"):
         rows = _query(f"""
@@ -1321,7 +1490,9 @@ def city_top_networks(
                     n.connection_signals,
                     n.bbl_list
                 FROM {c}_networks n
+                {typ_join_sql}
                 WHERE COALESCE(n.building_count, 0) >= %s
+                  {typ_where_sql}
                 ORDER BY {order_expr}
                 LIMIT %s
             ),
@@ -1339,14 +1510,18 @@ def city_top_networks(
                     COALESCE(stats.open_violations, 0) AS open_violations,
                     COALESCE(stats.open_violations_c, 0) AS open_violations_c,
                     COALESCE(stats.total_violations, 0) AS total_violations,
-                    COALESCE(stats.evictions_total, 0) AS evictions_total
+                    COALESCE(stats.evictions_total, 0) AS evictions_total,
+                    COALESCE(stats.tax_delinquent_buildings, 0) AS tax_delinquent_buildings,
+                    COALESCE(stats.tax_delinquent_amount, 0) AS tax_delinquent_amount
                 FROM base_nets n
                 LEFT JOIN LATERAL (
                     SELECT
                         SUM(COALESCE(s.violations_open, 0))::int AS open_violations,
                         SUM(COALESCE(s.violations_open_c, 0))::int AS open_violations_c,
                         SUM(COALESCE(s.violations_total, 0))::int AS total_violations,
-                        SUM(COALESCE(s.evictions_total, 0))::int AS evictions_total
+                        SUM(COALESCE(s.evictions_total, 0))::int AS evictions_total,
+                        COUNT(*) FILTER (WHERE COALESCE(s.tax_delinquent, FALSE))::int AS tax_delinquent_buildings,
+                        COALESCE(SUM(s.tax_delinquent_amount) FILTER (WHERE COALESCE(s.tax_delinquent, FALSE)), 0) AS tax_delinquent_amount
                     FROM {c}_bbl_stats s
                     WHERE s.bbl = ANY(n.bbl_list)
                 ) stats ON TRUE
@@ -1357,8 +1532,19 @@ def city_top_networks(
               {institutional_sql}
             ORDER BY {order_expr}
             LIMIT %s
-        """, [min_buildings, candidate_limit] + institutional_params + [limit])
+        """, typ_params + [min_buildings, candidate_limit] + institutional_params + [limit])
     else:
+        bbl_filter_by_sort = {
+            "open_violations": "COALESCE(s.violations_open, 0) > 0",
+            "total_violations": "COALESCE(s.violations_total, 0) > 0",
+            "evictions_total": "COALESCE(s.evictions_total, 0) > 0",
+            "tax_delinquent_buildings": "COALESCE(s.tax_delinquent, FALSE) = TRUE",
+        }
+        bbl_where = bbl_filter_by_sort.get(
+            sort_col,
+            "COALESCE(s.violations_total, 0) > 0 OR COALESCE(s.violations_open, 0) > 0 "
+            "OR COALESCE(s.evictions_total, 0) > 0 OR COALESCE(s.tax_delinquent, FALSE) = TRUE",
+        )
         rows = _query(f"""
             WITH bbl_agg AS (
                 SELECT
@@ -1366,11 +1552,11 @@ def city_top_networks(
                     COALESCE(s.violations_open, 0) AS violations_open,
                     COALESCE(s.violations_open_c, 0) AS violations_open_c,
                     COALESCE(s.violations_total, 0) AS violations_total,
-                    COALESCE(s.evictions_total, 0) AS evictions_total
+                    COALESCE(s.evictions_total, 0) AS evictions_total,
+                    CASE WHEN COALESCE(s.tax_delinquent, FALSE) THEN 1 ELSE 0 END AS tax_delinquent_flag,
+                    CASE WHEN COALESCE(s.tax_delinquent, FALSE) THEN COALESCE(s.tax_delinquent_amount, 0) ELSE 0 END AS tax_delinquent_amount
                 FROM {c}_bbl_stats s
-                WHERE COALESCE(s.violations_total, 0) > 0
-                   OR COALESCE(s.violations_open, 0) > 0
-                   OR COALESCE(s.evictions_total, 0) > 0
+                WHERE {bbl_where}
             ),
             net_hits AS (
                 SELECT
@@ -1378,10 +1564,14 @@ def city_top_networks(
                     SUM(ba.violations_open)::int AS open_violations,
                     SUM(ba.violations_open_c)::int AS open_violations_c,
                     SUM(ba.violations_total)::int AS total_violations,
-                    SUM(ba.evictions_total)::int AS evictions_total
+                    SUM(ba.evictions_total)::int AS evictions_total,
+                    SUM(ba.tax_delinquent_flag)::int AS tax_delinquent_buildings,
+                    SUM(ba.tax_delinquent_amount) AS tax_delinquent_amount
                 FROM bbl_agg ba
                 JOIN {c}_networks n ON ARRAY[ba.bbl]::text[] <@ n.bbl_list
+                {typ_join_sql}
                 WHERE COALESCE(n.building_count, 0) >= %s
+                  {typ_where_sql}
                 GROUP BY n.network_key
             ),
             ranked_candidates AS (
@@ -1398,7 +1588,9 @@ def city_top_networks(
                     nh.open_violations,
                     nh.open_violations_c,
                     nh.total_violations,
-                    nh.evictions_total
+                    nh.evictions_total,
+                    nh.tax_delinquent_buildings,
+                    nh.tax_delinquent_amount
                 FROM net_hits nh
                 JOIN {c}_networks n ON n.network_key = nh.network_key
                 ORDER BY {order_expr}
@@ -1410,7 +1602,9 @@ def city_top_networks(
               {institutional_sql}
             ORDER BY {order_expr}
             LIMIT %s
-        """, [min_buildings, candidate_limit] + institutional_params + [limit])
+        """, typ_params + [min_buildings, candidate_limit] + institutional_params + [limit],
+            timeout_ms=45000 if force_refresh else 15000,
+        )
 
     profiles_by_key = _resolve_network_business_profiles(c, rows, compute_missing=True)
 
@@ -1429,8 +1623,9 @@ def city_top_networks(
             )
             if biz_count == 0 and row.get("display_name") and not looks_like_person_owner(row["display_name"]):
                 biz_count = 1
-        rep_human = prof.get("representative_human_name") or identity["primary_human_name"]
+        rep_human = prof.get("representative_human_name") or identity["primary_human_name"] or prof.get("parent_primary_executive")
         op_name = prof.get("operator_name")
+        parent_brand = prof.get("parent_brand")
         results.append({
             "type": f"{c}_network",
             "network_key": row["network_key"],
@@ -1442,9 +1637,15 @@ def city_top_networks(
             "open_violations_c": _safe_int(row.get("open_violations_c")),
             "total_violations": _safe_int(row.get("total_violations")),
             "evictions_total": _safe_int(row.get("evictions_total")),
+            "tax_delinquent_buildings": _safe_int(row.get("tax_delinquent_buildings")),
+            "tax_delinquent_amount": round(_safe_num(row.get("tax_delinquent_amount")), 2) if (_safe_num(row.get("tax_delinquent_amount")) or 0) > 0 else None,
             "borough_summary": row["borough_summary"],
             "connection_signals": _parse_jsonish(row.get("connection_signals"), {}),
             **identity,
+            "parent_brand": parent_brand,
+            "owner_typology": prof.get("owner_typology"),
+            "parent_official_website": prof.get("parent_official_website"),
+            "parent_source_url": prof.get("parent_source_url"),
             "operator_name": op_name,
             "operator_source": prof.get("operator_source"),
             "operator_basis": prof.get("operator_basis"),
@@ -1457,7 +1658,7 @@ def city_top_networks(
             "sample_entities": prof.get("sample_entities") or [],
             "external_source_url": prof.get("external_source_url"),
             "external_source_label": prof.get("external_source_label"),
-            "label": op_name or rep_human or row["display_name"],
+            "label": parent_brand or op_name or rep_human or row["display_name"],
             "sublabel": _borough_summary_text(row["borough_summary"]),
         })
     if limit <= 25:
@@ -1702,6 +1903,8 @@ def city_network_detail(city: str, network_key: str):
             r.registration_end_date,
             s.violations_total,
             s.violations_open,
+            s.violations_last_365d,
+            s.last_violation_date,
             s.violations_class_a,
             s.violations_class_b,
             s.violations_class_c,
@@ -1710,12 +1913,21 @@ def city_network_detail(city: str, network_key: str):
             s.litigations_open,
             s.litigations_harassment,
             s.evictions_total,
+            s.evictions_last_365d,
             s.last_eviction_date,
             s.is_rent_stabilized,
             s.rs_units,
             s.nhpd_subsidy,
             s.nhpd_program,
-            s.nhpd_expiration
+            s.nhpd_expiration,
+            s.reac_score,
+            s.reac_date,
+            s.tax_delinquent,
+            s.tax_delinquent_amount,
+            s.tax_delinquent_years,
+            s.tax_delinquent_status,
+            s.tax_delinquent_as_of,
+            s.tax_delinquent_source
         FROM {c}_properties p
         {registration_join}
         {mailing_join}
@@ -1771,9 +1983,11 @@ def city_network_detail(city: str, network_key: str):
             SUM(s.violations_open) AS open_violations,
             SUM(s.violations_open_c) AS open_violations_c,
             SUM(s.violations_total) AS total_violations,
+            SUM(s.violations_last_365d) AS violations_last_365d,
             SUM(s.litigations_open) AS open_litigations,
             SUM(s.litigations_harassment) AS harassment_findings,
-            SUM(s.evictions_total) AS evictions
+            SUM(s.evictions_total) AS evictions,
+            SUM(s.evictions_last_365d) AS evictions_last_365d
         FROM {c}_bbl_stats s
         WHERE s.bbl = ANY(%s)
     """, (net["bbl_list"],))
@@ -1794,6 +2008,14 @@ def city_network_detail(city: str, network_key: str):
     prof = detail_profiles.get(net["network_key"]) or {}
 
     formatted_props = [_format_property(p, city=c) for p in properties]
+    tax_delinq_props = [fp for fp in formatted_props if fp.get("tax_delinquent")]
+    tax_delinq_buildings = len(tax_delinq_props)
+    tax_delinq_amount_vals = [
+        float(fp["tax_delinquent_amount"])
+        for fp in tax_delinq_props
+        if fp.get("tax_delinquent_amount") is not None and float(fp["tax_delinquent_amount"]) > 0
+    ]
+    tax_delinq_total_amount = round(sum(tax_delinq_amount_vals), 2) if tax_delinq_amount_vals else None
 
     # Build source-backed parcel transaction summary (only where genuine source `last_sale_date` exists)
     today = dt.date.today()
@@ -1873,6 +2095,88 @@ def city_network_detail(city: str, network_key: str):
         conn_signals.get("oc_matched_companies"),
     )
 
+    # Extra enriched intelligence (Phoenix LLC lineage, SEC Exhibit 21 REIT subsidiaries, verified web merge leads)
+    phoenix_predecessors = []
+    try:
+        oc_jur = CITY_TO_OC_JUR.get(c)
+        if oc_jur:
+            active_nums = [
+                cid.split("/", 1)[1]
+                for cid in (conn_signals.get("oc_matched_companies") or oc_ids_seen)
+                if isinstance(cid, str) and cid.startswith(f"{oc_jur}/") and "/" in cid
+            ]
+            if active_nums:
+                phoenix_predecessors = _query(
+                    """
+                    SELECT dissolved_company_num, dissolved_company_name, dissolution_date,
+                           active_company_num, active_company_name, active_inc_date,
+                           shared_officer_norm, hq_addr_norm
+                    FROM oc_phoenix_llc_lineage
+                    WHERE jurisdiction_code = %s
+                      AND active_company_num = ANY(%s)
+                    ORDER BY dissolution_date DESC NULLS LAST
+                    LIMIT 15
+                    """,
+                    (oc_jur, list(dict.fromkeys(active_nums))),
+                )
+            elif net.get("member_names"):
+                mnames_u = [str(m).strip().upper() for m in (net.get("member_names") or [])[:60] if m]
+                if mnames_u:
+                    phoenix_predecessors = _query(
+                        """
+                        SELECT dissolved_company_num, dissolved_company_name, dissolution_date,
+                               active_company_num, active_company_name, active_inc_date,
+                               shared_officer_norm, hq_addr_norm
+                        FROM oc_phoenix_llc_lineage
+                        WHERE jurisdiction_code = %s
+                          AND UPPER(active_company_name) = ANY(%s)
+                        ORDER BY dissolution_date DESC NULLS LAST
+                        LIMIT 15
+                        """,
+                        (oc_jur, mnames_u),
+                    )
+    except Exception:
+        phoenix_predecessors = []
+
+    sec_reit_match = []
+    try:
+        norm_members = [
+            re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9 ]+", " ", str(m).upper())).strip()
+            for m in ([net.get("display_name")] + list(net.get("member_names") or [])[:120])
+            if m
+        ]
+        norm_members = [m for m in dict.fromkeys(norm_members) if len(m) >= 5]
+        if norm_members:
+            sec_reit_match = _query(
+                """
+                SELECT DISTINCT ticker, parent_reit, subsidiary_name, filing_date, source_url
+                FROM sec_reit_subsidiaries
+                WHERE subsidiary_norm = ANY(%s)
+                LIMIT 3
+                """,
+                (norm_members,),
+            )
+    except Exception:
+        sec_reit_match = []
+
+    web_merge_leads = []
+    try:
+        web_merge_leads = _query(
+            """
+            SELECT id, match_kind, target_network_key, target_display_name,
+                   matched_bbl, matched_address, matched_entity, evidence_url, evidence_snippet
+            FROM network_web_merge_candidates
+            WHERE source_jurisdiction = %s
+              AND source_network_key = %s
+              AND status = 'verified_candidate'
+            ORDER BY CASE WHEN match_kind = 'cited_affiliate_llc' THEN 0 ELSE 1 END, id
+            LIMIT 15
+            """,
+            (c, net["network_key"]),
+        )
+    except Exception:
+        web_merge_leads = []
+
     return {
         "network_key":    net["network_key"],
         "anchor_type":    net["anchor_type"],
@@ -1884,7 +2188,15 @@ def city_network_detail(city: str, network_key: str):
         "member_addresses": net["member_addresses"],
         "connection_signals": conn_signals,
         "sibling_portfolios": sibling_portfolios,
+        "phoenix_predecessors": phoenix_predecessors,
+        "sec_reit_match": sec_reit_match,
+        "web_merge_leads": web_merge_leads,
+        "habitability_breakdown": [],
         **identity,
+        "parent_brand": prof.get("parent_brand"),
+        "owner_typology": prof.get("owner_typology"),
+        "parent_official_website": prof.get("parent_official_website"),
+        "parent_source_url": prof.get("parent_source_url"),
         "operator_name": prof.get("operator_name"),
         "operator_source": prof.get("operator_source"),
         "operator_basis": prof.get("operator_basis"),
@@ -1892,7 +2204,7 @@ def city_network_detail(city: str, network_key: str):
         "primary_hq_address": prof.get("primary_hq_address"),
         "hq_entity_count": prof.get("hq_entity_count"),
         "business_count": prof.get("business_count"),
-        "representative_human_name": prof.get("representative_human_name") or identity.get("primary_human_name"),
+        "representative_human_name": prof.get("representative_human_name") or identity.get("primary_human_name") or prof.get("parent_primary_executive"),
         "key_officers": prof.get("key_officers") or [],
         "officer_count": int(prof.get("officer_count") or 0),
         "sample_entities": prof.get("sample_entities") or [],
@@ -1904,9 +2216,13 @@ def city_network_detail(city: str, network_key: str):
             "open_violations":   _safe_int(pstats.get("open_violations")) if has_enrichment else None,
             "open_violations_c": _safe_int(pstats.get("open_violations_c")) if has_enrichment else None,
             "total_violations":  _safe_int(pstats.get("total_violations")) if has_enrichment else None,
+            "violations_last_365d": _safe_int(pstats.get("violations_last_365d")) if has_enrichment else None,
             "open_litigations":  _safe_int(pstats.get("open_litigations")) if has_enrichment else None,
             "harassment_findings": _safe_int(pstats.get("harassment_findings")) if has_enrichment else None,
             "evictions":         _safe_int(pstats.get("evictions")) if has_enrichment else None,
+            "evictions_last_365d": _safe_int(pstats.get("evictions_last_365d")) if has_enrichment else None,
+            "tax_delinquent_buildings": tax_delinq_buildings,
+            "tax_delinquent_amount": tax_delinq_total_amount,
         },
         "transaction_summary": transaction_summary,
         "properties":     formatted_props,
@@ -2097,6 +2413,8 @@ def city_property_detail(city: str, bbl: str):
             r.registration_end_date,
             s.violations_total,
             s.violations_open,
+            s.violations_last_365d,
+            s.last_violation_date,
             s.violations_class_a,
             s.violations_class_b,
             s.violations_class_c,
@@ -2105,12 +2423,21 @@ def city_property_detail(city: str, bbl: str):
             s.litigations_open,
             s.litigations_harassment,
             s.evictions_total,
+            s.evictions_last_365d,
             s.last_eviction_date,
             s.is_rent_stabilized,
             s.rs_units,
             s.nhpd_subsidy,
             s.nhpd_program,
-            s.nhpd_expiration
+            s.nhpd_expiration,
+            s.reac_score,
+            s.reac_date,
+            s.tax_delinquent,
+            s.tax_delinquent_amount,
+            s.tax_delinquent_years,
+            s.tax_delinquent_status,
+            s.tax_delinquent_as_of,
+            s.tax_delinquent_source
         FROM {c}_properties p
         {registration_join}
         LEFT JOIN {c}_bbl_stats s ON s.bbl = p.bbl
@@ -2481,6 +2808,48 @@ CITY_STATE_MAP = {
 }
 
 
+def _format_tax_delinquency_fields(r: dict, oc_num: str | None = None, city: str | None = None) -> dict:
+    """Return tax-delinquency fields strictly for business-owned parcels only.
+
+    Individual-owned parcels, personal/family trusts, estates, and public/religious
+    entities always receive tax_delinquent=False and null metadata.
+    """
+    if not r.get("tax_delinquent"):
+        return {
+            "tax_delinquent": False,
+            "tax_delinquent_amount": None,
+            "tax_delinquent_years": None,
+            "tax_delinquent_status": None,
+            "tax_delinquent_as_of": None,
+            "tax_delinquent_source": None,
+        }
+    owner_name = r.get("owner_name")
+    # Defense-in-depth business-owned gate: even if a row is flagged in DB,
+    # never surface tax delinquency for individual-owned parcels.
+    is_biz = is_business_owned_parcel(
+        owner_name,
+        has_corporate_registry_match=bool(oc_num) or (city == "nyc"),
+    )
+    if not is_biz:
+        return {
+            "tax_delinquent": False,
+            "tax_delinquent_amount": None,
+            "tax_delinquent_years": None,
+            "tax_delinquent_status": None,
+            "tax_delinquent_as_of": None,
+            "tax_delinquent_source": None,
+        }
+    amt = _safe_num(r.get("tax_delinquent_amount"))
+    return {
+        "tax_delinquent": True,
+        "tax_delinquent_amount": round(amt, 2) if (amt is not None and amt > 0) else None,
+        "tax_delinquent_years": _safe_int(r.get("tax_delinquent_years")) if r.get("tax_delinquent_years") is not None else None,
+        "tax_delinquent_status": r.get("tax_delinquent_status"),
+        "tax_delinquent_as_of": str(r["tax_delinquent_as_of"])[:10] if r.get("tax_delinquent_as_of") else None,
+        "tax_delinquent_source": r.get("tax_delinquent_source"),
+    }
+
+
 def _format_property(r: dict, city: str | None = None) -> dict:
     oc_jur = r.get("oc_jurisdiction_code")
     oc_num = r.get("oc_company_number")
@@ -2519,6 +2888,8 @@ def _format_property(r: dict, city: str | None = None) -> dict:
         # Enrichment
         "violations_total":   _safe_int(r.get("violations_total")),
         "violations_open":    _safe_int(r.get("violations_open")),
+        "violations_last_365d": _safe_int(r.get("violations_last_365d")),
+        "last_violation_date": str(r["last_violation_date"]) if r.get("last_violation_date") else None,
         "violations_class_a": _safe_int(r.get("violations_class_a")),
         "violations_class_b": _safe_int(r.get("violations_class_b")),
         "violations_class_c": _safe_int(r.get("violations_class_c")),
@@ -2527,10 +2898,15 @@ def _format_property(r: dict, city: str | None = None) -> dict:
         "litigations_open":  _safe_int(r.get("litigations_open")),
         "litigations_harassment": _safe_int(r.get("litigations_harassment")),
         "evictions_total":   _safe_int(r.get("evictions_total")),
+        "evictions_last_365d": _safe_int(r.get("evictions_last_365d")),
         "last_eviction_date": str(r["last_eviction_date"]) if r.get("last_eviction_date") else None,
         "nhpd_subsidy":    bool(r.get("nhpd_subsidy")) if r.get("nhpd_subsidy") is not None else None,
         "nhpd_program":    r.get("nhpd_program"),
         "nhpd_expiration": str(r["nhpd_expiration"]) if r.get("nhpd_expiration") else None,
+        "reac_score":      _safe_int(r.get("reac_score")),
+        "reac_date":       str(r["reac_date"]) if r.get("reac_date") else None,
+        # Tax delinquency — strictly gated to business-owned parcels only (never individual-owned)
+        **_format_tax_delinquency_fields(r, oc_num=oc_num, city=city),
         "oc_jurisdiction_code": oc_jur,
         "oc_company_number": oc_num,
         "oc_match_tier": _safe_int(r.get("oc_match_tier")),

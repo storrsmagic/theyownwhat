@@ -14,7 +14,7 @@ import {
   Code2,
 } from 'lucide-react';
 
-const REPO_URL = 'https://github.com/sk123/theyownwhat';
+const REPO_URL = 'https://github.com/storrsmagic/theyownwhat';
 
 const BEFORE_NOW_ROWS = [
   {

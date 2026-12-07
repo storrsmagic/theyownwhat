@@ -120,13 +120,16 @@ export function MobileBelowFoldCue({
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        // Consider visible once the heading/top cards actually appear in viewport
-        setIsSectionVisible(entry.isIntersecting && entry.intersectionRatio > 0.02);
+        // Tall lists (e.g. 1,100+ cards) have tiny intersectionRatio values, so check edge intersection/position instead
+        if (entry.boundingClientRect.height <= 0) return;
+        const rootBottom = entry.rootBounds ? entry.rootBounds.bottom : window.innerHeight;
+        const reachedOrPast = entry.isIntersecting || entry.boundingClientRect.top <= rootBottom - 100;
+        setIsSectionVisible(reachedOrPast);
       },
       {
         root: rootEl,
-        threshold: [0, 0.05, 0.15],
-        rootMargin: '0px 0px -72px 0px',
+        threshold: 0,
+        rootMargin: '0px 0px -100px 0px',
       }
     );
     observer.observe(el);
@@ -165,7 +168,7 @@ export function MobileBelowFoldCue({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 16, scale: 0.94 }}
               transition={{ duration: 0.22, ease: 'easeOut' }}
-              className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-40 flex justify-center px-4 pointer-events-none md:hidden"
+              className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-40 flex justify-center px-4 pointer-events-none md:hidden"
             >
               <button
                 type="button"

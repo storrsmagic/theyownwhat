@@ -189,7 +189,14 @@ def update_status(conn, status: str, details: Dict[str, Any], external_last_upda
             """,
             (external_last_updated, status, Json(details)),
         )
-        cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix' OR key LIKE '%dc%'")
+        cur.execute(
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', 'city_stats:v2:dc', 'city_stats:v1:dc')
+               OR key LIKE 'city_top_nets:%:dc:%'
+            """
+        )
     conn.commit()
 
 

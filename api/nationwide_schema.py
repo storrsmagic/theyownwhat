@@ -182,6 +182,7 @@ def ensure_nationwide_parent_tables(conn) -> None:
                 units_total            NUMERIC,
                 year_built             INTEGER,
                 assessed_total         NUMERIC,
+                appraised_total        NUMERIC,
                 last_sale_date         DATE,
                 last_sale_price        NUMERIC,
                 latitude               NUMERIC,
@@ -196,6 +197,7 @@ def ensure_nationwide_parent_tables(conn) -> None:
                 cama_site_link         TEXT,
                 building_photo_url     TEXT,
                 cama_last_scraped_at   TIMESTAMPTZ,
+                cama_details           JSONB,
                 source_fy              INTEGER,
                 source_system          TEXT,
                 created_at             TIMESTAMP DEFAULT NOW(),
@@ -203,9 +205,11 @@ def ensure_nationwide_parent_tables(conn) -> None:
                 PRIMARY KEY (jurisdiction, bbl)
             ) PARTITION BY LIST (jurisdiction);
 
+            ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS appraised_total NUMERIC;
             ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS cama_site_link TEXT;
             ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS building_photo_url TEXT;
             ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS cama_last_scraped_at TIMESTAMPTZ;
+            ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS cama_details JSONB;
             ALTER TABLE us_properties ADD COLUMN IF NOT EXISTS source_fy INTEGER;
 
             CREATE TABLE IF NOT EXISTS us_networks (
@@ -283,6 +287,7 @@ def ensure_nationwide_parent_tables(conn) -> None:
                 litigations_harassment INTEGER DEFAULT 0,
                 last_litigation_date   DATE,
                 evictions_total        INTEGER DEFAULT 0,
+                evictions_last_365d    INTEGER DEFAULT 0,
                 last_eviction_date     DATE,
                 updated_at             TIMESTAMPTZ DEFAULT NOW(),
                 is_rent_stabilized     BOOLEAN DEFAULT FALSE,
@@ -290,10 +295,27 @@ def ensure_nationwide_parent_tables(conn) -> None:
                 nhpd_subsidy           BOOLEAN DEFAULT FALSE,
                 nhpd_program           TEXT,
                 nhpd_expiration        DATE,
+                reac_score             INTEGER,
+                reac_date              DATE,
+                tax_delinquent         BOOLEAN DEFAULT FALSE,
+                tax_delinquent_amount  NUMERIC,
+                tax_delinquent_years   INTEGER,
+                tax_delinquent_status  TEXT,
+                tax_delinquent_as_of   DATE,
+                tax_delinquent_source  TEXT,
                 PRIMARY KEY (jurisdiction, bbl)
             ) PARTITION BY LIST (jurisdiction);
 
             ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS evictions_last_365d INTEGER DEFAULT 0;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS reac_score INTEGER;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS reac_date DATE;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent BOOLEAN DEFAULT FALSE;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent_amount NUMERIC;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent_years INTEGER;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent_status TEXT;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent_as_of DATE;
+            ALTER TABLE us_bbl_stats ADD COLUMN IF NOT EXISTS tax_delinquent_source TEXT;
             """
         )
     conn.commit()

@@ -639,7 +639,13 @@ csv.field_size_limit(10_000_000)
 def _stream_csv_via_curl(url: str):
     """Stream large CSV exports via native libcurl + 4MB-buffered C TextIOWrapper (avoids urllib3 iter_lines 512B overhead)."""
     proc = subprocess.Popen(
-        ["curl", "-fsSL", "--compressed", "-A", HTTP_HEADERS["User-Agent"], url],
+        [
+            "curl", "-fsSL", "--http1.1", "--compressed",
+            "--retry", "4", "--retry-delay", "5", "--retry-all-errors",
+            "--connect-timeout", "30", "--speed-time", "60", "--speed-limit", "1024",
+            "-A", HTTP_HEADERS["User-Agent"],
+            url,
+        ],
         stdout=subprocess.PIPE,
         bufsize=4 * 1024 * 1024,
     )
@@ -1873,41 +1879,54 @@ def main() -> None:
     try:
         ensure_opencorporates_tables(conn)
         any_company_update = False
+        failed_states = []
         for st in args.states:
-            if st == "ct":
-                ingest_ct_sots_mirror(conn)
-                any_company_update = True
-            elif st == "dc":
-                c, _ = ingest_dc_dlcp(
-                    conn,
-                    since_days=args.dc_since_days,
-                    only_if_changed=args.only_if_changed,
-                    replace_all=args.replace_all,
-                )
-                any_company_update = any_company_update or (c > 0)
-            elif st == "pa":
-                c, _ = ingest_pa_dos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
-                any_company_update = any_company_update or (c > 0)
-            elif st == "ny":
-                c, _ = ingest_ny_dos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
-                any_company_update = any_company_update or (c > 0)
-            elif st == "co":
-                c, _ = ingest_co_sos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
-                any_company_update = any_company_update or (c > 0)
-            elif st == "fl":
-                c, _ = ingest_fl_sunbiz(
-                    conn,
-                    keep_zip=args.keep_sunbiz_zip,
-                    only_if_changed=args.only_if_changed,
-                    replace_all=args.replace_all,
-                )
-                any_company_update = any_company_update or (c > 0)
-            elif st == "irs_nonprofits":
-                ingest_irs_eo_bmf(conn, only_if_changed=args.only_if_changed)
+            try:
+                if st == "ct":
+                    ingest_ct_sots_mirror(conn)
+                    any_company_update = True
+                elif st == "dc":
+                    c, _ = ingest_dc_dlcp(
+                        conn,
+                        since_days=args.dc_since_days,
+                        only_if_changed=args.only_if_changed,
+                        replace_all=args.replace_all,
+                    )
+                    any_company_update = any_company_update or (c > 0)
+                elif st == "pa":
+                    c, _ = ingest_pa_dos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
+                    any_company_update = any_company_update or (c > 0)
+                elif st == "ny":
+                    c, _ = ingest_ny_dos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
+                    any_company_update = any_company_update or (c > 0)
+                elif st == "co":
+                    c, _ = ingest_co_sos(conn, only_if_changed=args.only_if_changed, replace_all=args.replace_all)
+                    any_company_update = any_company_update or (c > 0)
+                elif st == "fl":
+                    c, _ = ingest_fl_sunbiz(
+                        conn,
+                        keep_zip=args.keep_sunbiz_zip,
+                        only_if_changed=args.only_if_changed,
+                        replace_all=args.replace_all,
+                    )
+                    any_company_update = any_company_update or (c > 0)
+                elif st == "irs_nonprofits":
+                    ingest_irs_eo_bmf(conn, only_if_changed=args.only_if_changed)
+            except Exception as exc:
+                conn.rollback()
+                print(f"✗ [{st.upper()}] Corporate registry ingest failed: {exc}", file=sys.stderr)
+                failed_states.append((st, str(exc)))
 
         if any_company_update:
             ra_cnt = refresh_empirical_registered_agent_addresses(conn, min_distinct_companies=15)
             print(f"✓ Quarantined {ra_cnt:,} empirical high-volume registered-agent addresses across oc_companies.")
+
+        if failed_states:
+            print(
+                f"⚠ Completed with {len(failed_states)} failed state(s): {[s for s, _ in failed_states]}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
     finally:
         conn.close()
 

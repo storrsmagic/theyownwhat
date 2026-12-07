@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef, useId } from 'react';
-import { X, MessageSquare, AlertTriangle, Send, Search, Check, Link, Unlink, FileQuestion, HelpCircle, ArrowRight, ArrowLeft, Briefcase, User, MapPin } from 'lucide-react';
+import { X, MessageSquare, Send, Search, Check, Link, Unlink, FileQuestion, HelpCircle, ArrowRight, ArrowLeft, Briefcase, User, MapPin, Sparkles, CheckCircle2 } from 'lucide-react';
+
+const EMAIL_STORAGE_KEY = 'tow_feedback_email';
+
+const DEFAULT_CONFIRMATION_MESSAGE =
+    "If our constantly-improving automated system has enough information from your feedback request, " +
+    "the changes will be made automatically and you'll receive an email (if provided — optional) " +
+    "that describes what changed (or why nothing was changed) and asks whether you now think it's fixed or not.";
 
 const SearchInput = ({
     label,
@@ -38,71 +45,74 @@ const SearchInput = ({
     };
 
     return (
-        <div className="mb-4 relative" ref={containerRef}>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5">{label}</label>
+        <div className="mb-3.5 relative" ref={containerRef}>
+            <span className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">{label}</span>
 
             {value ? (
-                <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-800">
+                <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-900">
                     <div className="flex items-center gap-2 overflow-hidden">
-                        <Check className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                        <span className="font-medium truncate">{value.name || value.label || value.title}</span>
-                        <span className="text-xs opacity-70 border-l border-blue-200 pl-2 ml-1">{value.type}</span>
+                        <Check className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
+                        <span className="font-medium truncate text-sm">{value.name || value.label || value.title}</span>
+                        <span className="text-xs opacity-70 border-l border-blue-200 pl-2 ml-1 shrink-0">{value.type}</span>
                     </div>
                     <button
                         type="button"
                         onClick={onClear}
-                        className="p-1 hover:bg-blue-100 rounded-full transition-colors"
+                        aria-label={`Remove ${label}`}
+                        className="p-1.5 hover:bg-blue-100 rounded-full transition-colors cursor-pointer"
                     >
-                        <X className="w-4 h-4" />
+                        <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                 </div>
             ) : (
                 <div className="relative">
                     {activeSearchField === fieldName ? (
                         <>
-                            <Search className="absolute left-3 top-3 w-4 h-4 text-blue-500 z-10" />
+                            <Search className="absolute left-3 top-3 w-4 h-4 text-blue-500 z-10" aria-hidden="true" />
                             <input
                                 autoFocus
-                                type="text"
+                                type="search"
                                 value={searchTerm}
                                 onChange={e => handleSearch(e.target.value)}
                                 placeholder="Search by business, owner, address, or network..."
-                                className="w-full pl-9 pr-9 py-2.5 border border-blue-500 ring-2 ring-blue-100 rounded-lg text-sm bg-white outline-none transition-all"
+                                className="w-full pl-9 pr-9 py-2.5 border border-blue-500 ring-2 ring-blue-100 rounded-lg text-base sm:text-sm bg-white outline-none transition-all"
                             />
                             <button
                                 type="button"
                                 onClick={() => setActiveSearchField(null)}
-                                className="absolute right-3 top-3 text-gray-400 hover:text-gray-600 z-10"
+                                aria-label="Close entity search"
+                                className="absolute right-2.5 top-2.5 p-1 text-slate-400 hover:text-slate-600 z-10 cursor-pointer"
                             >
-                                <X className="w-4 h-4" />
+                                <X className="w-4 h-4" aria-hidden="true" />
                             </button>
 
-                            {/* Dropdown */}
                             {(searchResults.length > 0 || searching) && (
-                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-2xl max-h-64 overflow-y-auto z-[300]">
-                                    {searching && <div className="p-4 text-xs text-center text-gray-400 font-medium">Searching across all jurisdictions...</div>}
+                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl max-h-60 overflow-y-auto z-[300]">
+                                    {searching && <div className="p-4 text-xs text-center text-slate-400 font-medium">Searching across all jurisdictions...</div>}
                                     {!searching && searchResults.length === 0 && (
-                                        <div className="p-4 text-xs text-center text-gray-400 font-medium">No matching entities found.</div>
+                                        <div className="p-4 text-xs text-center text-slate-400 font-medium">No matching entities found.</div>
                                     )}
                                     {searchResults.map((res, idx) => {
-                                        const config = typeConfig[res.type] || { icon: Search, color: 'text-gray-400', bg: 'bg-gray-50', badge: 'bg-gray-100 text-gray-600' };
+                                        const config = typeConfig[res.type] || { icon: Search, color: 'text-slate-400', bg: 'bg-slate-50', badge: 'bg-slate-100 text-slate-600' };
                                         const IconComp = config.icon;
                                         return (
-                                            <div
+                                            <button
+                                                type="button"
                                                 key={res.id || `${res.name}-${idx}`}
                                                 onMouseDown={(e) => {
                                                     e.preventDefault();
                                                     selectEntity(res);
                                                 }}
-                                                className="p-3 hover:bg-blue-50/70 cursor-pointer flex items-center justify-between border-b border-gray-100 last:border-0 transition-colors"
+                                                onClick={() => selectEntity(res)}
+                                                className="w-full text-left p-3 hover:bg-blue-50/70 cursor-pointer flex items-center justify-between border-b border-slate-100 last:border-0 transition-colors"
                                             >
                                                 <div className="flex items-center gap-3 truncate pr-2">
                                                     <div className={`p-2 rounded-lg ${config.bg} ${config.color} shrink-0`}>
-                                                        <IconComp className="w-4 h-4" />
+                                                        <IconComp className="w-4 h-4" aria-hidden="true" />
                                                     </div>
                                                     <div className="truncate">
-                                                        <div className="text-sm font-semibold text-gray-900 truncate">{res.name || res.label}</div>
-                                                        <div className="text-xs text-gray-500 truncate">{res.context || res.type}</div>
+                                                        <div className="text-sm font-semibold text-slate-900 truncate">{res.name || res.label}</div>
+                                                        <div className="text-xs text-slate-500 truncate">{res.context || res.type}</div>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 shrink-0">
@@ -113,20 +123,21 @@ const SearchInput = ({
                                                         <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">NYC</span>
                                                     )}
                                                 </div>
-                                            </div>
+                                            </button>
                                         );
                                     })}
                                 </div>
                             )}
                         </>
                     ) : (
-                        <div
+                        <button
+                            type="button"
                             onClick={() => { setActiveSearchField(fieldName); handleSearch(''); }}
-                            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-500 cursor-text hover:border-gray-300 hover:bg-white transition-all flex items-center"
+                            className="w-full pl-9 pr-4 py-2.5 border border-slate-300 rounded-lg text-base sm:text-sm bg-white text-slate-500 text-left cursor-text hover:border-slate-400 transition-all flex items-center relative"
                         >
-                            <Search className="absolute left-3 w-4 h-4 text-gray-400" />
-                            {placeholder}
-                        </div>
+                            <Search className="absolute left-3 w-4 h-4 text-slate-400" aria-hidden="true" />
+                            <span className="truncate">{placeholder}</span>
+                        </button>
                     )}
                 </div>
             )}
@@ -135,52 +146,117 @@ const SearchInput = ({
 };
 
 const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = null }) => {
-    // Flow state: 'menu' | 'link' | 'unlink' | 'correction' | 'missing' | 'other'
-    const [flow, setFlow] = useState('menu');
-    const [step, setStep] = useState(1);
-
-    // Form Data
-    const [description, setDescription] = useState('');
-    const [reviewerEmail, setReviewerEmail] = useState('');
-    const [emailTouched, setEmailTouched] = useState(false);
-    const [entityA, setEntityA] = useState(null);
-    const [entityB, setEntityB] = useState(null);
+    const dialogRef = useRef(null);
+    const pressedOutsideRef = useRef(false);
+    const descInputRef = useRef(null);
+    const urlInputRef = useRef(null);
     const emailInputRef = useRef(null);
+
+    const titleId = useId();
+    const descHintId = useId();
+    const descErrorId = useId();
+    const urlHintId = useId();
+    const urlErrorId = useId();
     const emailHintId = useId();
     const emailErrorId = useId();
 
+    // Flow state: 'menu' | 'link' | 'unlink' | 'correction' | 'missing' | 'other'
+    const [flow, setFlow] = useState('menu');
+
+    // Form Data
+    const [description, setDescription] = useState('');
+    const [evidenceUrl, setEvidenceUrl] = useState('');
+    const [reviewerEmail, setReviewerEmail] = useState(() => {
+        try {
+            return window.localStorage.getItem(EMAIL_STORAGE_KEY) || '';
+        } catch {
+            return '';
+        }
+    });
+    const [honeypot, setHoneypot] = useState('');
+    const [touched, setTouched] = useState({ desc: false, url: false, email: false });
+    const [entityA, setEntityA] = useState(null);
+    const [entityB, setEntityB] = useState(null);
+
     // Search State
-    const [activeSearchField, setActiveSearchField] = useState(null); // 'A' or 'B' or 'single'
+    const [activeSearchField, setActiveSearchField] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searching, setSearching] = useState(false);
 
     // Submission State
     const [submitting, setSubmitting] = useState(false);
-    const [success, setSuccess] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+    const [submitSuccess, setSubmitSuccess] = useState(null);
+
+    const resetState = () => {
+        setFlow('menu');
+        setDescription('');
+        setEvidenceUrl('');
+        setHoneypot('');
+        setTouched({ desc: false, url: false, email: false });
+        setEntityA(null);
+        setEntityB(null);
+        setSearchTerm('');
+        setSearchResults([]);
+        setSubmitError('');
+        setSubmitSuccess(null);
+        setSubmitting(false);
+        setActiveSearchField(null);
+    };
 
     useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
         if (isOpen) {
             resetState();
             if (initialEntity) {
                 setEntityA(initialEntity);
             }
+            if (!dialog.open) {
+                try {
+                    dialog.showModal();
+                } catch {
+                    dialog.setAttribute('open', '');
+                }
+            }
+        } else if (dialog.open) {
+            dialog.close();
         }
     }, [isOpen, initialEntity]);
 
-    const resetState = () => {
-        setFlow('menu');
-        setStep(1);
-        setDescription('');
-        setReviewerEmail('');
-        setEmailTouched(false);
-        setEntityA(null);
-        setEntityB(null);
-        setSearchTerm('');
-        setSearchResults([]);
-        setSuccess(false);
-        setSubmitting(false);
-        setActiveSearchField(null);
+    const handleClose = () => {
+        const dialog = dialogRef.current;
+        if (dialog) dialog.returnValue = '';
+        onClose();
+    };
+
+    // Light-dismiss fallback for browsers without native <dialog closedby="any"> (e.g. Safari)
+    const isOutsideDialogBox = (event, dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom
+        );
+    };
+
+    const handlePointerDown = (event) => {
+        if ('closedBy' in HTMLDialogElement.prototype) return;
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        pressedOutsideRef.current = isOutsideDialogBox(event, dialog);
+    };
+
+    const handlePointerUp = (event) => {
+        if ('closedBy' in HTMLDialogElement.prototype) return;
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        if (pressedOutsideRef.current && isOutsideDialogBox(event, dialog)) {
+            dialog.close();
+        }
+        pressedOutsideRef.current = false;
     };
 
     const handleSearch = async (term) => {
@@ -226,24 +302,50 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
         setActiveSearchField(null);
     };
 
+    const descTrimmed = description.trim();
+    const urlTrimmed = evidenceUrl.trim();
     const emailTrimmed = reviewerEmail.trim();
-    const emailFormatValid = !emailTrimmed || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTrimmed);
-    const emailInvalid = emailTouched && !emailFormatValid;
 
-    const handleSubmit = async () => {
-        if (!description) return;
-        setEmailTouched(true);
-        if (!emailFormatValid) {
+    const descValid = descTrimmed.length >= 6;
+    const urlValid = !urlTrimmed || /^https?:\/\/.+/i.test(urlTrimmed);
+    const emailValid = !emailTrimmed || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTrimmed);
+
+    const descInvalid = touched.desc && !descValid;
+    const urlInvalid = touched.url && !urlValid;
+    const emailInvalid = touched.email && !emailValid;
+
+    const handleEmailChange = (val) => {
+        setReviewerEmail(val);
+        try {
+            if (val.trim()) window.localStorage.setItem(EMAIL_STORAGE_KEY, val.trim());
+            else window.localStorage.removeItem(EMAIL_STORAGE_KEY);
+        } catch {
+            // ignore storage errors
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSubmitError('');
+        setTouched({ desc: true, url: true, email: true });
+
+        if (!descValid) {
+            descInputRef.current?.focus();
+            return;
+        }
+        if (!urlValid) {
+            urlInputRef.current?.focus();
+            return;
+        }
+        if (!emailValid) {
             emailInputRef.current?.focus();
             return;
         }
 
         setSubmitting(true);
 
-        // Map flow to backend report_type
         let reportType = 'other';
         let entities = [];
-
         if (flow === 'link') {
             reportType = 'link_request';
             if (entityA) entities.push(entityA);
@@ -265,124 +367,182 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     report_type: reportType,
-                    description,
+                    description: descTrimmed,
                     related_entities: entities,
-                    reviewer_email: emailTrimmed
-                })
+                    reviewer_email: emailTrimmed,
+                    evidence_url: urlTrimmed,
+                    page_url: typeof window !== 'undefined' ? window.location.href : '',
+                    jurisdiction: activeState || '',
+                    website: honeypot,
+                }),
             });
-            if (!res.ok) throw new Error("Submission failed");
-            setSuccess(true);
-            setTimeout(() => {
-                onClose();
-            }, 2500);
-        } catch (e) {
-            alert("Failed to submit report. Please try again.");
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.detail || 'Submission failed. Please try again.');
+            }
+            setSubmitSuccess({
+                id: data.id,
+                message: data.message || DEFAULT_CONFIRMATION_MESSAGE,
+                hasEmail: Boolean(emailTrimmed),
+            });
+        } catch (err) {
+            setSubmitError(err?.message || 'Failed to submit report. Please try again.');
         } finally {
             setSubmitting(false);
         }
     };
 
-    if (!isOpen) return null;
+    const flowTitle = {
+        menu: 'Send Feedback',
+        link: 'Report Missing Connection',
+        unlink: 'Report Incorrect Connection',
+        correction: 'Report Incorrect Information',
+        missing: 'Report Missing Data',
+        other: 'General Feedback',
+    }[flow] || 'Send Feedback';
 
     return (
-        <div className="fixed inset-0 z-[200] overflow-y-auto bg-black/60 backdrop-blur-sm px-4 pt-16 pb-4 flex justify-center items-start md:items-center md:p-4" onClick={onClose}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col my-auto h-auto max-h-none md:max-h-[90vh] overflow-visible" onClick={e => e.stopPropagation()}>
-
-                {/* Header */}
-                <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-2xl">
-                    <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                        {flow === 'menu' && <MessageSquare className="w-5 h-5 text-gray-600" />}
-                        {flow === 'link' && <Link className="w-5 h-5 text-blue-600" />}
-                        {flow === 'unlink' && <Unlink className="w-5 h-5 text-orange-600" />}
-                        {flow === 'correction' && <FileQuestion className="w-5 h-5 text-amber-600" />}
-                        {flow === 'missing' && <HelpCircle className="w-5 h-5 text-purple-600" />}
-                        {flow === 'other' && <MessageSquare className="w-5 h-5 text-gray-600" />}
-
-                        {flow === 'menu' && "Feedback"}
-                        {flow === 'link' && "Report Missing Connection"}
-                        {flow === 'unlink' && "Report Incorrect Connection"}
-                        {flow === 'correction' && "Report Incorrect Information"}
-                        {flow === 'missing' && "Report Missing Data"}
-                        {flow === 'other' && "General Feedback"}
-                    </h3>
-                    <button onClick={onClose}><X className="w-5 h-5 text-gray-400 hover:text-gray-600" /></button>
-                </div>
-
-                {success ? (
-                    <div className="p-12 text-center flex flex-col items-center gap-4">
-                        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center text-green-600 animate-in zoom-in-50 duration-300">
-                            <Check className="w-8 h-8" />
-                        </div>
-                        <h4 className="text-xl font-bold text-gray-900">Report Submitted!</h4>
-                        <p className="text-sm text-gray-600 max-w-sm">
-                            All feedback will be reviewed once daily, please check back tomorrow to see if the issue is resolved or further tuning is necessary.
-                        </p>
+        <dialog
+            ref={dialogRef}
+            closedby="any"
+            aria-labelledby={titleId}
+            onClose={handleClose}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            className="reviewer-report-dialog m-auto w-[min(94vw,34rem)] max-h-[90dvh] rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-y-auto"
+        >
+            {isOpen && (
+                <div className="flex flex-col">
+                    {/* Header */}
+                    <div className="sticky top-0 z-10 px-5 py-3.5 border-b border-slate-200 flex justify-between items-center bg-slate-50/95 backdrop-blur-xs">
+                        <h1 id={titleId} className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                            {flow === 'menu' && <MessageSquare className="w-5 h-5 text-slate-600" aria-hidden="true" />}
+                            {flow === 'link' && <Link className="w-5 h-5 text-blue-600" aria-hidden="true" />}
+                            {flow === 'unlink' && <Unlink className="w-5 h-5 text-orange-600" aria-hidden="true" />}
+                            {flow === 'correction' && <FileQuestion className="w-5 h-5 text-amber-600" aria-hidden="true" />}
+                            {flow === 'missing' && <HelpCircle className="w-5 h-5 text-purple-600" aria-hidden="true" />}
+                            {flow === 'other' && <MessageSquare className="w-5 h-5 text-slate-600" aria-hidden="true" />}
+                            <span>{flowTitle}</span>
+                        </h1>
+                        <button
+                            type="button"
+                            onClick={() => dialogRef.current?.close()}
+                            aria-label="Close feedback dialog"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                        >
+                            <X className="w-5 h-5" aria-hidden="true" />
+                        </button>
                     </div>
-                ) : (
-                    <div className="flex-1 overflow-y-visible p-6">
 
-                        {/* MENU VIEW */}
-                        {flow === 'menu' && (
-                            <div className="grid grid-cols-1 gap-3">
-                                <button onClick={() => setFlow('link')} className="p-4 rounded-xl border border-gray-200 hover:border-blue-400 hover:bg-blue-50 transition-all flex items-center gap-4 group text-left">
-                                    <div className="p-2 bg-blue-100 text-blue-600 rounded-lg group-hover:scale-110 transition-transform"><Link className="w-5 h-5" /></div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">Missing Connection</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">Two entities should be linked but aren't.</div>
+                    {submitSuccess ? (
+                        <div className="p-6 space-y-5" role="status" aria-live="polite">
+                            <div className="flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-950">
+                                <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                <div className="space-y-2">
+                                    <div className="text-base font-extrabold text-emerald-950">
+                                        Feedback Submitted{submitSuccess.id ? ` (#${submitSuccess.id})` : ''}!
                                     </div>
-                                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500" />
-                                </button>
-
-                                <button onClick={() => setFlow('unlink')} className="p-4 rounded-xl border border-gray-200 hover:border-orange-400 hover:bg-orange-50 transition-all flex items-center gap-4 group text-left">
-                                    <div className="p-2 bg-orange-100 text-orange-600 rounded-lg group-hover:scale-110 transition-transform"><Unlink className="w-5 h-5" /></div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">Incorrect Connection</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">Two entities are linked but shouldn't be.</div>
-                                    </div>
-                                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-orange-500" />
-                                </button>
-
-                                <button onClick={() => setFlow('correction')} className="p-4 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50 transition-all flex items-center gap-4 group text-left">
-                                    <div className="p-2 bg-amber-100 text-amber-600 rounded-lg group-hover:scale-110 transition-transform"><FileQuestion className="w-5 h-5" /></div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">Incorrect Information</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">Property or business details are wrong.</div>
-                                    </div>
-                                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-amber-500" />
-                                </button>
-
-                                <button onClick={() => setFlow('missing')} className="p-4 rounded-xl border border-gray-200 hover:border-purple-400 hover:bg-purple-50 transition-all flex items-center gap-4 group text-left">
-                                    <div className="p-2 bg-purple-100 text-purple-600 rounded-lg group-hover:scale-110 transition-transform"><HelpCircle className="w-5 h-5" /></div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">Missing Data</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">An entity or record is completely missing.</div>
-                                    </div>
-                                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-purple-500" />
-                                </button>
-
-                                <button onClick={() => setFlow('other')} className="p-4 rounded-xl border border-gray-200 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center gap-4 group text-left">
-                                    <div className="p-2 bg-gray-100 text-gray-600 rounded-lg group-hover:scale-110 transition-transform"><MessageSquare className="w-5 h-5" /></div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">Other / General Feedback</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">Questions, comments, or UI suggestions.</div>
-                                    </div>
-                                    <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-gray-500" />
+                                    <p className="text-sm leading-relaxed text-emerald-900">
+                                        {submitSuccess.message}
+                                    </p>
+                                    {submitSuccess.hasEmail ? (
+                                        <p className="text-xs font-semibold text-emerald-800">
+                                            Watch your inbox — once our automated system finishes checking your request, your update email will include 1-click options to confirm it&rsquo;s fixed or explain what&rsquo;s still wrong for human review.
+                                        </p>
+                                    ) : (
+                                        <p className="text-xs text-emerald-800/90">
+                                            You chose not to leave an email address, so our automated system will still evaluate and apply any verified fix automatically in the background.
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    autoFocus
+                                    onClick={() => dialogRef.current?.close()}
+                                    className="min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors"
+                                >
+                                    Done
                                 </button>
                             </div>
-                        )}
+                        </div>
+                    ) : flow === 'menu' ? (
+                        <div className="p-5 space-y-3">
+                            <p className="text-xs text-slate-600 leading-relaxed mb-1">
+                                Tell us what looks off or missing. Include specific LLC names, addresses, or links so our automated system can verify and fix it right away.
+                            </p>
+                            <button type="button" onClick={() => setFlow('link')} className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/70 transition-all flex items-center gap-3.5 group text-left cursor-pointer">
+                                <div className="p-2 bg-blue-100 text-blue-600 rounded-lg group-hover:scale-105 transition-transform shrink-0"><Link className="w-5 h-5" aria-hidden="true" /></div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm text-slate-900">Missing Connection</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">Two entities or networks should be linked together.</div>
+                                </div>
+                                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-blue-500 shrink-0" aria-hidden="true" />
+                            </button>
 
-                        {/* FLOW VIEWS */}
-                        {flow !== 'menu' && (
-                            <div className="space-y-6">
+                            <button type="button" onClick={() => setFlow('unlink')} className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-orange-400 hover:bg-orange-50/70 transition-all flex items-center gap-3.5 group text-left cursor-pointer">
+                                <div className="p-2 bg-orange-100 text-orange-600 rounded-lg group-hover:scale-105 transition-transform shrink-0"><Unlink className="w-5 h-5" aria-hidden="true" /></div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm text-slate-900">Incorrect Connection</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">Two unrelated entities were merged and shouldn&rsquo;t be.</div>
+                                </div>
+                                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-orange-500 shrink-0" aria-hidden="true" />
+                            </button>
+
+                            <button type="button" onClick={() => setFlow('correction')} className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/70 transition-all flex items-center gap-3.5 group text-left cursor-pointer">
+                                <div className="p-2 bg-amber-100 text-amber-600 rounded-lg group-hover:scale-105 transition-transform shrink-0"><FileQuestion className="w-5 h-5" aria-hidden="true" /></div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm text-slate-900">Incorrect or Outdated Information</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">Property, owner, or stats details appear wrong.</div>
+                                </div>
+                                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-amber-500 shrink-0" aria-hidden="true" />
+                            </button>
+
+                            <button type="button" onClick={() => setFlow('missing')} className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-purple-400 hover:bg-purple-50/70 transition-all flex items-center gap-3.5 group text-left cursor-pointer">
+                                <div className="p-2 bg-purple-100 text-purple-600 rounded-lg group-hover:scale-105 transition-transform shrink-0"><HelpCircle className="w-5 h-5" aria-hidden="true" /></div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm text-slate-900">Missing Data</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">A property, entity, or public record is missing.</div>
+                                </div>
+                                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-purple-500 shrink-0" aria-hidden="true" />
+                            </button>
+
+                            <button type="button" onClick={() => setFlow('other')} className="w-full p-3.5 rounded-xl border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-all flex items-center gap-3.5 group text-left cursor-pointer">
+                                <div className="p-2 bg-slate-100 text-slate-600 rounded-lg group-hover:scale-105 transition-transform shrink-0"><MessageSquare className="w-5 h-5" aria-hidden="true" /></div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm text-slate-900">Other / General Feedback</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">Questions, bug reports, or UI suggestions.</div>
+                                </div>
+                                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 shrink-0" aria-hidden="true" />
+                            </button>
+                        </div>
+                    ) : (
+                        <form action="/api/feedback" method="POST" onSubmit={handleSubmit} noValidate>
+                            {/* Anti-spam honeypot hidden from assistive tech */}
+                            <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}>
+                                <label htmlFor="feedback-website-hp">Website</label>
+                                <input
+                                    id="feedback-website-hp"
+                                    name="website"
+                                    type="text"
+                                    tabIndex={-1}
+                                    autoComplete="off"
+                                    value={honeypot}
+                                    onChange={(e) => setHoneypot(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="p-5 space-y-4">
                                 {/* Entity Selectors */}
                                 {(flow === 'link' || flow === 'unlink') && (
-                                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                                        <h4 className="text-sm font-semibold text-gray-900 mb-4">Which two entities are involved?</h4>
+                                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                                        <div className="text-xs font-bold text-slate-800 mb-3">Which two entities are involved?</div>
                                         <SearchInput
                                             label="First Entity"
                                             value={entityA}
                                             fieldName="A"
-                                            placeholder="Search for property, business, or person..."
+                                            placeholder="Search property, LLC, or person..."
                                             activeSearchField={activeSearchField}
                                             setActiveSearchField={setActiveSearchField}
                                             searchTerm={searchTerm}
@@ -392,16 +552,16 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
                                             selectEntity={selectEntity}
                                             onClear={() => setEntityA(null)}
                                         />
-                                        <div className="flex justify-center -my-2 relative z-10">
-                                            <div className="p-1.5 bg-white border border-gray-200 rounded-full shadow-sm text-gray-400">
-                                                {flow === 'link' ? <Link className="w-3 h-3" /> : <Unlink className="w-3 h-3" />}
+                                        <div className="flex justify-center -my-1.5 relative z-10">
+                                            <div className="p-1.5 bg-white border border-slate-200 rounded-full shadow-2xs text-slate-400">
+                                                {flow === 'link' ? <Link className="w-3 h-3" aria-hidden="true" /> : <Unlink className="w-3 h-3" aria-hidden="true" />}
                                             </div>
                                         </div>
                                         <SearchInput
                                             label="Second Entity"
                                             value={entityB}
                                             fieldName="B"
-                                            placeholder="Search for property, business, or person..."
+                                            placeholder="Search property, LLC, or person..."
                                             activeSearchField={activeSearchField}
                                             setActiveSearchField={setActiveSearchField}
                                             searchTerm={searchTerm}
@@ -415,13 +575,13 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
                                 )}
 
                                 {flow === 'correction' && (
-                                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                                        <h4 className="text-sm font-semibold text-gray-900 mb-4">Which entity has incorrect info?</h4>
+                                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                                        <div className="text-xs font-bold text-slate-800 mb-3">Which entity has incorrect info? (optional)</div>
                                         <SearchInput
                                             label="Entity"
                                             value={entityA}
                                             fieldName="single"
-                                            placeholder="Search for property, business, or person..."
+                                            placeholder="Search property, LLC, or person..."
                                             activeSearchField={activeSearchField}
                                             setActiveSearchField={setActiveSearchField}
                                             searchTerm={searchTerm}
@@ -436,29 +596,84 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
 
                                 {/* Description */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        {flow === 'link' && "Why should they be linked?"}
-                                        {flow === 'unlink' && "Why should they be unlinked?"}
-                                        {flow === 'correction' && "What information is incorrect?"}
-                                        {flow === 'missing' && "What data is missing? Please provide details."}
-                                        {flow === 'other' && "How can we improve?"}
+                                    <label htmlFor="feedback-description" className="block text-sm font-bold text-slate-800 mb-1">
+                                        {flow === 'link' && 'Why should they be linked? '}
+                                        {flow === 'unlink' && 'Why should they be unlinked? '}
+                                        {flow === 'correction' && 'What information is incorrect? '}
+                                        {flow === 'missing' && 'What data is missing? '}
+                                        {flow === 'other' && 'How can we improve? '}
+                                        <span aria-hidden="true" className="text-rose-600">*</span>
                                     </label>
+                                    <span id={descHintId} className="block text-xs text-slate-500 mb-1.5">
+                                        Include specific LLC names, street addresses, or city/state so our automated system can verify and fix this right away.
+                                    </span>
                                     <textarea
-                                        autoFocus={flow === 'missing'}
+                                        ref={descInputRef}
+                                        id="feedback-description"
+                                        name="description"
+                                        required
+                                        minLength={6}
                                         value={description}
-                                        onChange={e => setDescription(e.target.value)}
-                                        placeholder="Please provide source URLs or explanation..."
-                                        className="w-full h-32 p-3 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
-                                    ></textarea>
+                                        onChange={e => {
+                                            setDescription(e.target.value);
+                                            if (submitError) setSubmitError('');
+                                        }}
+                                        onBlur={() => setTouched(prev => ({ ...prev, desc: true }))}
+                                        aria-invalid={descInvalid ? 'true' : 'false'}
+                                        aria-describedby={descInvalid ? `${descHintId} ${descErrorId}` : descHintId}
+                                        placeholder="Describe the issue and any public-record clues..."
+                                        className={`reviewer-field w-full min-h-[112px] p-3 border rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-y ${
+                                            descInvalid ? 'user-invalid-fallback border-rose-500 bg-rose-50/40' : 'border-slate-300 bg-white'
+                                        }`}
+                                    />
+                                    {descInvalid && (
+                                        <div id={descErrorId} className="mt-1 text-xs font-semibold text-rose-700">
+                                            Error: Please enter at least 6 characters describing the issue.
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Optional Reviewer Email for Daily-Review Auto-Reply */}
+                                {/* Optional Public Evidence URL */}
                                 <div>
-                                    <label htmlFor="feedback-reviewer-email" className="block text-sm font-medium text-gray-700 mb-0.5">
-                                        Your email (optional — for confirmation)
+                                    <label htmlFor="feedback-evidence-url" className="block text-sm font-bold text-slate-800 mb-0.5">
+                                        Public source link (optional)
                                     </label>
-                                    <span id={emailHintId} className="block text-xs text-gray-500 mb-1.5">
-                                        Format: you@example.com — sends an automatic daily-review confirmation.
+                                    <span id={urlHintId} className="block text-xs text-slate-500 mb-1.5">
+                                        Format: https://example.com/... (Secretary of State, assessor, or court filing)
+                                    </span>
+                                    <input
+                                        ref={urlInputRef}
+                                        id="feedback-evidence-url"
+                                        name="evidence_url"
+                                        type="url"
+                                        autoCorrect="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        maxLength={500}
+                                        value={evidenceUrl}
+                                        onChange={e => setEvidenceUrl(e.target.value)}
+                                        onBlur={() => setTouched(prev => ({ ...prev, url: true }))}
+                                        aria-invalid={urlInvalid ? 'true' : 'false'}
+                                        aria-describedby={urlInvalid ? `${urlHintId} ${urlErrorId}` : urlHintId}
+                                        placeholder="https://..."
+                                        className={`reviewer-field w-full px-3 py-2.5 border rounded-xl text-base sm:text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                                            urlInvalid ? 'user-invalid-fallback border-rose-500 bg-rose-50/40' : 'border-slate-300 bg-white'
+                                        }`}
+                                    />
+                                    {urlInvalid && (
+                                        <div id={urlErrorId} className="mt-1 text-xs font-semibold text-rose-700">
+                                            Error: Enter a valid URL starting with https:// or http://.
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Optional Reviewer Email */}
+                                <div>
+                                    <label htmlFor="feedback-reviewer-email" className="block text-sm font-bold text-slate-800 mb-0.5">
+                                        Your email (optional — to get notified of the result)
+                                    </label>
+                                    <span id={emailHintId} className="block text-xs text-slate-500 mb-1.5">
+                                        Format: you@example.com — we&rsquo;ll email you what changed (or why nothing changed) and ask if it looks fixed.
                                     </span>
                                     <input
                                         ref={emailInputRef}
@@ -471,13 +686,13 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
                                         spellCheck={false}
                                         maxLength={200}
                                         value={reviewerEmail}
-                                        onChange={e => setReviewerEmail(e.target.value)}
-                                        onBlur={() => setEmailTouched(true)}
+                                        onChange={e => handleEmailChange(e.target.value)}
+                                        onBlur={() => setTouched(prev => ({ ...prev, email: true }))}
                                         aria-invalid={emailInvalid ? 'true' : 'false'}
                                         aria-describedby={emailInvalid ? `${emailHintId} ${emailErrorId}` : emailHintId}
                                         placeholder="you@legalaid.org"
-                                        className={`w-full px-3 py-2.5 border rounded-lg text-base sm:text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                                            emailInvalid ? 'border-rose-500 bg-rose-50/40' : 'border-gray-200 bg-white'
+                                        className={`reviewer-field w-full px-3 py-2.5 border rounded-xl text-base sm:text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                                            emailInvalid ? 'user-invalid-fallback border-rose-500 bg-rose-50/40' : 'border-slate-300 bg-white'
                                         }`}
                                     />
                                     {emailInvalid && (
@@ -486,49 +701,59 @@ const FeedbackModal = ({ isOpen, onClose, initialEntity = null, activeState = nu
                                         </div>
                                     )}
                                 </div>
+
+                                {/* Automated System Explanation */}
+                                <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-950 leading-relaxed">
+                                    <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>
+                                        If our constantly-improving automated system has enough information from your request, it will apply verified changes automatically and email you (if provided) with what changed and a 1-click way to confirm or escalate for human review.
+                                    </span>
+                                </div>
+
+                                {submitError && (
+                                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                                        {submitError}
+                                    </div>
+                                )}
                             </div>
-                        )}
 
-                    </div>
-                )}
-
-                {/* Footer */}
-                {!success && (
-                    <div className="p-4 border-t border-gray-100 bg-gray-50 flex justify-between items-center rounded-b-2xl">
-                        {flow !== 'menu' ? (
-                            <button
-                                onClick={() => setFlow('menu')}
-                                className="text-sm font-medium text-gray-500 hover:text-gray-900 flex items-center gap-1"
-                            >
-                                <ArrowLeft className="w-4 h-4" /> Back
-                            </button>
-                        ) : <div></div>}
-
-                        <div className="flex gap-3">
-                            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg">Cancel</button>
-
-                            {flow !== 'menu' && (
+                            {/* Footer */}
+                            <div className="sticky bottom-0 px-5 py-3.5 border-t border-slate-200 bg-slate-50/95 backdrop-blur-xs flex justify-between items-center gap-3">
                                 <button
-                                    onClick={handleSubmit}
-                                    disabled={!description || submitting || ((flow === 'link' || flow === 'unlink') && (!entityA && !entityB))}
-                                    className={`px-4 py-2 text-sm font-medium text-white rounded-lg flex items-center gap-2 ${(!description || submitting)
-                                        ? 'bg-gray-300 cursor-not-allowed'
-                                        : 'bg-teal-600 hover:bg-teal-700 shadow-sm'
-                                        }`}
+                                    type="button"
+                                    onClick={() => setFlow('menu')}
+                                    className="text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                                 >
-                                    {submitting ? 'Sending...' : (
-                                        <>
-                                            <span>Submit</span>
-                                            <Send className="w-4 h-4" />
-                                        </>
-                                    )}
+                                    <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
                                 </button>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
+
+                                <div className="flex items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => dialogRef.current?.close()}
+                                        className="min-h-[42px] px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/80 rounded-xl cursor-pointer transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={submitting}
+                                        className="min-h-[42px] px-4 py-2 text-sm font-bold text-white rounded-xl flex items-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 shadow-xs cursor-pointer transition-colors"
+                                    >
+                                        {submitting ? 'Submitting…' : (
+                                            <>
+                                                <span>Submit Feedback</span>
+                                                <Send className="w-4 h-4" aria-hidden="true" />
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    )}
+                </div>
+            )}
+        </dialog>
     );
 };
 

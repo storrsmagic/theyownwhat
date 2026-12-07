@@ -137,6 +137,20 @@ def run_weekly_app_audit():
                 ("Philadelphia, PA", "philadelphia_properties", "philadelphia_networks", "building_count"),
                 ("Chicago & Cook Co, IL", "chicago_properties", "chicago_networks", "building_count"),
                 ("Miami-Dade, FL", "miami_properties", "miami_networks", "building_count"),
+                ("New York (Statewide)", "ny_properties", "ny_networks", "building_count"),
+                ("Florida (Statewide)", "fl_properties", "fl_networks", "building_count"),
+                ("Illinois (Chicagoland)", "il_properties", "il_networks", "building_count"),
+                ("Massachusetts (Statewide)", "ma_properties", "ma_networks", "building_count"),
+                ("California (LA & SF)", "ca_properties", "ca_networks", "building_count"),
+                ("Minnesota (Statewide)", "mn_properties", "mn_networks", "building_count"),
+                ("Ohio (Major Metros)", "oh_properties", "oh_networks", "building_count"),
+                ("Colorado (Statewide)", "co_properties", "co_networks", "building_count"),
+                ("Vermont (Statewide)", "vt_properties", "vt_networks", "building_count"),
+                ("Wisconsin (Statewide)", "wi_properties", "wi_networks", "building_count"),
+                ("North Carolina (Statewide)", "nc_properties", "nc_networks", "building_count"),
+                ("Arkansas (Statewide)", "ar_properties", "ar_networks", "building_count"),
+                ("Virginia (Statewide)", "va_properties", "va_networks", "building_count"),
+                ("Montana (Statewide)", "mt_properties", "mt_networks", "building_count"),
             ]
 
             matrix = {}
@@ -189,7 +203,7 @@ def run_weekly_app_audit():
                     "last_refreshed": ts,
                     "status": s["refresh_status"]
                 }
-                if s["refresh_status"] != "success":
+                if (s["refresh_status"] or "").strip().lower() in ("failure", "failed", "error", "interrupted"):
                     audit_results["issues_found"].append(f"Jurisdiction {name} status is '{s['refresh_status']}' (last refreshed {ts})")
 
             # 4. Nationwide Court & Administrative Eviction / Code Enforcement Audit

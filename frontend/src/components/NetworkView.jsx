@@ -138,6 +138,9 @@ export default function NetworkView({ networkData, onSelectEntity, selectedEntit
 
             {/* Content Container - Split vertically on desktop */}
             <div className={`flex-1 flex flex-col ${autoHeight ? '' : 'overflow-hidden min-h-0 h-full'}`}>
+                <div className="px-3 py-1.5 bg-slate-50/70 border-b border-slate-100 text-[10.5px] text-slate-500 shrink-0">
+                    Select an item to filter properties &middot; click <span className="font-semibold text-slate-600">&#9432;</span> for filing details
+                </div>
 
                 {/* Principals Section */}
                 {showPrincipals && (
@@ -204,14 +207,16 @@ export default function NetworkView({ networkData, onSelectEntity, selectedEntit
                                                     }}
                                                 />
                                                 <button
+                                                    type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         onViewDetails && onViewDetails(p, 'principal');
                                                     }}
-                                                    className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600 transition-colors"
-                                                    title="View Details"
+                                                    className="p-1 hover:bg-blue-50 rounded text-slate-500 hover:text-blue-700 transition-colors"
+                                                    title="View filing details"
+                                                    aria-label={`View filing details for ${p.name}`}
                                                 >
-                                                    <Info className="w-3.5 h-3.5" />
+                                                    <Info className="w-3.5 h-3.5" aria-hidden="true" />
                                                 </button>
                                                 {selectedEntityId === p.id && <ArrowRight className="w-3 h-3 text-blue-500 flex-shrink-0" />}
                                             </div>
@@ -275,14 +280,16 @@ export default function NetworkView({ networkData, onSelectEntity, selectedEntit
                                                 }}
                                             />
                                             <button
+                                                type="button"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     onViewDetails && onViewDetails(b, 'business');
                                                 }}
-                                                className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600 transition-colors flex-shrink-0"
-                                                title="View Details"
+                                                className="p-1 hover:bg-blue-50 rounded text-slate-500 hover:text-blue-700 transition-colors flex-shrink-0"
+                                                title="View filing details"
+                                                aria-label={`View filing details for ${b.name}`}
                                             >
-                                                <Info className="w-3.5 h-3.5" />
+                                                <Info className="w-3.5 h-3.5" aria-hidden="true" />
                                             </button>
                                         </div>
                                     </div>

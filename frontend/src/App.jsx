@@ -1,25 +1,25 @@
 import React, { useState, Suspense, useTransition, useRef, useCallback, useEffect } from 'react';
 import Header from './components/Header';
 import SearchBar from './components/SearchBar';
-import NetworkView from './components/NetworkView';
 import PropertyTable from './components/PropertyTable';
 import { api } from './api';
 import Insights from './components/Insights';
 import NetworkProfileCard from './components/NetworkProfileCard';
 import SearchResults from './components/SearchResults';
 import LoadingScreen from './components/LoadingScreen';
-import ToolboxDashboard from './components/ToolboxDashboard';
 import StatCard from './components/StatCard';
 import BackgroundGrid from './components/BackgroundGrid';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Loader2, Search, ArrowRight, ArrowUp, ArrowDown, Building2, TrendingUp, Users, ShieldAlert, ChevronRight, List, CircleAlert, X } from 'lucide-react';
-import LandlordMonitor from './components/LandlordMonitor';
-import CityExplorer from './components/CityExplorer';
 import DatasetLanding from './components/DatasetLanding';
 import AlgorithmicEstimateBanner from './components/AlgorithmicEstimateBanner';
 import { MobileBelowFoldCue, NotablePortfoliosSkeleton } from './components/NotablePortfoliosCue';
 import { stripReviewPrefix } from './context/ReviewerModeContext';
 import { getCtPropertyUnitCount, getJurisdictionConfig, isPropertyInActiveJurisdiction } from './utils/jurisdiction';
+const NetworkView = React.lazy(() => import('./components/NetworkView'));
+const ToolboxDashboard = React.lazy(() => import('./components/ToolboxDashboard'));
+const LandlordMonitor = React.lazy(() => import('./components/LandlordMonitor'));
+const CityExplorer = React.lazy(() => import('./components/CityExplorer'));
 const BurstDetector = React.lazy(() => import('./components/BurstDetector'));
 
 const PropertyDetailsModal = React.lazy(() => import('./components/PropertyDetailsModal'));
@@ -432,6 +432,7 @@ function App() {
   const [selectedCity, setSelectedCity] = useState('All');
   const [includeNonLocalProperties, setIncludeNonLocalProperties] = useState(false);
   const [selectedEntityId, setSelectedEntityId] = useState(null);
+  const [ctSearchFocus, setCtSearchFocus] = useState(null);
   const [showAbout, setShowAbout] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [showFreshness, setShowFreshness] = useState(false);
@@ -578,6 +579,7 @@ function App() {
         'CHICAGO': 'CHICAGO',
         'IL': 'CHICAGO',
         'MIAMI': 'MIAMI',
+        'MIAMI-DADE': 'MIAMI',
         'FL': 'FL',
         'FLORIDA': 'FL',
         'MINNEAPOLIS': 'MINNEAPOLIS',
@@ -592,6 +594,15 @@ function App() {
         'WISCONSIN': 'WI',
         'NC': 'NC',
         'NORTH CAROLINA': 'NC',
+        'CHARLOTTE': 'NC',
+        'OH': 'OH',
+        'OHIO': 'OH',
+        'CLEVELAND': 'OH',
+        'COLUMBUS': 'OH',
+        'CINCINNATI': 'OH',
+        'VA': 'VA',
+        'VIRGINIA': 'VA',
+        'NORFOLK': 'VA',
       };
       resolvedState = stateMap[cityUpper] || 'CT';
       setActiveState(resolvedState);
@@ -608,7 +619,17 @@ function App() {
       (chunk) => {
         if (chunk.type === 'network_info') {
           // Store backend-provided network name and stats
+          if (chunk.data.id) newData.network_id = chunk.data.id;
           if (chunk.data.name) newData.networkName = chunk.data.name;
+          if (chunk.data.parent_brand) newData.parent_brand = chunk.data.parent_brand;
+          if (chunk.data.primary_individual) newData.primary_individual = chunk.data.primary_individual;
+          if (chunk.data.owner_typology) newData.owner_typology = chunk.data.owner_typology;
+          if (chunk.data.parent_official_website) newData.parent_official_website = chunk.data.parent_official_website;
+          if (chunk.data.parent_source_url) newData.parent_source_url = chunk.data.parent_source_url;
+          if (chunk.data.habitability_breakdown) newData.habitability_breakdown = chunk.data.habitability_breakdown;
+          if (chunk.data.phoenix_predecessors) newData.phoenix_predecessors = chunk.data.phoenix_predecessors;
+          if (chunk.data.sec_reit_match) newData.sec_reit_match = chunk.data.sec_reit_match;
+          if (chunk.data.web_merge_leads) newData.web_merge_leads = chunk.data.web_merge_leads;
           if (chunk.data.building_count) newData.building_count = chunk.data.building_count;
           if (chunk.data.unit_count) newData.unit_count = chunk.data.unit_count;
           if (chunk.data.eviction_summary) newData.evictionSummary = chunk.data.eviction_summary;
@@ -802,12 +823,27 @@ function App() {
 
     const id = item.id || item.value;
     if (item.type === 'Ownership Network' || item.type === 'network') {
+      setCtSearchFocus(null);
       loadNetwork(String(id), 'network', item.label || item.value, 'CT');
     } else if (item.type === 'Business' || item.type === 'business') {
+      setCtSearchFocus({
+        kind: 'business',
+        label: item.label || item.value,
+        owner: item.label || item.value,
+        businessId: String(item.id || ''),
+      });
       loadNetwork(item.id, 'business', item.label || item.value, 'CT');
     } else if (item.type === 'Business Principal' || item.type === 'principal') {
+      setCtSearchFocus(null);
       loadNetwork(id, 'principal', item.label || item.value, 'CT');
     } else if (item.type === 'Address' || item.type === 'address') {
+      setCtSearchFocus({
+        kind: 'address',
+        label: item.label || item.value,
+        address: item.label || item.value,
+        owner: item.owner || '',
+        businessId: item.business_id ? String(item.business_id) : '',
+      });
       if (item.business_id && item.owner) {
         loadNetwork(item.business_id, 'business', item.owner, 'CT');
       } else if (item.principal_id && item.owner) {
@@ -818,6 +854,11 @@ function App() {
         loadNetwork(item.value, 'address', item.value, 'CT');
       }
     } else {
+      setCtSearchFocus({
+        kind: 'owner',
+        label: item.label || item.value,
+        owner: item.label || item.value,
+      });
       loadNetwork(id, 'owner', item.label || item.value, 'CT');
     }
   };
@@ -975,7 +1016,7 @@ function App() {
       });
     }
 
-    return scopedProperties.filter(p => {
+    const baseFiltered = scopedProperties.filter(p => {
       // City Filter
       if (selectedCity !== 'All' && p.city !== selectedCity) return false;
 
@@ -1001,7 +1042,25 @@ function App() {
 
       return true;
     });
-  }, [scopedProperties, selectedCity, selectedEntityId, networkData.principals, networkData.businesses, networkData.links]);
+    if (!ctSearchFocus) return baseFiltered;
+    const fAddr = String(ctSearchFocus.address || '').trim().toUpperCase();
+    const fOwner = String(ctSearchFocus.owner || '').trim().toUpperCase();
+    const fBizId = String(ctSearchFocus.businessId || '').trim();
+    const hits = [];
+    const rest = [];
+    baseFiltered.forEach((p) => {
+      const addr = String(p.address || p.location || '').toUpperCase();
+      const own = String(p.owner || p.details?.owner || '').toUpperCase();
+      const bid = p.details?.business_id ? String(p.details.business_id) : '';
+      const isHit =
+        (fBizId && bid === fBizId) ||
+        (fAddr && fAddr.length >= 4 && addr.includes(fAddr.split(',')[0].trim())) ||
+        (fOwner && fOwner.length >= 4 && own.includes(fOwner));
+      if (isHit) hits.push({ ...p, _isSearchFocusMatch: true });
+      else rest.push(p);
+    });
+    return hits.length > 0 ? [...hits, ...rest] : baseFiltered;
+  }, [scopedProperties, selectedCity, selectedEntityId, networkData.principals, networkData.businesses, networkData.links, ctSearchFocus]);
 
   // Compute cities list for the filter, derived from ALL properties (unfiltered)
   // Show the largest 15 municipalities by property count, not alphabetically
@@ -1091,6 +1150,9 @@ function App() {
 
   return (
     <div className="h-dvh bg-slate-50 flex flex-col overflow-hidden font-sans text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Header
         onHome={handleHeaderHome}
         onDatasets={() => showDatasetPicker()}
@@ -1102,9 +1164,22 @@ function App() {
         onShowFreshness={() => setShowFreshness(true)}
         onReportIssue={() => setShowFeedback(true)}
         onHartfordPlayground={() => {
-          const defaultMonitorCity = activeState === 'NY' ? 'NYC' : activeState === 'DETROIT' ? 'DETROIT' : 'HARTFORD';
+          const stateToMonitor = {
+            NY: 'NYC',
+            PHILADELPHIA: 'PHILADELPHIA',
+            MA: 'BOSTON',
+            CHICAGO: 'CHICAGO',
+            DETROIT: 'DETROIT',
+            BALTIMORE: 'BALTIMORE',
+            MINNEAPOLIS: 'MINNEAPOLIS',
+            MIAMI: 'MIAMI',
+            FL: 'MIAMI',
+            OH: 'OHIO',
+            NC: 'CHARLOTTE',
+          };
+          const defaultMonitorCity = stateToMonitor[activeState] || 'HARTFORD';
           setMonitorCity(defaultMonitorCity);
-          if (activeState !== 'NY' && activeState !== 'DETROIT') {
+          if (!stateToMonitor[activeState]) {
             setActiveState('CT');
           }
           setView('hartford');
@@ -1177,7 +1252,7 @@ function App() {
         properties={streamingStatus.properties}
       />
 
-      <main className="flex-1 min-h-0 overflow-hidden relative">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 overflow-hidden relative focus:outline-none">
 
         {/* HERO / SEARCH SECTION */}
         <AnimatePresence mode="wait">
@@ -1213,10 +1288,33 @@ function App() {
                 onShowFreshness={() => setShowFreshness(true)}
                 onOpenMonitor={(city) => {
                   const targetCity = (city || 'HARTFORD').toUpperCase().trim();
-                  setMonitorCity(targetCity === 'NY' ? 'NYC' : targetCity);
-                  if (targetCity === 'NYC' || targetCity === 'NY') setActiveState('NY');
-                  else if (targetCity === 'DETROIT') setActiveState('DETROIT');
-                  else setActiveState('CT');
+                  const cityToMonitor = {
+                    NY: 'NYC', NYC: 'NYC',
+                    PA: 'PHILADELPHIA', PHILADELPHIA: 'PHILADELPHIA',
+                    MA: 'BOSTON', BOSTON: 'BOSTON',
+                    IL: 'CHICAGO', CHICAGO: 'CHICAGO',
+                    MI: 'DETROIT', DETROIT: 'DETROIT',
+                    MD: 'BALTIMORE', BALTIMORE: 'BALTIMORE',
+                    MN: 'MINNEAPOLIS', MINNEAPOLIS: 'MINNEAPOLIS',
+                    FL: 'MIAMI', MIAMI: 'MIAMI', 'MIAMI-DADE': 'MIAMI',
+                    OH: 'OHIO', OHIO: 'OHIO', CLEVELAND: 'OHIO', COLUMBUS: 'OHIO', CINCINNATI: 'OHIO',
+                    NC: 'CHARLOTTE', CHARLOTTE: 'CHARLOTTE',
+                  };
+                  const cityToState = {
+                    NYC: 'NY',
+                    PHILADELPHIA: 'PHILADELPHIA',
+                    BOSTON: 'MA',
+                    CHICAGO: 'CHICAGO',
+                    DETROIT: 'DETROIT',
+                    BALTIMORE: 'BALTIMORE',
+                    MINNEAPOLIS: 'MINNEAPOLIS',
+                    MIAMI: 'MIAMI',
+                    OHIO: 'OH',
+                    CHARLOTTE: 'NC',
+                  };
+                  const resolvedMonitor = cityToMonitor[targetCity] || 'HARTFORD';
+                  setMonitorCity(resolvedMonitor);
+                  setActiveState(cityToState[resolvedMonitor] || 'CT');
                   setView('hartford');
                 }}
                 onOpenEntity={(id, type, name, state) => {
@@ -1354,6 +1452,7 @@ function App() {
                        onOpenFeedback={handleOpenFeedback}
                        onViewProperty={(prop) => setSelectedProperty(prop)}
                        onSelectEntity={(id, type, name, city) => loadNetwork(id, type, name, city)}
+                       onJumpToProperties={() => document.getElementById('properties-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                        onExport={() => {
                          const csvContent = "data:text/csv;charset=utf-8,"
                            + "Address,City,Owner,Assessed Value,Appraised Value\n"
@@ -1376,6 +1475,48 @@ function App() {
                        }
                      />
                    </DashboardErrorBoundary>
+                   {ctSearchFocus && (
+                     <div
+                       role="status"
+                       aria-live="polite"
+                       className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-300 bg-amber-50/95 px-3.5 py-2.5 text-xs text-amber-950 shadow-sm"
+                     >
+                       <div className="flex items-center gap-2 min-w-0">
+                         <span className="inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shrink-0">
+                           From your search
+                         </span>
+                         <span className="leading-snug">
+                           You selected <strong className="font-black text-slate-950">{ctSearchFocus.label}</strong>
+                           {ctSearchFocus.owner && ctSearchFocus.owner !== ctSearchFocus.label ? ` (owned by ${ctSearchFocus.owner})` : ''} — part of{' '}
+                           <strong className="font-black text-slate-950">
+                             {networkData.parent_brand
+                               ? `${networkData.parent_brand}${networkData.primary_individual ? ` · ${networkData.primary_individual}` : ''}`
+                               : (networkData.networkName || 'this ownership network')}
+                           </strong>
+                           {filteredProperties.some(p => p._isSearchFocusMatch) ? ' (matching properties pinned to top).' : '.'}
+                         </span>
+                       </div>
+                       <div className="flex items-center gap-2 shrink-0">
+                         {ctSearchFocus.businessId && (
+                           <button
+                             type="button"
+                             onClick={() => setSelectedEntityId(prev => prev === ctSearchFocus.businessId ? null : ctSearchFocus.businessId)}
+                             className="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
+                           >
+                             {selectedEntityId === ctSearchFocus.businessId ? 'Show all network properties' : 'Filter to this LLC'}
+                           </button>
+                         )}
+                         <button
+                           type="button"
+                           onClick={() => setCtSearchFocus(null)}
+                           aria-label="Dismiss search highlight"
+                           className="rounded-lg border border-amber-300 bg-white/80 hover:bg-white px-2 py-1 text-[11px] font-bold text-amber-900 cursor-pointer"
+                         >
+                           Dismiss
+                         </button>
+                       </div>
+                     </div>
+                   )}
                    <AlgorithmicEstimateBanner />
                  </div>
 
@@ -1468,29 +1609,33 @@ function App() {
 
                     {activeMobileTab === 'businesses' && (
                       <div className="flex flex-col">
-                        <NetworkView
-                          networkData={networkData}
-                          activeState={activeState}
-                          selectedEntityId={selectedEntityId}
-                          onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
-                          onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
-                          mobileSection="businesses"
-                          autoHeight={true}
-                        />
+                        <Suspense fallback={<div className="flex items-center justify-center p-8"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>}>
+                          <NetworkView
+                            networkData={networkData}
+                            activeState={activeState}
+                            selectedEntityId={selectedEntityId}
+                            onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
+                            onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
+                            mobileSection="businesses"
+                            autoHeight={true}
+                          />
+                        </Suspense>
                       </div>
                     )}
 
                     {activeMobileTab === 'principals' && (
                       <div className="flex flex-col">
-                        <NetworkView
-                          networkData={networkData}
-                          activeState={activeState}
-                          selectedEntityId={selectedEntityId}
-                          onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
-                          onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
-                          mobileSection="principals"
-                          autoHeight={true}
-                        />
+                        <Suspense fallback={<div className="flex items-center justify-center p-8"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>}>
+                          <NetworkView
+                            networkData={networkData}
+                            activeState={activeState}
+                            selectedEntityId={selectedEntityId}
+                            onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
+                            onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
+                            mobileSection="principals"
+                            autoHeight={true}
+                          />
+                        </Suspense>
                       </div>
                     )}
                   </div>
@@ -1501,13 +1646,15 @@ function App() {
                   {/* Left: Network List */}
                   <div id="entities-panel" className="col-span-4 h-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col scroll-mt-2">
                     <div className="flex-1 overflow-hidden">
-                      <NetworkView
-                        networkData={networkData}
-                        activeState={activeState}
-                        selectedEntityId={selectedEntityId}
-                        onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
-                        onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
-                      />
+                      <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>}>
+                        <NetworkView
+                          networkData={networkData}
+                          activeState={activeState}
+                          selectedEntityId={selectedEntityId}
+                          onSelectEntity={(id, type) => setSelectedEntityId(id === selectedEntityId ? null : id)}
+                          onViewDetails={(entity, type) => setSelectedDetailEntity({ entity, type })}
+                        />
+                      </Suspense>
                     </div>
                   </div>
 
@@ -1594,7 +1741,13 @@ function App() {
               animate={{ opacity: 1, x: 0 }}
               className="h-full w-full"
             >
-              <ToolboxDashboard onBack={() => setView(datasetHomeView(activeState))} />
+              <Suspense fallback={
+                <div className="flex items-center justify-center h-full">
+                  <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+                </div>
+              }>
+                <ToolboxDashboard onBack={() => setView(datasetHomeView(activeState))} />
+              </Suspense>
             </motion.div>
           )}
 
@@ -1620,27 +1773,33 @@ function App() {
               animate={{ opacity: 1, x: 0 }}
               className="h-full w-full min-h-0 overflow-hidden"
             >
-              <CityExplorer
-                key={`${activeState}-${cityExplorerKey}`}
-                city={
-                  activeState === 'NY' || activeState === 'NYS' ? 'ny' :
-                  activeState === 'BOSTON' ? 'ma' :
-                  activeState === 'MIAMI' ? 'fl' :
-                  activeState === 'CHICAGO' ? 'il' :
-                  activeState === 'MINNEAPOLIS' ? 'mn' :
-                  activeState.toLowerCase()
-                }
-                onBack={() => showDatasetPicker()}
-                onMapSelected={setSelectedMapProperties}
-                onOpenSiblingNetwork={(sibJur, sibNetworkKey) => {
-                  const targetState = sibJur === 'nyc' || sibJur === 'ny' ? 'NY' : sibJur.toUpperCase();
-                  openDataset(targetState, { initialTarget: { networkKey: sibNetworkKey } });
-                }}
-                initialNetworkKey={cityInitialTarget?.networkKey || null}
-                initialBbl={cityInitialTarget?.bbl || null}
-                initialQuery={cityInitialTarget?.query || null}
-                onInitialConsumed={() => setCityInitialTarget(null)}
-              />
+              <Suspense fallback={
+                <div className="flex items-center justify-center h-full">
+                  <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+                </div>
+              }>
+                <CityExplorer
+                  key={`${activeState}-${cityExplorerKey}`}
+                  city={
+                    activeState === 'NY' || activeState === 'NYS' ? 'ny' :
+                    activeState === 'BOSTON' ? 'ma' :
+                    activeState === 'MIAMI' ? 'fl' :
+                    activeState === 'CHICAGO' ? 'il' :
+                    activeState === 'MINNEAPOLIS' ? 'mn' :
+                    activeState.toLowerCase()
+                  }
+                  onBack={() => showDatasetPicker()}
+                  onMapSelected={setSelectedMapProperties}
+                  onOpenSiblingNetwork={(sibJur, sibNetworkKey) => {
+                    const targetState = sibJur === 'nyc' || sibJur === 'ny' ? 'NY' : sibJur.toUpperCase();
+                    openDataset(targetState, { initialTarget: { networkKey: sibNetworkKey } });
+                  }}
+                  initialNetworkKey={cityInitialTarget?.networkKey || null}
+                  initialBbl={cityInitialTarget?.bbl || null}
+                  initialQuery={cityInitialTarget?.query || null}
+                  onInitialConsumed={() => setCityInitialTarget(null)}
+                />
+              </Suspense>
             </motion.div>
           )}
 
@@ -1648,12 +1807,18 @@ function App() {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="h-full w-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden touch-pan-y"
+              className="h-full w-full min-h-0 flex flex-col overflow-hidden"
             >
-              <LandlordMonitor
-                initialCity={monitorCity}
-                onSelectEntity={(id, type, name, city) => loadNetwork(id, type, name, city)}
-              />
+              <Suspense fallback={
+                <div className="flex items-center justify-center h-full">
+                  <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+                </div>
+              }>
+                <LandlordMonitor
+                  initialCity={monitorCity}
+                  onSelectEntity={(id, type, name, city) => loadNetwork(id, type, name, city)}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1692,9 +1857,22 @@ function App() {
           onClose={() => setShowUpgrade(false)}
           onShowFreshness={() => setShowFreshness(true)}
           onOpenRapSheets={() => {
-            const defaultMonitorCity = activeState === 'NY' ? 'NYC' : activeState === 'DETROIT' ? 'DETROIT' : 'HARTFORD';
+            const stateToMonitor = {
+              NY: 'NYC',
+              PHILADELPHIA: 'PHILADELPHIA',
+              MA: 'BOSTON',
+              CHICAGO: 'CHICAGO',
+              DETROIT: 'DETROIT',
+              BALTIMORE: 'BALTIMORE',
+              MINNEAPOLIS: 'MINNEAPOLIS',
+              MIAMI: 'MIAMI',
+              FL: 'MIAMI',
+              OH: 'OHIO',
+              NC: 'CHARLOTTE',
+            };
+            const defaultMonitorCity = stateToMonitor[activeState] || 'HARTFORD';
             setMonitorCity(defaultMonitorCity);
-            if (activeState !== 'NY' && activeState !== 'DETROIT') {
+            if (!stateToMonitor[activeState]) {
               setActiveState('CT');
             }
             setView('hartford');

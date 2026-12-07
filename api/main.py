@@ -13,6 +13,12 @@ from urllib.parse import urlparse
 from typing import Any, Dict, List, Optional, Set, Tuple
 from collections import defaultdict
 
+from api.analytics_service import (
+    get_theyownwhat_analytics,
+    get_renter_help_analytics,
+    get_unified_analytics,
+    log_custom_event,
+)
 from api.corporate_registry_manifest import (
     build_corporate_registry_summary,
     get_registry_policy,
@@ -123,7 +129,26 @@ def _async_log_analytic(path: str, query_params: dict, headers: dict, client_ip:
 
         user_agent = headers.get("user-agent", "")
         ua_lower = user_agent.lower()
-        is_bot = any(bot in ua_lower for bot in ["bot", "spider", "crawler", "curl", "wget", "headless"])
+
+        # Detect automated scripts & CLI tools
+        is_script_tool = any(tool in ua_lower for tool in [
+            "python", "urllib", "requests", "aiohttp", "httpx", "curl", "wget",
+            "testclient", "pytest", "postman", "insomnia", "k6", "locust", "wrk", "ab"
+        ])
+        # Detect crawlers & headless bots
+        is_crawler_bot = any(bot in ua_lower for bot in [
+            "bot", "spider", "crawler", "headless", "playwright", "puppeteer", "selenium",
+            "lighthouse", "ahrefs", "semrush", "bingbot", "googlebot", "yandex", "duckduckgo"
+        ])
+        is_local_ip = (
+            client_ip in ("127.0.0.1", "::1", "localhost")
+            or client_ip.startswith("172.18.")
+            or client_ip.startswith("172.17.")
+            or client_ip.startswith("10.")
+            or client_ip.startswith("192.168.")
+        )
+
+        is_bot = is_crawler_bot or is_script_tool or (is_local_ip and not any(br in ua_lower for br in ["mozilla", "chrome", "safari", "firefox", "edge"]))
         is_mobile = any(mob in ua_lower for mob in ["mobile", "android", "iphone", "ipad"])
 
         # Determine City / Jurisdiction (dataset being viewed)
@@ -175,11 +200,11 @@ def _async_log_analytic(path: str, query_params: dict, headers: dict, client_ip:
                     INSERT INTO local_analytics (
                         session_hash, city, event_type, path, search_query, entity_target,
                         user_agent, is_mobile, is_bot,
-                        visitor_ip, visitor_city, visitor_region, visitor_country
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        visitor_ip, visitor_city, visitor_region, visitor_country, app
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """, (session_hash, raw_city, event_type, path, search_query, entity_target,
                       user_agent, is_mobile, is_bot,
-                      client_ip, visitor_city, visitor_region, visitor_country))
+                      client_ip, visitor_city, visitor_region, visitor_country, "theyownwhat"))
                 conn.commit()
         finally:
             conn.close()
@@ -232,268 +257,52 @@ def features():
 # Analytics Platform API (Protected by Cloudflare OAuth / Localhost)
 # ------------------------------------------------------------
 @app.get("/api/analytics/realtime")
-def get_realtime_analytics(request: Request, minutes: int = Query(60, ge=1, le=525600)):
-    
+def get_realtime_analytics(
+    request: Request,
+    minutes: int = Query(60, ge=1, le=525600),
+    app: str = Query("theyownwhat", description="theyownwhat, renter_help, or all"),
+):
     db_url = os.environ.get("DATABASE_URL", "postgresql://user:password@ctdata_db:5432/ctdata")
     conn = psycopg2.connect(db_url)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # Active sessions in last 5 minutes (Realtime now)
-            cur.execute("""
-                SELECT COUNT(DISTINCT session_hash) as active_now, COUNT(*) as requests_now
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '5 minutes' 
-                  AND is_bot = false
-                  AND path NOT LIKE '%%analytics%%'
-            """)
-            active_now_row = cur.fetchone() or {}
+            app_clean = (app or "theyownwhat").lower().strip()
+            if app_clean in ["renter_help", "renter.help", "tenant_toolkit", "tenanttoolkit"]:
+                data = get_renter_help_analytics(cur, minutes)
+            elif app_clean in ["all", "unified", "both"]:
+                data = get_unified_analytics(cur, minutes)
+            else:
+                data = get_theyownwhat_analytics(cur, minutes)
 
-            # Active sessions in last 30 minutes
-            cur.execute("""
-                SELECT COUNT(DISTINCT session_hash) as active_30m
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '30 minutes' 
-                  AND is_bot = false
-                  AND path NOT LIKE '%%analytics%%'
-            """)
-            active_30m_row = cur.fetchone() or {}
-
-            # Overview stats for selected timeframe
-            cur.execute("""
-                SELECT 
-                    COUNT(*) as total_requests,
-                    COUNT(DISTINCT session_hash) as unique_sessions,
-                    COUNT(DISTINCT CASE WHEN is_bot = false THEN session_hash END) as unique_human_users,
-                    COUNT(CASE WHEN is_bot = true THEN 1 END) as bot_requests,
-                    COUNT(CASE WHEN is_mobile = true THEN 1 END) as mobile_requests,
-                    COUNT(CASE WHEN (event_type = 'search' OR path LIKE '%%search%%' OR path LIKE '%%autocomplete%%') THEN 1 END) as search_count,
-                    COUNT(CASE WHEN event_type = 'property_view' THEN 1 END) as property_views,
-                    COUNT(CASE WHEN event_type = 'network_view' THEN 1 END) as network_views
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND path NOT LIKE '%%analytics%%'
-            """, (minutes,))
-            summary_row = cur.fetchone() or {}
-
-            # Live Event Feed (Last 100 events, excluding analytics self-calls)
-            cur.execute("""
-                SELECT 
-                    id,
-                    timestamp,
-                    session_hash,
-                    city,
-                    event_type,
-                    path,
-                    search_query,
-                    entity_target,
-                    user_agent,
-                    is_mobile,
-                    is_bot,
-                    visitor_ip,
-                    COALESCE(visitor_city, '(Unknown)') as visitor_city,
-                    COALESCE(visitor_region, '') as visitor_region,
-                    COALESCE(visitor_country, '') as visitor_country
-                FROM local_analytics
-                WHERE path NOT LIKE '%%analytics%%'
-                ORDER BY timestamp DESC
-                LIMIT 100
-            """)
-            events = cur.fetchall()
-
-            formatted_events = []
-            for ev in events:
-                ua = ev.get("user_agent") or ""
-                ua_lower = ua.lower()
-                
-                bot_name = None
-                if ev.get("is_bot"):
-                    if "googlebot" in ua_lower: bot_name = "Googlebot"
-                    elif "bingbot" in ua_lower: bot_name = "Bingbot"
-                    elif "yandex" in ua_lower: bot_name = "YandexBot"
-                    elif "duckduckgo" in ua_lower: bot_name = "DuckDuckBot"
-                    elif "ahrefs" in ua_lower: bot_name = "AhrefsBot"
-                    elif "semrush" in ua_lower: bot_name = "SemrushBot"
-                    elif "curl" in ua_lower: bot_name = "curl CLI"
-                    elif "wget" in ua_lower: bot_name = "wget CLI"
-                    elif "python" in ua_lower: bot_name = "Python script"
-                    elif "headless" in ua_lower: bot_name = "Headless Chrome"
-                    else: bot_name = "Bot / Automated"
-
-                formatted_events.append({
-                    "id": ev["id"],
-                    "timestamp": ev["timestamp"].isoformat() if ev["timestamp"] else None,
-                    "session_hash": ev["session_hash"],
-                    "city": ev["city"],
-                    "event_type": ev["event_type"],
-                    "path": ev["path"],
-                    "search_query": ev["search_query"],
-                    "entity_target": ev["entity_target"],
-                    "user_agent": ua,
-                    "is_mobile": ev["is_mobile"],
-                    "is_bot": ev["is_bot"],
-                    "bot_name": bot_name,
-                    "visitor_ip": ev["visitor_ip"],
-                    "visitor_city": ev["visitor_city"],
-                    "visitor_region": ev["visitor_region"],
-                    "visitor_country": ev["visitor_country"],
-                })
-
-            # Geographic Location Breakdown
-            cur.execute("""
-                SELECT 
-                    COALESCE(visitor_city, '(Unknown)') as city,
-                    COALESCE(visitor_region, '') as region,
-                    COALESCE(visitor_country, '') as country,
-                    COUNT(DISTINCT session_hash) as unique_sessions,
-                    COUNT(*) as total_requests
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND is_bot = false
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY visitor_city, visitor_region, visitor_country
-                ORDER BY unique_sessions DESC, total_requests DESC
-                LIMIT 25
-            """, (minutes,))
-            geo_locations = cur.fetchall()
-
-            # Dataset Breakdown
-            cur.execute("""
-                SELECT 
-                    city as dataset,
-                    COUNT(DISTINCT session_hash) as unique_sessions,
-                    COUNT(*) as total_requests,
-                    COUNT(CASE WHEN (event_type = 'search' OR path LIKE '%%search%%' OR path LIKE '%%autocomplete%%') THEN 1 END) as searches
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY city
-                ORDER BY unique_sessions DESC, total_requests DESC
-            """, (minutes,))
-            dataset_rows = cur.fetchall()
-
-            # Top Search Queries
-            cur.execute("""
-                SELECT 
-                    TRIM(search_query) as query,
-                    city,
-                    COUNT(*) as count
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND search_query IS NOT NULL
-                  AND LENGTH(TRIM(search_query)) > 0
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY TRIM(search_query), city
-                ORDER BY count DESC
-                LIMIT 20
-            """, (minutes,))
-            top_searches = cur.fetchall()
-
-            # Bot Breakdown (Top Bot User Agents)
-            cur.execute("""
-                SELECT 
-                    user_agent,
-                    COUNT(*) as count,
-                    MAX(timestamp) as last_seen
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND is_bot = true
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY user_agent
-                ORDER BY count DESC
-                LIMIT 20
-            """, (minutes,))
-            bot_breakdown_raw = cur.fetchall()
-
-            bot_breakdown = [{
-                "user_agent": b["user_agent"],
-                "count": b["count"],
-                "last_seen": b["last_seen"].isoformat() if b["last_seen"] else None
-            } for b in bot_breakdown_raw]
-
-            # Device Type Breakdown
-            cur.execute("""
-                SELECT 
-                    CASE 
-                        WHEN is_bot = true THEN 'Bot / CLI'
-                        WHEN is_mobile = true THEN 'Mobile'
-                        WHEN user_agent LIKE '%%iPad%%' OR user_agent LIKE '%%Tablet%%' THEN 'Tablet'
-                        ELSE 'Desktop'
-                    END as device_type,
-                    COUNT(DISTINCT session_hash) as unique_sessions,
-                    COUNT(*) as total_requests
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY 1
-                ORDER BY total_requests DESC
-            """, (minutes,))
-            device_rows = cur.fetchall()
-
-            # Browser Breakdown
-            cur.execute("""
-                SELECT 
-                    CASE 
-                        WHEN user_agent LIKE '%%Chrome%%' AND user_agent NOT LIKE '%%Edg%%' AND user_agent NOT LIKE '%%OPR%%' THEN 'Chrome'
-                        WHEN user_agent LIKE '%%Safari%%' AND user_agent NOT LIKE '%%Chrome%%' THEN 'Safari'
-                        WHEN user_agent LIKE '%%Firefox%%' THEN 'Firefox'
-                        WHEN user_agent LIKE '%%Edg%%' THEN 'Edge'
-                        WHEN user_agent LIKE '%%curl%%' THEN 'curl CLI'
-                        WHEN is_bot = true THEN 'Bot Crawler'
-                        ELSE 'Other'
-                    END as browser,
-                    COUNT(DISTINCT session_hash) as unique_sessions,
-                    COUNT(*) as count
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY 1
-                ORDER BY count DESC
-            """, (minutes,))
-            browser_rows = cur.fetchall()
-
-            # Top Endpoints / Pages Visited
-            cur.execute("""
-                SELECT 
-                    path,
-                    COUNT(*) as hits,
-                    COUNT(DISTINCT session_hash) as unique_sessions
-                FROM local_analytics
-                WHERE timestamp >= NOW() - INTERVAL '%s minutes'
-                  AND path NOT LIKE '%%analytics%%'
-                GROUP BY path
-                ORDER BY hits DESC
-                LIMIT 15
-            """, (minutes,))
-            top_pages = cur.fetchall()
-
-            return {
-                "server_time": datetime.utcnow().isoformat(),
-                "realtime": {
-                    "active_now": active_now_row.get("active_now", 0),
-                    "requests_now": active_now_row.get("requests_now", 0),
-                    "active_30m": active_30m_row.get("active_30m", 0),
-                },
-                "summary": {
-                    "total_requests": summary_row.get("total_requests", 0),
-                    "unique_sessions": summary_row.get("unique_sessions", 0),
-                    "unique_human_users": summary_row.get("unique_human_users", 0),
-                    "bot_requests": summary_row.get("bot_requests", 0),
-                    "mobile_requests": summary_row.get("mobile_requests", 0),
-                    "search_count": summary_row.get("search_count", 0),
-                    "property_views": summary_row.get("property_views", 0),
-                    "network_views": summary_row.get("network_views", 0),
-                },
-                "live_feed": formatted_events,
-                "geo_locations": [dict(r) for r in geo_locations],
-                "datasets": [dict(r) for r in dataset_rows],
-                "top_searches": [dict(r) for r in top_searches],
-                "bot_breakdown": bot_breakdown,
-                "devices": [dict(r) for r in device_rows],
-                "browsers": [dict(r) for r in browser_rows],
-                "top_pages": [dict(r) for r in top_pages],
-            }
+            data["server_time"] = datetime.utcnow().isoformat()
+            data["available_apps"] = [
+                {"id": "theyownwhat", "name": "They Own WHAT??", "domain": "theyownwhat.net", "icon": "Building2"},
+                {"id": "renter_help", "name": "Tenant Toolkit (renter.help)", "domain": "renter.help", "icon": "Wrench"},
+                {"id": "all", "name": "All Platforms (Unified)", "domain": "theyownwhat.net & renter.help", "icon": "Layers"},
+            ]
+            data["active_app"] = app_clean if app_clean in ["renter_help", "all"] else "theyownwhat"
+            return data
     finally:
         conn.close()
+
+
+@app.post("/api/analytics/event")
+@app.post("/api/analytics/ingest")
+async def ingest_analytics_event(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        client_ip = cf_ip.strip()
+    else:
+        forwarded = request.headers.get("x-forwarded-for") or request.headers.get("x-real-ip")
+        client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "127.0.0.1")
+
+    user_agent = request.headers.get("user-agent", "")
+    return log_custom_event(payload, client_ip, user_agent)
 
 from api.feedback import router as feedback_router
 app.include_router(feedback_router)
@@ -1151,6 +960,9 @@ class InsightItem(BaseModel):
     primary_entity_type: Optional[str] = None
     principals: Optional[List[PrincipalInfo]] = None
     representative_entities: Optional[List[BusinessInfo]] = None
+    parent_brand: Optional[str] = None
+    owner_typology: Optional[str] = None
+    parent_source_url: Optional[str] = None
 
 class DashboardNetworkMetricTarget(BaseModel):
     key: str
@@ -3224,10 +3036,174 @@ async def stream_load_network(req: Request, conn=Depends(get_db_connection)):
                     for r in code_status_rows if r.get("label")
                 ]
 
+                # Load grounded web enrichment, owner typology, habitability breakdown, Phoenix lineage, SEC REIT, and web merge leads for CT
+                ct_web_by_nid = {}
+                ct_typology = None
+                ct_hab_breakdown = []
+                ct_phoenix = []
+                ct_sec_reit = []
+                ct_merge_leads = []
+                nids = [str(nid) for nid in network_ids]
+                try:
+                    cursor.execute(
+                        """
+                        SELECT network_key, parent_brand, owner_typology, official_website, key_executives, grounding_sources
+                        FROM network_web_enrichment
+                        WHERE jurisdiction = 'ct'
+                          AND network_key = ANY(%s)
+                          AND confident = TRUE
+                          AND parent_brand IS NOT NULL
+                        LIMIT 1
+                        """,
+                        (nids,),
+                    )
+                    wrow = cursor.fetchone()
+                    if wrow:
+                        ct_web_by_nid = dict(wrow)
+                except Exception:
+                    conn.rollback()
+                    ct_web_by_nid = {}
+
+                ct_typology = ct_web_by_nid.get("owner_typology")
+                if not ct_typology:
+                    try:
+                        cursor.execute(
+                            "SELECT owner_typology FROM network_owner_typology WHERE jurisdiction = 'ct' AND network_key = ANY(%s) LIMIT 1",
+                            (nids,),
+                        )
+                        trow = cursor.fetchone()
+                        if trow:
+                            ct_typology = trow.get("owner_typology")
+                    except Exception:
+                        conn.rollback()
+
+                if network_property_ids:
+                    try:
+                        cursor.execute(
+                            """
+                            SELECT
+                                t.primary_category,
+                                t.severity_tier,
+                                COUNT(*)::int AS count
+                            FROM code_enforcement ce
+                            JOIN habitability_violation_taxonomy t
+                              ON t.source_system = 'ct_code_enforcement'
+                             AND t.raw_text_key = LEFT(
+                                 REGEXP_REPLACE(
+                                     UPPER(TRIM(COALESCE(ce.record_type, '') || ' | ' || COALESCE(ce.record_name, '') || ' | ' || COALESCE(ce.inspection_type, ''))),
+                                     '\\s+', ' ', 'g'
+                                 ),
+                                 240
+                             )
+                            WHERE ce.property_id = ANY(%s::int[])
+                            GROUP BY t.primary_category, t.severity_tier
+                            ORDER BY
+                                CASE t.severity_tier
+                                    WHEN 'emergency_life_safety' THEN 0
+                                    WHEN 'major_habitability' THEN 1
+                                    ELSE 2
+                                END,
+                                count DESC
+                            LIMIT 12
+                            """,
+                            (network_property_ids,),
+                        )
+                        ct_hab_breakdown = [dict(r) for r in cursor.fetchall()]
+                    except Exception:
+                        conn.rollback()
+                        ct_hab_breakdown = []
+
+                biz_names_upper = list(dict.fromkeys(
+                    str(b.get("name") or "").strip().upper()
+                    for b in (businesses or [])
+                    if b.get("name")
+                ))[:120]
+                if biz_names_upper:
+                    try:
+                        cursor.execute(
+                            """
+                            SELECT dissolved_company_num, dissolved_company_name, dissolution_date,
+                                   active_company_num, active_company_name, active_inc_date,
+                                   shared_officer_norm, hq_addr_norm
+                            FROM oc_phoenix_llc_lineage
+                            WHERE jurisdiction_code = 'us_ct'
+                              AND UPPER(active_company_name) = ANY(%s)
+                            ORDER BY dissolution_date DESC NULLS LAST
+                            LIMIT 15
+                            """,
+                            (biz_names_upper,),
+                        )
+                        ct_phoenix = [dict(r) for r in cursor.fetchall()]
+                    except Exception:
+                        conn.rollback()
+                        ct_phoenix = []
+
+                    try:
+                        norm_biz = [
+                            re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9 ]+", " ", nm)).strip()
+                            for nm in biz_names_upper
+                        ]
+                        norm_biz = [m for m in dict.fromkeys(norm_biz) if len(m) >= 5]
+                        if norm_biz:
+                            cursor.execute(
+                                """
+                                SELECT DISTINCT ticker, parent_reit, subsidiary_name, filing_date, source_url
+                                FROM sec_reit_subsidiaries
+                                WHERE subsidiary_norm = ANY(%s)
+                                LIMIT 3
+                                """,
+                                (norm_biz,),
+                            )
+                            ct_sec_reit = [dict(r) for r in cursor.fetchall()]
+                    except Exception:
+                        conn.rollback()
+                        ct_sec_reit = []
+
+                try:
+                    cursor.execute(
+                        """
+                        SELECT id, match_kind, target_network_key, target_display_name,
+                               matched_bbl, matched_address, matched_entity, evidence_url, evidence_snippet
+                        FROM network_web_merge_candidates
+                        WHERE source_jurisdiction = 'ct'
+                          AND source_network_key = ANY(%s)
+                          AND status = 'verified_candidate'
+                        ORDER BY CASE WHEN match_kind = 'cited_affiliate_llc' THEN 0 ELSE 1 END, id
+                        LIMIT 15
+                        """,
+                        (nids,),
+                    )
+                    ct_merge_leads = [dict(r) for r in cursor.fetchall()]
+                except Exception:
+                    conn.rollback()
+                    ct_merge_leads = []
+
+                ct_web_sources = ct_web_by_nid.get("grounding_sources") or []
+                ct_parent_source_url = (
+                    ct_web_sources[0].get("url")
+                    if isinstance(ct_web_sources, list) and ct_web_sources and isinstance(ct_web_sources[0], dict)
+                    else ct_web_by_nid.get("official_website")
+                )
+                ct_execs = ct_web_by_nid.get("key_executives") or []
+                ct_primary_exec = (
+                    ct_execs[0].get("name")
+                    if isinstance(ct_execs, list) and ct_execs and isinstance(ct_execs[0], dict)
+                    else None
+                )
+
                 # Store the network info metadata dictionary to yield later after connection signals are calculated
                 network_info_data = {
                     "id": network_ids[0], # Just use first ID as canonical ID for now
                     "name": header_name,
+                    "parent_brand": ct_web_by_nid.get("parent_brand"),
+                    "primary_individual": header_name if header_name and header_name != "Unknown Network" else ct_primary_exec,
+                    "owner_typology": ct_typology,
+                    "parent_official_website": ct_web_by_nid.get("official_website"),
+                    "parent_source_url": ct_parent_source_url,
+                    "habitability_breakdown": ct_hab_breakdown,
+                    "phoenix_predecessors": ct_phoenix,
+                    "sec_reit_match": ct_sec_reit,
+                    "web_merge_leads": ct_merge_leads,
                     "business_count": net_row.get("bc") if net_row else 0,
                     "building_count": insight_row.get("building_count") if insight_row else None,
                     "unit_count": insight_row.get("unit_count") if insight_row else None,
@@ -4500,6 +4476,46 @@ def get_insights(conn=Depends(get_db_connection)):
             if not rows:
                 return {}
 
+            # Load CT grounded web enrichment (parent_brand, typology, source URL) + batch owner_typology fallback
+            ct_web_map = {}
+            ct_typology_map = {}
+            try:
+                cursor.execute("""
+                    SELECT network_key, owner_typology
+                    FROM network_owner_typology
+                    WHERE jurisdiction = 'ct'
+                """)
+                for tr in cursor.fetchall():
+                    if tr.get("owner_typology"):
+                        ct_typology_map[str(tr["network_key"])] = tr["owner_typology"]
+            except Exception:
+                conn.rollback()
+                ct_typology_map = {}
+
+            try:
+                cursor.execute("""
+                    SELECT network_key, parent_brand, owner_typology, official_website, grounding_sources
+                    FROM network_web_enrichment
+                    WHERE jurisdiction = 'ct'
+                      AND confident = TRUE
+                      AND parent_brand IS NOT NULL
+                """)
+                for wr in cursor.fetchall():
+                    g_src = wr.get("grounding_sources") or []
+                    s_url = (
+                        g_src[0].get("url")
+                        if isinstance(g_src, list) and g_src and isinstance(g_src[0], dict)
+                        else wr.get("official_website")
+                    )
+                    ct_web_map[str(wr["network_key"])] = {
+                        "parent_brand": wr.get("parent_brand"),
+                        "owner_typology": wr.get("owner_typology"),
+                        "parent_source_url": s_url,
+                    }
+            except Exception:
+                conn.rollback()
+                ct_web_map = {}
+
             # Group by title (city/statewide)
             result = {}
             for row in rows:
@@ -4507,6 +4523,8 @@ def get_insights(conn=Depends(get_db_connection)):
                 if title not in result:
                     result[title] = []
 
+                nid_str = str(row.get('network_id') or '')
+                web_info = ct_web_map.get(nid_str) or {}
                 result[title].append({
                     'rank': row['rank'],
                     'network_id': row.get('network_id'),
@@ -4528,7 +4546,10 @@ def get_insights(conn=Depends(get_db_connection)):
                     'unit_count': row['unit_count'] or 0,
                     'violation_count': 0,  # Not tracked in new schema
                     'principals': row['principals'] or [],
-                    'representative_entities': row['representative_entities']
+                    'representative_entities': row['representative_entities'],
+                    'parent_brand': web_info.get('parent_brand'),
+                    'owner_typology': web_info.get('owner_typology') or ct_typology_map.get(nid_str),
+                    'parent_source_url': web_info.get('parent_source_url'),
                 })
 
             return result
@@ -5763,9 +5784,9 @@ def get_reports(conn=Depends(get_db_connection)):
     return reports
 
 NON_CT_MONITOR_CITIES = {
-    "NYC": {"db_prefix": "ny", "name": "New York", "state": "NY"},
+    "NYC": {"db_prefix": "nyc", "name": "New York City", "state": "NY"},
     "NY": {"db_prefix": "ny", "name": "New York", "state": "NY"},
-    "NEW YORK CITY": {"db_prefix": "ny", "name": "New York", "state": "NY"},
+    "NEW YORK CITY": {"db_prefix": "nyc", "name": "New York City", "state": "NY"},
     "NYS": {"db_prefix": "ny", "name": "New York", "state": "NY"},
     "NEW YORK STATE": {"db_prefix": "ny", "name": "New York", "state": "NY"},
     "DETROIT": {"db_prefix": "detroit", "name": "Detroit", "state": "MI"},
@@ -5773,26 +5794,30 @@ NON_CT_MONITOR_CITIES = {
     "DC": {"db_prefix": "dc", "name": "Washington, D.C.", "state": "DC"},
     "BALTIMORE": {"db_prefix": "baltimore", "name": "Baltimore", "state": "MD"},
     "MD": {"db_prefix": "baltimore", "name": "Baltimore", "state": "MD"},
-    "BOSTON": {"db_prefix": "ma", "name": "Massachusetts", "state": "MA"},
+    "BOSTON": {"db_prefix": "ma", "name": "Boston", "state": "MA", "bbl_prefix": "M035-"},
     "MA": {"db_prefix": "ma", "name": "Massachusetts", "state": "MA"},
     "MASSACHUSETTS": {"db_prefix": "ma", "name": "Massachusetts", "state": "MA"},
     "PHILADELPHIA": {"db_prefix": "philadelphia", "name": "Philadelphia", "state": "PA"},
     "PA": {"db_prefix": "philadelphia", "name": "Philadelphia", "state": "PA"},
-    "CHICAGO": {"db_prefix": "il", "name": "Illinois", "state": "IL"},
+    "CHICAGO": {"db_prefix": "il", "name": "Chicago", "state": "IL", "bbl_prefix": "IL-COOK-"},
     "IL": {"db_prefix": "il", "name": "Illinois", "state": "IL"},
     "ILLINOIS": {"db_prefix": "il", "name": "Illinois", "state": "IL"},
-    "MIAMI": {"db_prefix": "fl", "name": "Florida", "state": "FL"},
+    "MIAMI": {"db_prefix": "fl", "name": "Miami-Dade", "state": "FL", "bbl_prefix": "C23-"},
+    "MIAMI-DADE": {"db_prefix": "fl", "name": "Miami-Dade", "state": "FL", "bbl_prefix": "C23-"},
     "FL": {"db_prefix": "fl", "name": "Florida", "state": "FL"},
     "FLORIDA": {"db_prefix": "fl", "name": "Florida", "state": "FL"},
-    "MINNEAPOLIS": {"db_prefix": "mn", "name": "Minnesota", "state": "MN"},
+    "MINNEAPOLIS": {"db_prefix": "mn", "name": "Minneapolis", "state": "MN"},
     "MN": {"db_prefix": "mn", "name": "Minnesota", "state": "MN"},
     "MINNESOTA": {"db_prefix": "mn", "name": "Minnesota", "state": "MN"},
     "CA": {"db_prefix": "ca", "name": "California", "state": "CA"},
     "CALIFORNIA": {"db_prefix": "ca", "name": "California", "state": "CA"},
     "MT": {"db_prefix": "mt", "name": "Montana", "state": "MT"},
     "MONTANA": {"db_prefix": "mt", "name": "Montana", "state": "MT"},
-    "OH": {"db_prefix": "oh", "name": "Ohio", "state": "OH"},
-    "OHIO": {"db_prefix": "oh", "name": "Ohio", "state": "OH"},
+    "OH": {"db_prefix": "oh", "name": "Ohio (CLE / CMH / CIN)", "state": "OH"},
+    "OHIO": {"db_prefix": "oh", "name": "Ohio (CLE / CMH / CIN)", "state": "OH"},
+    "CLEVELAND": {"db_prefix": "oh", "name": "Cleveland", "state": "OH", "bbl_prefix": "OH-CUY-"},
+    "COLUMBUS": {"db_prefix": "oh", "name": "Columbus", "state": "OH", "bbl_prefix": "OH-FRA-"},
+    "CINCINNATI": {"db_prefix": "oh", "name": "Cincinnati", "state": "OH", "bbl_prefix": "OH-HAM-"},
     "NJ": {"db_prefix": "nj", "name": "New Jersey", "state": "NJ"},
     "NEW JERSEY": {"db_prefix": "nj", "name": "New Jersey", "state": "NJ"},
     "CO": {"db_prefix": "co", "name": "Colorado", "state": "CO"},
@@ -5801,10 +5826,12 @@ NON_CT_MONITOR_CITIES = {
     "VERMONT": {"db_prefix": "vt", "name": "Vermont", "state": "VT"},
     "WI": {"db_prefix": "wi", "name": "Wisconsin", "state": "WI"},
     "WISCONSIN": {"db_prefix": "wi", "name": "Wisconsin", "state": "WI"},
+    "CHARLOTTE": {"db_prefix": "nc", "name": "Charlotte", "state": "NC", "bbl_prefix": "NC-37119_"},
     "NC": {"db_prefix": "nc", "name": "North Carolina", "state": "NC"},
     "NORTH CAROLINA": {"db_prefix": "nc", "name": "North Carolina", "state": "NC"},
     "AR": {"db_prefix": "ar", "name": "Arkansas", "state": "AR"},
     "ARKANSAS": {"db_prefix": "ar", "name": "Arkansas", "state": "AR"},
+    "NORFOLK": {"db_prefix": "va", "name": "Norfolk", "state": "VA", "bbl_prefix": "VA-NORFOLK_CITY-"},
     "VA": {"db_prefix": "va", "name": "Virginia", "state": "VA"},
     "VIRGINIA": {"db_prefix": "va", "name": "Virginia", "state": "VA"},
 }
@@ -5831,22 +5858,40 @@ def get_landlord_monitor(
     if selected_city in NON_CT_MONITOR_CITIES:
         if dimension != "network":
             return []
-        db_prefix = NON_CT_MONITOR_CITIES[selected_city]["db_prefix"]
+        city_cfg = NON_CT_MONITOR_CITIES[selected_city]
+        db_prefix = city_cfg["db_prefix"]
+        bbl_prefix = city_cfg.get("bbl_prefix")
+        cache_key = f"monitor_non_ct:v2:{selected_city}:{sort_by}"
+        try:
+            with conn.cursor() as c_cur:
+                c_cur.execute(
+                    "SELECT value FROM kv_cache WHERE key = %s AND created_at > NOW() - INTERVAL '6 hours'",
+                    (cache_key,),
+                )
+                cached = c_cur.fetchone()
+                if cached and cached[0] is not None:
+                    return cached[0]
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        bbl_prefix_sql = " AND s.bbl LIKE %s" if bbl_prefix else ""
         query = f"""
         WITH network_bbl_stats AS (
             SELECT
                 n.network_key,
                 SUM(COALESCE(s.violations_total, 0))::int AS violation_count,
                 SUM(COALESCE(s.violations_open, 0))::int AS active_violation_count,
-                (SUM(COALESCE(s.violations_total, 0)) - SUM(COALESCE(s.violations_open, 0)))::int AS closed_violation_count,
-                0::int AS violations_last_365d,
-                MAX(s.last_violation_date) AS last_violation_date,
+                GREATEST(0, SUM(COALESCE(s.violations_total, 0)) - SUM(COALESCE(s.violations_open, 0)))::int AS closed_violation_count,
+                SUM(COALESCE(s.violations_last_365d, 0))::int AS violations_last_365d,
+                MAX(CASE WHEN s.last_violation_date <= CURRENT_DATE THEN s.last_violation_date END) AS last_violation_date,
                 SUM(COALESCE(s.evictions_total, 0))::int AS eviction_count,
+                SUM(COALESCE(s.evictions_last_365d, 0))::int AS evictions_last_365d,
                 MAX(s.last_eviction_date) AS last_eviction_date
-            FROM {db_prefix}_networks n
-            CROSS JOIN LATERAL UNNEST(n.bbl_list) AS bbl_id
-            JOIN {db_prefix}_bbl_stats s ON s.bbl = bbl_id
-            WHERE COALESCE(s.violations_total, 0) > 0 OR COALESCE(s.evictions_total, 0) > 0
+            FROM {db_prefix}_bbl_stats s
+            JOIN {db_prefix}_networks n ON n.bbl_list @> ARRAY[s.bbl]
+            WHERE (COALESCE(s.violations_total, 0) > 0 OR COALESCE(s.evictions_total, 0) > 0){bbl_prefix_sql}
             GROUP BY n.network_key
         ),
         top_raw AS (
@@ -5862,6 +5907,7 @@ def get_landlord_monitor(
                 stats.violations_last_365d,
                 stats.last_violation_date,
                 stats.eviction_count,
+                stats.evictions_last_365d,
                 stats.last_eviction_date
             FROM {db_prefix}_networks n
             JOIN network_bbl_stats stats ON stats.network_key = n.network_key
@@ -5889,6 +5935,7 @@ def get_landlord_monitor(
                 COALESCE(n.violations_last_365d, 0)::int AS violations_last_365d,
                 n.last_violation_date,
                 COALESCE(n.eviction_count, 0)::int AS eviction_count,
+                COALESCE(n.evictions_last_365d, 0)::int AS evictions_last_365d,
                 n.last_eviction_date,
                 n.member_names AS violation_businesses,
                 n.connection_signals
@@ -5929,12 +5976,12 @@ def get_landlord_monitor(
             0::int AS active_eviction_count,
             0::int AS entity_active_eviction_count,
             0::int AS evictions_last_90d,
-            0::int AS evictions_last_365d,
+            evictions_last_365d,
             0::int AS entity_evictions_last_90d,
             0::int AS entity_evictions_last_365d,
             eviction_count AS local_eviction_count,
             0::int AS local_evictions_last_90d,
-            0::int AS local_evictions_last_365d,
+            evictions_last_365d AS local_evictions_last_365d,
             0::int AS outside_eviction_count,
             0::int AS outside_evictions_last_90d,
             0::int AS outside_evictions_last_365d,
@@ -5963,7 +6010,9 @@ def get_landlord_monitor(
         """
         try:
             with conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                cursor.execute(query, (sort_by, sort_by, NON_CT_INSTITUTIONAL_REGEX, sort_by, selected_city))
+                cursor.execute("SET LOCAL jit = off; SET LOCAL work_mem = '128MB'; SET LOCAL statement_timeout = 30000;")
+                params = ([f"{bbl_prefix}%"] if bbl_prefix else []) + [sort_by, sort_by, NON_CT_INSTITUTIONAL_REGEX, sort_by, selected_city]
+                cursor.execute(query, params)
                 rows = cursor.fetchall()
                 import json
                 for row in rows:
@@ -5993,6 +6042,22 @@ def get_landlord_monitor(
 
                     row["principals"] = formatted_principals
                     row["business_names"] = row["violation_businesses"]
+                try:
+                    cursor.execute(
+                        """
+                        INSERT INTO kv_cache (key, value, created_at)
+                        VALUES (%s, %s::jsonb, NOW())
+                        ON CONFLICT (key) DO UPDATE
+                        SET value = EXCLUDED.value, created_at = NOW()
+                        """,
+                        (cache_key, json.dumps(rows, default=str)),
+                    )
+                    conn.commit()
+                except Exception:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
                 return rows
         except Exception as e:
             logger.exception(f"Failed to fetch {selected_city} monitor data")
@@ -6588,20 +6653,32 @@ def get_monitor_city_stats(
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cursor:
             if selected_city in NON_CT_MONITOR_CITIES:
-                db_prefix = NON_CT_MONITOR_CITIES[selected_city]["db_prefix"]
-                cursor.execute(f"""
-                    SELECT
-                        COALESCE(SUM(violations_total), 0)::int AS total_violations,
-                        COALESCE(SUM(violations_open), 0)::int AS open_violations,
-                        COALESCE(SUM(evictions_total), 0)::int AS total_evictions
-                    FROM {db_prefix}_bbl_stats
-                """)
+                city_cfg = NON_CT_MONITOR_CITIES[selected_city]
+                db_prefix = city_cfg["db_prefix"]
+                bbl_prefix = city_cfg.get("bbl_prefix")
+                if bbl_prefix:
+                    cursor.execute(f"""
+                        SELECT
+                            COALESCE(SUM(violations_total), 0)::int AS total_violations,
+                            COALESCE(SUM(violations_open), 0)::int AS open_violations,
+                            COALESCE(SUM(evictions_total), 0)::int AS total_evictions
+                        FROM {db_prefix}_bbl_stats
+                        WHERE bbl LIKE %s
+                    """, (f"{bbl_prefix}%",))
+                else:
+                    cursor.execute(f"""
+                        SELECT
+                            COALESCE(SUM(violations_total), 0)::int AS total_violations,
+                            COALESCE(SUM(violations_open), 0)::int AS open_violations,
+                            COALESCE(SUM(evictions_total), 0)::int AS total_evictions
+                        FROM {db_prefix}_bbl_stats
+                    """)
                 row = cursor.fetchone()
                 return {
                     "total_evictions": row["total_evictions"],
                     "total_violations": row["total_violations"],
                     "open_violations": row["open_violations"],
-                    "code_data_available": True,
+                    "code_data_available": bool(row["total_violations"] > 0),
                     "eviction_data_available": bool(row["total_evictions"] > 0),
                 }
             else:

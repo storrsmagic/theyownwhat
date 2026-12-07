@@ -286,6 +286,8 @@ export default function BurstDetector({ onSelectEntity }) {
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, scale: 0.97 }}
                                             transition={{ delay: idx * 0.02 }}
+                                            role={canDrillDown ? 'button' : undefined}
+                                            tabIndex={canDrillDown ? 0 : undefined}
                                             onClick={() => {
                                                 if (canDrillDown && onSelectEntity) {
                                                     onSelectEntity(
@@ -296,7 +298,18 @@ export default function BurstDetector({ onSelectEntity }) {
                                                     );
                                                 }
                                             }}
-                                            className={`group bg-white rounded-xl border ${severity.border} shadow-sm transition-all overflow-hidden ${canDrillDown ? 'cursor-pointer hover:shadow-lg hover:-translate-y-px' : ''}`}
+                                            onKeyDown={(e) => {
+                                                if (canDrillDown && onSelectEntity && (e.key === 'Enter' || e.key === ' ')) {
+                                                    e.preventDefault();
+                                                    onSelectEntity(
+                                                        item.network_id || item.entity_id,
+                                                        item.entity_type || 'network',
+                                                        item.dimension_label,
+                                                        'HARTFORD'
+                                                    );
+                                                }
+                                            }}
+                                            className={`group bg-white rounded-xl border ${severity.border} shadow-sm transition-all overflow-hidden ${canDrillDown ? 'cursor-pointer hover:border-blue-400 hover:bg-blue-50/25 hover:shadow-lg hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600' : ''}`}
                                         >
                                             <div className="p-3 md:p-4">
                                                 {/* Top row: name + multiplier badge */}
@@ -306,7 +319,7 @@ export default function BurstDetector({ onSelectEntity }) {
                                                             <span className="text-[10px] font-black text-slate-500">{idx + 1}</span>
                                                         </div>
                                                         <Icon size={13} className="text-slate-400 shrink-0" />
-                                                        <h3 className={`text-sm font-black text-slate-900 truncate ${canDrillDown ? 'group-hover:text-blue-600' : ''} transition-colors`}>
+                                                        <h3 className={`text-sm font-black text-slate-900 truncate ${canDrillDown ? 'group-hover:text-blue-700' : ''} transition-colors`}>
                                                             {item.dimension_label}
                                                         </h3>
                                                     </div>
@@ -316,7 +329,10 @@ export default function BurstDetector({ onSelectEntity }) {
                                                             {(item.multiplier || 0).toFixed(1)}x
                                                         </span>
                                                         {canDrillDown && (
-                                                            <ArrowRight size={14} className="text-slate-300 group-hover:text-blue-500 transition-colors" />
+                                                            <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/90 px-2 py-0.5 text-[10.5px] font-extrabold text-blue-700 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white transition-colors">
+                                                                <span>Open Network</span>
+                                                                <ArrowRight size={12} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
+                                                            </span>
                                                         )}
                                                     </div>
                                                 </div>

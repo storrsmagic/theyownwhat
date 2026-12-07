@@ -2343,8 +2343,16 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             "contacts_count": len(db_contacts),
         }), None))
 
-        # Invalidate the completeness & city stats caches
-        cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix' OR key LIKE %s", (f"%{city}%",))
+        # Mark completeness & city stats caches stale-while-revalidate
+        cur.execute(
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', %s, %s)
+               OR key LIKE %s
+            """,
+            (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
+        )
     conn.commit()
     print(f"✓ Data successfully written for {city}.")
 
@@ -2857,7 +2865,15 @@ def rebuild_city_networks_from_db(conn, city: str):
             )
             VALUES %s ON CONFLICT (network_key) DO NOTHING;
         """, db_networks, page_size=2000)
-        cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix' OR key LIKE %s", (f"%{city}%",))
+        cur.execute(
+            """
+            UPDATE kv_cache
+            SET created_at = NOW() - INTERVAL '25 hours'
+            WHERE key IN ('completeness_matrix', %s, %s)
+               OR key LIKE %s
+            """,
+            (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
+        )
     conn.commit()
     print(f"✓ Rebuilt {len(db_networks):,} networks in {city}_networks (preserved {city}_bbl_stats).")
     return len(db_networks)

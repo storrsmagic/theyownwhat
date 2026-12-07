@@ -343,6 +343,7 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
     stats_by_bbl = defaultdict(lambda: {
         "violations_total": 0,
         "violations_open": 0,
+        "violations_last_365d": 0,
         "last_violation_date": None,
         "nhpd_subsidy": False,
         "nhpd_program": None,
@@ -352,6 +353,7 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
     # 1. Ingest Blight Tickets
     blight_processed = 0
     blight_matched = 0
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
     fields = "ticket_id,parcel_id,ticket_issued_date,amt_balance_due"
     for attrs in iter_arcgis_features(URL_BLIGHT, fields, limit=limit):
         blight_processed += 1
@@ -369,8 +371,9 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
             bbl_stat["violations_total"] += 1
             if is_open:
                 bbl_stat["violations_open"] += 1
-            
             if issued_dt:
+                if issued_dt >= cutoff_365d:
+                    bbl_stat["violations_last_365d"] += 1
                 if not bbl_stat["last_violation_date"] or issued_dt > bbl_stat["last_violation_date"]:
                     bbl_stat["last_violation_date"] = issued_dt
 
@@ -464,6 +467,7 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
     # 3. Rebuild detroit_bbl_stats
     logger.info("Writing detroit_bbl_stats...")
     with conn.cursor() as cur:
+        cur.execute("ALTER TABLE detroit_bbl_stats ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;")
         cur.execute("TRUNCATE TABLE detroit_bbl_stats CASCADE;")
         
         values = []
@@ -472,6 +476,7 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
                 bbl,
                 stat["violations_total"],
                 stat["violations_open"],
+                stat["violations_last_365d"],
                 0, 0, 0, 0, # classes
                 stat["last_violation_date"],
                 0, 0, 0, None, # litigations
@@ -489,6 +494,7 @@ def enrich_blight_and_subsidies(conn, limit: Optional[int] = None):
                     bbl,
                     violations_total,
                     violations_open,
+                    violations_last_365d,
                     violations_class_c,
                     violations_class_b,
                     violations_class_a,

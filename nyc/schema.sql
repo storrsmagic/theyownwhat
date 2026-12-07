@@ -147,6 +147,7 @@ CREATE TABLE IF NOT EXISTS nyc_bbl_stats (
     violations_class_b      INTEGER DEFAULT 0,   -- hazardous
     violations_class_a      INTEGER DEFAULT 0,   -- non-hazardous
     violations_open_c       INTEGER DEFAULT 0,   -- open Class C (most urgent)
+    violations_last_365d    INTEGER DEFAULT 0,
     last_violation_date     DATE,
 
     -- HPD Litigations (housing court cases)
@@ -157,11 +158,15 @@ CREATE TABLE IF NOT EXISTS nyc_bbl_stats (
 
     -- Marshal Evictions (executed)
     evictions_total         INTEGER DEFAULT 0,
+    evictions_last_365d     INTEGER DEFAULT 0,
     last_eviction_date      DATE,
 
     -- Meta
     updated_at              TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE nyc_bbl_stats ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;
+ALTER TABLE nyc_bbl_stats ADD COLUMN IF NOT EXISTS evictions_last_365d INTEGER DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_nyc_bbl_stats_violations
     ON nyc_bbl_stats(violations_open_c DESC);

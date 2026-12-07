@@ -802,4 +802,4 @@ MA_MUNICIPAL_DATA_SOURCES = {
 
 def ma_muni_status_key(town_name: str) -> str:
     """Return collision-free `data_source_status.source_name` for an MA municipality."""
-    return f"MA_MUNI_{(town_name or "").strip().upper()}"
+    return f"MA_MUNI_{(town_name or '').strip().upper()}"

@@ -563,14 +563,23 @@ def collect_jurisdiction_metrics(conn, jur: str) -> Dict[str, Any]:
             if _table_exists(cur, "cached_insights"):
                 cur.execute(
                     """
-                    SELECT display_name, property_count, business_count
+                    SELECT network_id, network_name,
+                           COALESCE(building_count, property_count) AS bcnt,
+                           property_count, business_count
                     FROM cached_insights
-                    ORDER BY property_count DESC NULLS LAST
+                    WHERE UPPER(title) = 'STATEWIDE'
+                    ORDER BY property_count DESC NULLS LAST, rank ASC
                     LIMIT 10
                     """
                 )
                 metrics["top_10_networks"] = [
-                    {"display_name": r[0], "building_count": int(r[1] or 0), "entity_count": int(r[2] or 0)}
+                    {
+                        "network_key": f"ct_{r[0]}" if r[0] is not None else "",
+                        "display_name": r[1],
+                        "building_count": int(r[2] or 0),
+                        "property_count": int(r[3] or 0),
+                        "entity_count": int(r[4] or 0),
+                    }
                     for r in cur.fetchall()
                 ]
         else:
@@ -2107,6 +2116,8 @@ def render_nightly_report(summary: Dict[str, Any]) -> Tuple[str, str, str, str]:
             f"**Multi-Entity:** {init_m.get('multi_entity_networks', 0):,} -> {fin_m.get('multi_entity_networks', 0):,} | "
             f"**Elapsed:** {res.get('elapsed_s', 0):.1f}s"
         )
+        if res.get("error"):
+            md_lines.append(f"- **Error:** `{str(res['error']).strip()}`")
         for p in res.get("passes") or []:
             fs = p.get("findings_summary") or {}
             md_lines.append(
@@ -2184,6 +2195,12 @@ def render_nightly_report(summary: Dict[str, Any]) -> Tuple[str, str, str, str]:
             f"<div style='border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px; margin-bottom:14px;'>"
             f"<h3 style='margin:0 0 8px 0; color:#312e81;'>{html.escape(j)} — {html.escape(res.get('label', j))}</h3>"
         )
+        if res.get("error"):
+            html_parts.append(
+                "<div style='background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:6px; padding:10px 12px; margin:6px 0; font-size:13px;'>"
+                f"<b>Error:</b> <code style='white-space:pre-wrap;'>{html.escape(str(res['error']).strip())}</code>"
+                "</div>"
+            )
         if res.get("applied_rules"):
             html_parts.append("<p style='margin:6px 0;'><b>Verified Rules Applied:</b></p><ul style='margin:4px 0 8px 20px;'>")
             for r in res["applied_rules"]:

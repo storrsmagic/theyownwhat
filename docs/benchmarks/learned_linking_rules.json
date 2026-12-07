@@ -1,7 +1,32 @@
 {
   "version": 1,
-  "updated_at": "2026-11-20T08:05:50Z",
+  "updated_at": "2026-12-07T08:21:52Z",
   "rules": [
+    {
+      "rule_type": "address_alias",
+      "rule_key": "901 NORTH MILTON AVENUE||21205",
+      "rule_value": "901 MILTON AVENUE||21205",
+      "scope": "baltimore",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "shared_families": [
+          "SKYLINE"
+        ],
+        "net_a": {
+          "network_key": "network_baltimore_2100_029",
+          "display_name": "SKYBALT HOLDINGS, LLC",
+          "buildings": 88
+        },
+        "net_b": {
+          "network_key": "network_baltimore_6427_017",
+          "display_name": "SKYGC BORROWER, LLC",
+          "buildings": 19
+        }
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
     {
       "rule_type": "address_alias",
       "rule_key": "110 NORTH CARPENTER STREET||60607",
@@ -29,6 +54,62 @@
     },
     {
       "rule_type": "non_landlord_entity_block",
+      "rule_key": "'MCDONALD''S REAL ESTATE CO'",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37183_2705288907",
+        "reason": "Includes commercial retail entity ''MCDONALD''S REAL ESTATE CO' merged alongside various real estate LLCs sharing a shared office or service address."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "ARCHLAND PROPERTY I LLC DBA MCDONALD'S ON S 27TH",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-11759281630081",
+        "reason": "Cluster represents McDonald's fast-food corporate franchise/retail locations rather than residential rental housing landlord operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "ARCHLAND PROPERTY I LLC MCDONALD-S CORPORATION",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "mn",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_mn_mn-ram-122823220128",
+        "reason": "Cluster mixes fast-food corporation McDonald's Corporation, car washes, and unrelated commercial entities."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "ARKANSAS & MISSOURI RAILROAD",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ar",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ar_007-02-00672-000",
+        "reason": "ARKANSAS & MISSOURI RAILROAD is a transit infrastructure/transportation corporate entity, not a housing landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
       "rule_key": "ARMISTEAD HOMES CORP",
       "rule_value": "",
       "scope": "global",
@@ -52,6 +133,20 @@
       },
       "active": true,
       "updated_at": "2026-11-20T05:23:10Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "BALTIMORE & ANNAPOLIS RAILROAD",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_baltimore_0509_049",
+        "reason": "Cluster mixes railroad companies like B & A R.R. CO. with residential LLCs."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
     },
     {
       "rule_type": "non_landlord_entity_block",
@@ -106,6 +201,678 @@
       "updated_at": "2026-11-20T05:25:38Z"
     },
     {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "CONNECTICUT SOUTHERN RAILROAD, INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_vt_vt-282-089-10137",
+        "reason": "Cluster incorrectly merges multiple distinct commercial entities like railroads (Connecticut Southern Railroad) and unrelated LLCs."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "CVS PHARMACY INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-sf-3708044",
+        "reason": "Cluster contains CVS Pharmacy and Procare Pharmacy entities which are retail chain operations, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "CVS PHARMACY, INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-sf-3708044",
+        "reason": "Cluster contains CVS Pharmacy and Procare Pharmacy entities which are retail chain operations, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DAYTON HUDSON CORP TARGET CORP C/O PROP TAX DEPT T-1292",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "va",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_va_va-virginia_beach_city-24077761110000",
+        "reason": "Cluster incorrectly groups major retail corporation Target Corporation with unrelated entities."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY CAROLINAS LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3579-15-4933",
+        "reason": "Cluster consists of Duke Energy, a public utility provider, rather than a residential landlord owner."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY CAROLINAS, LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3579-15-4933",
+        "reason": "Cluster consists of Duke Energy, a public utility provider, rather than a residential landlord owner."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY CORP",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3592-77-9998",
+        "reason": "Duke Energy Corporation is a public electric utility company holding infrastructure property, not a residential landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY CORP (COL OUTSIDE) & DAVID WRIGHT DAVID WRIGHT",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3579-15-4933",
+        "reason": "Cluster consists of Duke Energy, a public utility provider, rather than a residential landlord owner."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY CORPORATION",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3579-15-4933",
+        "reason": "Cluster consists of Duke Energy, a public utility provider, rather than a residential landlord owner."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY PROGRESS INC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37105_965426620200",
+        "reason": "Duke Energy Progress Inc and Carolina Power & Light are utility infrastructure providers, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY PROGRESS INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37105_965426620200",
+        "reason": "Duke Energy Progress Inc and Carolina Power & Light are utility infrastructure providers, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY PROGRESS LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37105_965426620200",
+        "reason": "Duke Energy Progress Inc and Carolina Power & Light are utility infrastructure providers, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "DUKE ENERGY PROGRESS LLC, DUKE ENERGY PROGRESS LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nc_nc-37071_3579-15-4933",
+        "reason": "Cluster consists of Duke Energy, a public utility provider, rather than a residential landlord owner."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "GARFIELD BEACH CVS LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-sf-3708044",
+        "reason": "Cluster contains CVS Pharmacy and Procare Pharmacy entities which are retail chain operations, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "GARFIELD BEACH CVS, L.L.C",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-sf-3708044",
+        "reason": "Cluster contains CVS Pharmacy and Procare Pharmacy entities which are retail chain operations, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "GARFIELD BEACH CVS, L.L.C.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-sf-3708044",
+        "reason": "Cluster contains CVS Pharmacy and Procare Pharmacy entities which are retail chain operations, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_il_il-cook-32322130300000",
+        "reason": "Cluster explicitly includes MCDONALDS and corporate entities alongside individual names."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD CO 120052",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_25022060080000",
+        "reason": "Entity represents McDonald's corporate fast-food holdings, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD CORP 120098",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_25022060080000",
+        "reason": "Entity represents McDonald's corporate fast-food holdings, not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S COPORATION",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_il_il-lake-1623303017",
+        "reason": "Cluster consists of corporate fast-food chain entities (McDonald's Corporation, Golden Arch Inc.) rather than residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORP",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ma",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ma_m035-0304822000",
+        "reason": "Cluster consists of McDonald's Corporation fast-food commercial retail sites rather than residential rental housing operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORP AMF O'HARE",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-11759281630081",
+        "reason": "Cluster represents McDonald's fast-food corporate franchise/retail locations rather than residential rental housing landlord operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORP D/B A",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "philadelphia",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_philadelphia_882070150",
+        "reason": "Cluster represents corporate fast-food franchise headquarters/REO (McDonald's Corp), not a private residential landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORP DEL CORP",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ma",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ma_m035-0304822000",
+        "reason": "Cluster consists of McDonald's Corporation fast-food commercial retail sites rather than residential rental housing operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORP.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ma",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ma_m035-0304822000",
+        "reason": "Cluster consists of McDonald's Corporation fast-food commercial retail sites rather than residential rental housing operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORPORATION",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ct",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "33421",
+        "reason": "Cluster contains MCDONALD'S CORPORATION, a commercial fast-food franchise chain rather than a residential landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S CORPORATION AMF O'HARE",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-11759281630081",
+        "reason": "Cluster represents McDonald's fast-food corporate franchise/retail locations rather than residential rental housing landlord operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S REAL ESTATE CO",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-131291_11201811112",
+        "reason": "Includes McDonald's Corp and McDonald's Real Estate Co, which are commercial fast-food retail chain entities."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S REAL ESTATE COMPANY",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-131291_11201811112",
+        "reason": "Includes McDonald's Corp and McDonald's Real Estate Co, which are commercial fast-food retail chain entities."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S RESTAURANTS OF PENNSYLVANIA, INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "boston",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_boston_1806516001",
+        "reason": "Cluster consists of McDonald's Corporation and related corporate entities, which are commercial retail chains rather than residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S USA LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "wi",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_wi_wi-11759281630081",
+        "reason": "Cluster represents McDonald's fast-food corporate franchise/retail locations rather than residential rental housing landlord operations."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "MCDONALD'S USA, LLC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ct",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "33421",
+        "reason": "Cluster contains MCDONALD'S CORPORATION, a commercial fast-food franchise chain rather than a residential landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "NEW ENGLAND CENTRAL RAILROAD INC",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_vt_vt-282-089-10137",
+        "reason": "Cluster incorrectly merges multiple distinct commercial entities like railroads (Connecticut Southern Railroad) and unrelated LLCs."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "NEW ENGLAND CENTRAL RAILROAD, INC.",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_vt_vt-282-089-10137",
+        "reason": "Cluster incorrectly merges multiple distinct commercial entities like railroads (Connecticut Southern Railroad) and unrelated LLCs."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "SHELL OIL COMPANY",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "co",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_co_co125-r526125",
+        "reason": "Cluster contains oil, gas, and pipeline utility corporations (Shell Oil, Kinder Morgan CO2, Colorado Interstate Gas) rather than residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "STARBUCKS COFFEE COMPANY",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_14084110291009",
+        "reason": "Cluster merges hospital network (Northwestern Mem Hosp) with retail chain (Starbucks Coffee Company)."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "STARBUCKS CORP",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_14084110291009",
+        "reason": "Cluster merges hospital network (Northwestern Mem Hosp) with retail chain (Starbucks Coffee Company)."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "STARBUCKS CORPORATION",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_14084110291009",
+        "reason": "Cluster merges hospital network (Northwestern Mem Hosp) with retail chain (Starbucks Coffee Company)."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 1437",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 1879",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 1889",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 2078",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 2079",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T 2373",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "TARGET CORP T2078",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "chicago",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_chicago_19023020090000",
+        "reason": "Cluster consists of Target Corporation property tax entities (retail chain), not residential landlords."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "UNION PACIFIC RAILROAD",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_il_il-cook-32035000020000",
+        "reason": "Entities represent Union Pacific Railroad Co, a major railroad utility company rather than a residential property landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "non_landlord_entity_block",
+      "rule_key": "UNITED STATES POSTAL SERVICES",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "va",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_va_va-buchanan_county-2hh181192___aenlg_a",
+        "reason": "Cluster consists of United States Postal Services, a federal government agency rather than a residential landlord."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "placeholder_owner",
+      "rule_key": "NAME WITHHELD BY REQUEST",
+      "rule_value": "EXCLUDE",
+      "scope": "global",
+      "discovered_in": "oh",
+      "evidence": {
+        "jur": "oh",
+        "display_name": "Name withheld by request.",
+        "buildings": 508
+      },
+      "active": true,
+      "updated_at": "2026-12-07T07:19:08Z"
+    },
+    {
       "rule_type": "placeholder_owner",
       "rule_key": "UNKNOWN OWNERSHIP",
       "rule_value": "EXCLUDE",
@@ -117,7 +884,7 @@
         "buildings": 12
       },
       "active": false,
-      "updated_at": "2026-11-20T06:37:13Z"
+      "updated_at": "2026-12-06T10:13:31Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -137,6 +904,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "1035 EAST FRANKLIN AVENUE MINNEAPOLIS MN",
+      "rule_value": "GABE PHILIBERT",
+      "scope": "global",
+      "discovered_in": "mn",
+      "evidence": {
+        "jur": "mn",
+        "parcels": 38,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.053,
+        "top_officer": "GABE PHILIBERT"
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:45:59Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "1044 NORTHERN BOULEVARD ROSLYN NY",
       "rule_value": "ALLAN ARKER",
       "scope": "global",
@@ -150,6 +933,54 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:22:45Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "10503 TIMBERWOOD CIRCLE LOUISVILLE KY",
+      "rule_value": "VILLAGE OF TROON",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "parcels": 18,
+        "officer_concentration": 0.0,
+        "family_concentration": 1.0,
+        "top_officer": ""
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "1101 30 STREET NORTHWEST WASHINGTON DC",
+      "rule_value": "KEVIN WHITE",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "parcels": 29,
+        "officer_concentration": 0.833,
+        "family_concentration": 0.143,
+        "top_officer": "KEVIN WHITE"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:46:41Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "11150 SOUTH HARLEM AVENUE WORTH IL",
+      "rule_value": "KALID BASTE",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "jur": "il",
+        "parcels": 35,
+        "officer_concentration": 0.75,
+        "family_concentration": 0.095,
+        "top_officer": "KALID BASTE"
+      },
+      "active": false,
+      "updated_at": "2026-12-05T07:21:55Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -185,6 +1016,54 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "1295 WEST WASHINGTON STREET TEMPE AZ",
+      "rule_value": "OPENDOOR PROPERTIES",
+      "scope": "global",
+      "discovered_in": "mn",
+      "evidence": {
+        "jur": "mn",
+        "parcels": 32,
+        "officer_concentration": 0.0,
+        "family_concentration": 0.75,
+        "top_officer": ""
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:45:59Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "133 NORTHEAST 2 AVENUE MIAMI FL",
+      "rule_value": "ALEJANDRO ESTEVEZ",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 22,
+        "officer_concentration": 0.8,
+        "family_concentration": 0.2,
+        "top_officer": "ALEJANDRO ESTEVEZ"
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:30:08Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "13818 SOUTHWEST 152 STREET MIAMI FL",
+      "rule_value": "GERARDO CZETYRKO",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 64,
+        "officer_concentration": 0.905,
+        "family_concentration": 0.25,
+        "top_officer": "GERARDO CZETYRKO"
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:30:08Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "13820 SOUTHWEST 92 AVENUE MIAMI FL",
       "rule_value": "CHARLES NESS",
       "scope": "global",
@@ -201,6 +1080,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "1417 13 STREET WEST BILLINGS MT",
+      "rule_value": "MUTCHLER PROPERTIES LLC",
+      "scope": "global",
+      "discovered_in": "mt",
+      "evidence": {
+        "jur": "mt",
+        "parcels": 14,
+        "officer_concentration": 0.6,
+        "family_concentration": 0.111,
+        "top_officer": "MUTCHLER PROPERTIES LLC"
+      },
+      "active": false,
+      "updated_at": "2026-11-21T11:41:48Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "14340 BISCAYNE BOULEVARD NORTH MIAMI BEACH FL",
       "rule_value": "FRANCIS JACOB",
       "scope": "global",
@@ -214,6 +1109,22 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:51:41Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "150 NORTH WACKER DRIVE CHICAGO IL",
+      "rule_value": "NEWCASTLE INVESTORS LLC",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "jur": "il",
+        "parcels": 83,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.028,
+        "top_officer": "NEWCASTLE INVESTORS LLC"
+      },
+      "active": false,
+      "updated_at": "2026-11-27T06:26:52Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -249,6 +1160,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "1627 WEST MAIN STREET BOZEMAN MT",
+      "rule_value": "MICHAEL SHEPHERD",
+      "scope": "global",
+      "discovered_in": "mt",
+      "evidence": {
+        "jur": "mt",
+        "parcels": 20,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.059,
+        "top_officer": "MICHAEL SHEPHERD"
+      },
+      "active": false,
+      "updated_at": "2026-11-21T11:41:48Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "1775 HANCOCK STREET SAN DIEGO CA",
       "rule_value": "DEEPAK ISRANI",
       "scope": "global",
@@ -262,6 +1189,54 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:51:41Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "180 NORTH STETSON AVENUE CHICAGO IL",
+      "rule_value": "PHILIP DENNY",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "jur": "il",
+        "parcels": 53,
+        "officer_concentration": 0.889,
+        "family_concentration": 0.25,
+        "top_officer": "PHILIP DENNY"
+      },
+      "active": false,
+      "updated_at": "2026-11-27T06:26:52Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "1850 PARKWAY PLACE SOUTHEAST MARIETTA GA",
+      "rule_value": "CERBERUS SFR HOLDINGS",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "jur": "il",
+        "parcels": 44,
+        "officer_concentration": 0.0,
+        "family_concentration": 0.857,
+        "top_officer": ""
+      },
+      "active": false,
+      "updated_at": "2026-11-27T06:26:52Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "186 MAIN STREET VERGENNES VT",
+      "rule_value": "NORTH RIVER LLC",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "jur": "vt",
+        "parcels": 19,
+        "officer_concentration": 0.812,
+        "family_concentration": 0.056,
+        "top_officer": "NORTH RIVER LLC"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:45:19Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -281,6 +1256,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "216 WEST OHIO STREET CHICAGO IL",
+      "rule_value": "BRIAN LIGNELLI",
+      "scope": "global",
+      "discovered_in": "il",
+      "evidence": {
+        "jur": "il",
+        "parcels": 31,
+        "officer_concentration": 1.0,
+        "family_concentration": 1.0,
+        "top_officer": "BRIAN LIGNELLI"
+      },
+      "active": false,
+      "updated_at": "2026-12-05T07:21:55Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "220 JUANA AVENUE SAN LEANDRO CA",
       "rule_value": "LEO KREMER",
       "scope": "global",
@@ -294,6 +1285,38 @@
       },
       "active": false,
       "updated_at": "2026-11-19T06:13:35Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "2380 WYCLIFF STREET SAINT PAUL MN",
+      "rule_value": "VH HOLDINGS",
+      "scope": "global",
+      "discovered_in": "mn",
+      "evidence": {
+        "jur": "mn",
+        "parcels": 15,
+        "officer_concentration": 0.0,
+        "family_concentration": 1.0,
+        "top_officer": ""
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:45:59Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "250 NORTHEAST 25 STREET MIAMI FL",
+      "rule_value": "OSCAR BROMBERG",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 37,
+        "officer_concentration": 0.85,
+        "family_concentration": 0.048,
+        "top_officer": "OSCAR BROMBERG"
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:30:08Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -341,7 +1364,23 @@
         "top_officer": "KMK CAPITAL CORPORATION"
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-11-24T06:43:39Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "3223 PROSPECT STREET NORTHWEST WASHINGTON DC",
+      "rule_value": "ANTHONY LANIER",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "parcels": 64,
+        "officer_concentration": 0.833,
+        "family_concentration": 0.062,
+        "top_officer": "ANTHONY LANIER"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:46:41Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -389,7 +1428,23 @@
         "top_officer": "ALI SAJJAD"
       },
       "active": false,
-      "updated_at": "2026-11-20T06:36:02Z"
+      "updated_at": "2026-11-24T06:45:59Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "3939 WISCONSIN AVENUE NORTHWEST WASHINGTON DC",
+      "rule_value": "MIKE FULLEN",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "parcels": 67,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.143,
+        "top_officer": "MIKE FULLEN"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:46:41Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -458,18 +1513,34 @@
     {
       "rule_type": "ra_allowlist",
       "rule_key": "4401 NORTHSIDE PARKWAY NORTHWEST ATLANTA GA",
-      "rule_value": "JOHN ISAKSON",
+      "rule_value": "ET",
       "scope": "global",
-      "discovered_in": "fl",
+      "discovered_in": "nc",
       "evidence": {
-        "jur": "fl",
-        "parcels": 29,
-        "officer_concentration": 0.553,
-        "family_concentration": 0.8,
-        "top_officer": "JOHN ISAKSON"
+        "jur": "nc",
+        "parcels": 37,
+        "officer_concentration": 0.0,
+        "family_concentration": 1.0,
+        "top_officer": ""
       },
       "active": false,
-      "updated_at": "2026-11-19T05:51:41Z"
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "4800 GRANT CREEK ROAD MISSOULA MT",
+      "rule_value": "MARK BRETZ",
+      "scope": "global",
+      "discovered_in": "mt",
+      "evidence": {
+        "jur": "mt",
+        "parcels": 24,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.25,
+        "top_officer": "MARK BRETZ"
+      },
+      "active": false,
+      "updated_at": "2026-11-21T11:41:48Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -486,6 +1557,22 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:17:16Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "519 11 STREET SOUTHEAST WASHINGTON DC",
+      "rule_value": "GREG SELFRIDGE",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "parcels": 37,
+        "officer_concentration": 0.857,
+        "family_concentration": 0.143,
+        "top_officer": "GREG SELFRIDGE"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:46:41Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -533,7 +1620,7 @@
         "top_officer": "ALAN STERN"
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:13Z"
+      "updated_at": "2026-11-24T06:43:39Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -556,16 +1643,16 @@
       "rule_key": "600 GALLERIA PARKWAY ATLANTA GA",
       "rule_value": "FKH SFR",
       "scope": "global",
-      "discovered_in": "nc",
+      "discovered_in": "fl",
       "evidence": {
-        "jur": "nc",
-        "parcels": 52,
+        "jur": "fl",
+        "parcels": 21,
         "officer_concentration": 0.0,
-        "family_concentration": 0.667,
+        "family_concentration": 0.75,
         "top_officer": ""
       },
       "active": false,
-      "updated_at": "2026-11-20T06:38:45Z"
+      "updated_at": "2026-11-23T06:30:08Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -665,6 +1752,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "7735 NORTHWEST 146 STREET MIAMI LAKES FL",
+      "rule_value": "LEWIS SWEZY",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 42,
+        "officer_concentration": 0.778,
+        "family_concentration": 0.043,
+        "top_officer": "LEWIS SWEZY"
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:30:08Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "7772 SANTA MONICA BOULEVARD WEST HOLLYWOOD CA",
       "rule_value": "FARDAD DANNY MONEMPOUR",
       "scope": "global",
@@ -677,7 +1780,7 @@
         "top_officer": "FARDAD DANNY MONEMPOUR"
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-11-24T06:43:39Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -726,6 +1829,22 @@
       },
       "active": false,
       "updated_at": "2026-11-19T06:13:35Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "89 FOX LANE LUDLOW VT",
+      "rule_value": "TROY CARUSO",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "jur": "vt",
+        "parcels": 15,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.143,
+        "top_officer": "TROY CARUSO"
+      },
+      "active": false,
+      "updated_at": "2026-11-22T10:45:19Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -809,6 +1928,34 @@
     },
     {
       "rule_type": "third_party_hub_block",
+      "rule_key": "1111 14 STREET NORTHWEST WASHINGTON DC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "distinct_owner_families": 43,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:13:01Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "11111 WILLOW GREEN WAY MARRIOTTSVILLE MD",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 32,
+        "disjoint_external_oc_hqs": 26
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
       "rule_key": "11390 WEST OLYMPIC BOULEVARD LOS ANGELES CA",
       "rule_value": "BLOCK_HUB",
       "scope": "global",
@@ -819,7 +1966,7 @@
         "disjoint_external_oc_hqs": 19
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -833,7 +1980,7 @@
         "disjoint_external_oc_hqs": 17
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -847,7 +1994,35 @@
         "disjoint_external_oc_hqs": 11
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1200 POTOMAC AVENUE SOUTHEAST WASHINGTON DC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "distinct_owner_families": 35,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:13:01Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1209 ORANGE STREET WILMINGTON DE",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ma",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ma_m015-13_200",
+        "reason": "1209 Orange St, Wilmington, DE is the corporate registered agent address for Corporation Trust Center, causing false single-entity isolation."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -861,7 +2036,119 @@
         "disjoint_external_oc_hqs": 27
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1221 NORTH EDEN STREET",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 47,
+        "disjoint_external_oc_hqs": 41
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1276 NORTH 15 AVENUE BOZEMAN MT",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "mt",
+      "evidence": {
+        "jur": "mt",
+        "distinct_owner_families": 40,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": true,
+      "updated_at": "2026-12-07T08:21:52Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1424 BUFFALO ROAD ROCHESTER NY",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "ny",
+      "evidence": {
+        "jur": "ny",
+        "distinct_owner_families": 23,
+        "disjoint_external_oc_hqs": 10
+      },
+      "active": false,
+      "updated_at": "2026-11-27T06:24:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "16700 LAHSER ROAD DETROIT MI",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "distinct_owner_families": 103,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:15:53Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "1714 SAINT PAUL STREET",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 47,
+        "disjoint_external_oc_hqs": 28
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "18 RIVER STREET ROCHESTER NY",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "ny",
+      "evidence": {
+        "jur": "ny",
+        "distinct_owner_families": 19,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-11-27T06:24:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "199 LEE AVENUE SUIT 953 BROOKLYN NY",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "nj",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_nj_bhi_18ebd9b8_6668_4a79_b34a_4605a72c0734",
+        "reason": "Address '199 LEE AVE, SUIT 953' is a well-known mail drop/CMRA location in Brooklyn."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "201-A SOUTH EATON STREET",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 107,
+        "disjoint_external_oc_hqs": 37
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -875,7 +2162,49 @@
         "disjoint_external_oc_hqs": 19
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "2222 WEST GRAND RIVER AVENUE OKEMOS MI",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "distinct_owner_families": 46,
+        "disjoint_external_oc_hqs": 11
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:15:53Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "234 BROADWAY NEWBURGH NY",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "ny",
+      "evidence": {
+        "jur": "ny",
+        "distinct_owner_families": 38,
+        "disjoint_external_oc_hqs": 19
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:27:48Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "2612 MARYLAND AVENUE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 110,
+        "disjoint_external_oc_hqs": 49
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -893,6 +2222,34 @@
     },
     {
       "rule_type": "third_party_hub_block",
+      "rule_key": "2885 SANFORD AVENUE SOUTHWEST 37801 GRANDVILLE MI",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_detroit_22061791.",
+        "reason": "Address 2885 Sanford Ave SW #37801 in Grandville MI is a known commercial mail receiving agency (PMB) address used for incorporation services."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "306 WEST REDWOOD STREET",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 52,
+        "disjoint_external_oc_hqs": 23
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
       "rule_key": "3217 WEST JEFFERSON BOULEVARD LOS ANGELES CA",
       "rule_value": "BLOCK_HUB",
       "scope": "global",
@@ -903,7 +2260,7 @@
         "disjoint_external_oc_hqs": 23
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -931,7 +2288,63 @@
         "disjoint_external_oc_hqs": 14
       },
       "active": false,
-      "updated_at": "2026-11-20T06:34:14Z"
+      "updated_at": "2026-12-06T10:11:25Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "3628 12 STREET NORTHEAST WASHINGTON DC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "distinct_owner_families": 30,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:13:01Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "4030 WAKE FOREST ROAD 27609 RALEIGH NC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 41,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "4030 WAKE FOREST ROAD RALEIGH NC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 47,
+        "disjoint_external_oc_hqs": 11
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "440 NORTH BARRANCA AVENUE COVINA CA",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_detroit_13022989.",
+        "reason": "Address '440 N BARRANCA AVE #9396, COVINA, CA' is a known commercial mail receiving agency (CMRA) virtual mailbox location."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -949,6 +2362,34 @@
     },
     {
       "rule_type": "third_party_hub_block",
+      "rule_key": "500 GRISWOLD STREET DETROIT MI",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "distinct_owner_families": 117,
+        "disjoint_external_oc_hqs": 16
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:15:53Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "6201 WEST 87 STREET LOS ANGELES CA",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "ca",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_ca_ca-la-4260029017",
+        "reason": "6201 W 87th St Suite #284 is a commercial mailbox facility (UPS Store), incorrectly grouping unrelated entities."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
       "rule_key": "6900 PHILIPS HIGHWAY JACKSONVILLE",
       "rule_value": "BLOCK_HUB",
       "scope": "global",
@@ -960,6 +2401,188 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:51:41Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "6901 4 STREET NORTHWEST WASHINGTON DC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "dc",
+      "evidence": {
+        "jur": "dc",
+        "distinct_owner_families": 37,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:13:01Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "7007 PARK HEIGHTS AVENUE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 55,
+        "disjoint_external_oc_hqs": 47
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:14:32Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "8039 LANE DETROIT MI",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "distinct_owner_families": 113,
+        "disjoint_external_oc_hqs": 10
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:15:53Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "8039 LANE STREET DETROIT MI",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "distinct_owner_families": 119,
+        "disjoint_external_oc_hqs": 15
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:15:53Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "C/O RYAN LLC PO BOX 4900 SCOTTSDALE",
+      "rule_value": "",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "source": "vertex_10x_audit_20261206",
+        "network_key": "network_fl_c26-000-298-2685-6",
+        "reason": "Address uses commercial tax/registered agent representative Ryan LLC at PO Box 4900 Scottsdale AZ."
+      },
+      "active": true,
+      "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 1020 BERTHOUD CO",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "co",
+      "evidence": {
+        "jur": "co",
+        "distinct_owner_families": 16,
+        "disjoint_external_oc_hqs": 13
+      },
+      "active": true,
+      "updated_at": "2026-12-07T07:47:21Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 1610 COCKEYSVILLE MD",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 37,
+        "disjoint_external_oc_hqs": 20
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 2568 HICKORY NC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 26,
+        "disjoint_external_oc_hqs": 22
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 26405 GREENSBORO NC",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 25,
+        "disjoint_external_oc_hqs": 13
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 4900 85261 SCOTTSDALE AZ",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 71,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 4900 SCOTTSDALE AZ",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "nc",
+      "evidence": {
+        "jur": "nc",
+        "distinct_owner_families": 57,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-11-24T06:49:02Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 66 WINDSOR VT",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "vt",
+      "evidence": {
+        "jur": "vt",
+        "distinct_owner_families": 26,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": false,
+      "updated_at": "2026-12-04T07:11:54Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "PO BOX 6632 ALBANY NY",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "ny",
+      "evidence": {
+        "jur": "ny",
+        "distinct_owner_families": 60,
+        "disjoint_external_oc_hqs": 10
+      },
+      "active": false,
+      "updated_at": "2026-11-23T06:27:48Z"
     }
   ]
 }

@@ -141,13 +141,29 @@ def socrata_pages(url: str, where: Optional[str] = None, select: Optional[str] =
         if select:
             params["$select"] = select
 
-        try:
-            r = session.get(url, params=params, timeout=120)
-            r.raise_for_status()
-            rows = r.json()
-        except Exception as e:
-            logger.error(f"Socrata fetch failed at offset {offset}: {e}")
-            raise
+        rows = None
+        last_exc = None
+        for attempt in range(4):
+            try:
+                r = session.get(url, params=params, timeout=120)
+                if r.status_code in (429, 500, 502, 503, 504):
+                    raise requests.exceptions.HTTPError(
+                        f"{r.status_code} {r.reason} for url: {r.url}", response=r
+                    )
+                r.raise_for_status()
+                rows = r.json()
+                break
+            except (requests.RequestException, ValueError) as e:
+                last_exc = e
+                if attempt < 3:
+                    delay = 2 ** (attempt + 1)
+                    logger.warning(
+                        f"Socrata fetch retry {attempt + 1}/3 at offset {offset} in {delay}s: {e}"
+                    )
+                    time.sleep(delay)
+                else:
+                    logger.error(f"Socrata fetch failed at offset {offset}: {e}")
+                    raise last_exc
 
         if not rows:
             break
@@ -265,40 +281,45 @@ def ingest_registrations(conn, dry_run: bool = False, limit: int = 0) -> int:
         conn.commit()
         return len(deduped)
 
-    for row in socrata_pages(HPD_REGISTRATIONS_URL, select=select_fields, limit=limit):
-        reg_id = safe_upper(row.get("registrationid"))
-        if not reg_id:
-            continue
+    try:
+        for row in socrata_pages(HPD_REGISTRATIONS_URL, select=select_fields, limit=limit):
+            reg_id = safe_upper(row.get("registrationid"))
+            if not reg_id:
+                continue
 
-        house  = safe_upper(row.get("housenumber"))
-        street = safe_upper(row.get("streetname"))
-        addr   = f"{house} {street}".strip() if house or street else None
+            house  = safe_upper(row.get("housenumber"))
+            street = safe_upper(row.get("streetname"))
+            addr   = f"{house} {street}".strip() if house or street else None
 
-        # Construct BBL from boroid + block + lot
-        bbl = build_bbl(row.get("boroid"), row.get("block"), row.get("lot"))
+            # Construct BBL from boroid + block + lot
+            bbl = build_bbl(row.get("boroid"), row.get("block"), row.get("lot"))
 
-        batch.append((
-            reg_id,
-            bbl,
-            safe_upper(row.get("bin")) or None,
-            addr,
-            None,  # building_city not in this endpoint
-            safe_upper(row.get("zip")) or None,
-            safe_upper(row.get("boro")) or None,   # e.g. "BROOKLYN"
-            None,  # lifecyclestage not in this endpoint
-            parse_date(row.get("lastregistrationdate")),
-            parse_date(row.get("registrationenddate")),
-        ))
-        rows_seen += 1
+            batch.append((
+                reg_id,
+                bbl,
+                safe_upper(row.get("bin")) or None,
+                addr,
+                None,  # building_city not in this endpoint
+                safe_upper(row.get("zip")) or None,
+                safe_upper(row.get("boro")) or None,   # e.g. "BROOKLYN"
+                None,  # lifecyclestage not in this endpoint
+                parse_date(row.get("lastregistrationdate")),
+                parse_date(row.get("registrationenddate")),
+            ))
+            rows_seen += 1
 
-        if len(batch) >= batch_size:
-            total_upserted += flush(batch, conn)
-            batch = []
+            if len(batch) >= batch_size:
+                total_upserted += flush(batch, conn)
+                batch = []
 
-    total_upserted += flush(batch, conn)
-    logger.info(f"Registrations: {rows_seen:,} fetched, {total_upserted:,} upserted (dry_run={dry_run})")
-    update_ingest_status(conn, "NYC_HPD_REGISTRATIONS", "success", f"{total_upserted} records")
-    return total_upserted
+        total_upserted += flush(batch, conn)
+        logger.info(f"Registrations: {rows_seen:,} fetched, {total_upserted:,} upserted (dry_run={dry_run})")
+        update_ingest_status(conn, "NYC_HPD_REGISTRATIONS", "success", f"{total_upserted} records")
+        return total_upserted
+    except Exception as exc:
+        conn.rollback()
+        update_ingest_status(conn, "NYC_HPD_REGISTRATIONS", "failure", str(exc)[:300])
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -324,79 +345,62 @@ def ingest_contacts(conn, dry_run: bool = False, limit: int = 0) -> int:
         "businesscity,businessstate,businesszip"
     )
 
-    # Clear existing contacts before re-ingest so we don't accumulate stale rows
-    if not dry_run:
-        logger.info("Clearing existing nyc_hpd_contacts …")
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM nyc_hpd_contacts;")
-        conn.commit()
+    try:
+        # Clear existing contacts before re-ingest so we don't accumulate stale rows
+        if not dry_run:
+            logger.info("Clearing existing nyc_hpd_contacts …")
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM nyc_hpd_contacts;")
+            conn.commit()
 
-    upsert_sql = """
-        INSERT INTO nyc_hpd_contacts (
-            registration_id, contact_type,
-            corporation_name, corporation_name_norm,
-            first_name, last_name, full_name, full_name_norm,
-            business_address, business_city, business_state, business_zip
-        ) VALUES %s;
-    """
+        for row in socrata_pages(HPD_CONTACTS_URL, where=where, select=select_fields, limit=limit):
+            reg_id = safe_upper(row.get("registrationid"))
+            if not reg_id:
+                continue
 
-    batch      = []
-    batch_size = 5_000
-    total_ins  = 0
-    rows_seen  = 0
+            contact_type = safe_upper(row.get("type"))
+            corp         = safe_upper(row.get("corporationname"))
+            corp_norm    = normalize_business_name(corp) if corp else None
 
-    def flush(batch, conn):
-        if not batch or dry_run:
-            return len(batch)
-        with conn.cursor() as cur:
-            execute_values(cur, upsert_sql, batch)
-        conn.commit()
-        return len(batch)
+            full_name, full_name_norm = norm_contact_name(row)
+            if not full_name:
+                continue  # skip blank rows
 
-    for row in socrata_pages(HPD_CONTACTS_URL, where=where, select=select_fields, limit=limit):
-        reg_id = safe_upper(row.get("registrationid"))
-        if not reg_id:
-            continue
+            # Build mailing address
+            house  = safe_upper(row.get("businesshousenumber"))
+            street = safe_upper(row.get("businessstreetname"))
+            apt    = safe_upper(row.get("businessapartment"))
+            parts  = [p for p in [house, street, apt] if p]
+            addr   = " ".join(parts) or None
 
-        contact_type = safe_upper(row.get("type"))
-        corp         = safe_upper(row.get("corporationname"))
-        corp_norm    = normalize_business_name(corp) if corp else None
+            batch.append((
+                reg_id,
+                contact_type or None,
+                corp  or None,
+                corp_norm or None,
+                safe_upper(row.get("firstname")) or None,
+                safe_upper(row.get("lastname"))  or None,
+                full_name,
+                full_name_norm or None,
+                addr,
+                safe_upper(row.get("businesscity"))  or None,
+                safe_upper(row.get("businessstate")) or None,
+                safe_upper(row.get("businesszip"))   or None,
+            ))
+            rows_seen += 1
 
-        full_name, full_name_norm = norm_contact_name(row)
-        if not full_name:
-            continue  # skip blank rows
+            if len(batch) >= batch_size:
+                total_ins += flush(batch, conn)
+                batch = []
 
-        # Build mailing address
-        house  = safe_upper(row.get("businesshousenumber"))
-        street = safe_upper(row.get("businessstreetname"))
-        apt    = safe_upper(row.get("businessapartment"))
-        parts  = [p for p in [house, street, apt] if p]
-        addr   = " ".join(parts) or None
-
-        batch.append((
-            reg_id,
-            contact_type or None,
-            corp  or None,
-            corp_norm or None,
-            safe_upper(row.get("firstname")) or None,
-            safe_upper(row.get("lastname"))  or None,
-            full_name,
-            full_name_norm or None,
-            addr,
-            safe_upper(row.get("businesscity"))  or None,
-            safe_upper(row.get("businessstate")) or None,
-            safe_upper(row.get("businesszip"))   or None,
-        ))
-        rows_seen += 1
-
-        if len(batch) >= batch_size:
-            total_ins += flush(batch, conn)
-            batch = []
-
-    total_ins += flush(batch, conn)
-    logger.info(f"Contacts: {rows_seen:,} fetched, {total_ins:,} inserted (dry_run={dry_run})")
-    update_ingest_status(conn, "NYC_HPD_CONTACTS", "success", f"{total_ins} records")
-    return total_ins
+        total_ins += flush(batch, conn)
+        logger.info(f"Contacts: {rows_seen:,} fetched, {total_ins:,} inserted (dry_run={dry_run})")
+        update_ingest_status(conn, "NYC_HPD_CONTACTS", "success", f"{total_ins} records")
+        return total_ins
+    except Exception as exc:
+        conn.rollback()
+        update_ingest_status(conn, "NYC_HPD_CONTACTS", "failure", str(exc)[:300])
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -473,62 +477,67 @@ def ingest_pluto(conn, dry_run: bool = False, limit: int = 0) -> int:
         conn.commit()
         return len(deduped)
 
-    for row in socrata_pages(PLUTO_URL, where=where, select=select_fields, limit=limit):
-        raw_bbl = safe_upper(row.get("bbl"))
-        # PLUTO Socrata returns BBL as decimal string e.g. "2054800111.00000000"
-        # Strip the decimal part to match HPD registration BBL format
-        bbl = raw_bbl.split(".")[0] if raw_bbl else None
-        if not bbl:
-            skipped += 1
-            continue
+    try:
+        for row in socrata_pages(PLUTO_URL, where=where, select=select_fields, limit=limit):
+            raw_bbl = safe_upper(row.get("bbl"))
+            # PLUTO Socrata returns BBL as decimal string e.g. "2054800111.00000000"
+            # Strip the decimal part to match HPD registration BBL format
+            bbl = raw_bbl.split(".")[0] if raw_bbl else None
+            if not bbl:
+                skipped += 1
+                continue
 
-        owner      = safe_upper(row.get("ownername"))
-        owner_norm = normalize_business_name(owner) if owner else None
+            owner      = safe_upper(row.get("ownername"))
+            owner_norm = normalize_business_name(owner) if owner else None
 
-        # Expand short borough codes to full names
-        BORO_MAP = {"MN": "MANHATTAN", "BK": "BROOKLYN", "BX": "BRONX",
-                    "QN": "QUEENS", "SI": "STATEN ISLAND",
-                    "1": "MANHATTAN", "2": "BRONX", "3": "BROOKLYN",
-                    "4": "QUEENS", "5": "STATEN ISLAND"}
-        raw_boro = safe_upper(row.get("borough") or row.get("borocode") or "")
-        borough_full = BORO_MAP.get(raw_boro, raw_boro) or None
+            # Expand short borough codes to full names
+            BORO_MAP = {"MN": "MANHATTAN", "BK": "BROOKLYN", "BX": "BRONX",
+                        "QN": "QUEENS", "SI": "STATEN ISLAND",
+                        "1": "MANHATTAN", "2": "BRONX", "3": "BROOKLYN",
+                        "4": "QUEENS", "5": "STATEN ISLAND"}
+            raw_boro = safe_upper(row.get("borough") or row.get("borocode") or "")
+            borough_full = BORO_MAP.get(raw_boro, raw_boro) or None
 
-        # Zero-pad landuse to 2 digits for consistent storage
-        lu_raw = str(row.get("landuse") or "").strip()
-        land_use_stored = lu_raw.zfill(2) if lu_raw.isdigit() else lu_raw or None
+            # Zero-pad landuse to 2 digits for consistent storage
+            lu_raw = str(row.get("landuse") or "").strip()
+            land_use_stored = lu_raw.zfill(2) if lu_raw.isdigit() else lu_raw or None
 
-        batch.append((
-            bbl,
-            safe_upper(row.get("address")) or None,
-            borough_full,
-            safe_upper(row.get("zipcode")) or None,
-            owner  or None,
-            owner_norm or None,
-            land_use_stored,
-            safe_upper(row.get("bldgclass")) or None,
-            safe_numeric(row.get("numfloors")),
-            safe_numeric(row.get("unitsres")),
-            safe_numeric(row.get("unitstotal")),
-            safe_int(row.get("yearbuilt")),
-            safe_numeric(row.get("assesstot")),
-            None,  # latitude
-            None,  # longitude
-        ))
-        rows_seen += 1
+            batch.append((
+                bbl,
+                safe_upper(row.get("address")) or None,
+                borough_full,
+                safe_upper(row.get("zipcode")) or None,
+                owner  or None,
+                owner_norm or None,
+                land_use_stored,
+                safe_upper(row.get("bldgclass")) or None,
+                safe_numeric(row.get("numfloors")),
+                safe_numeric(row.get("unitsres")),
+                safe_numeric(row.get("unitstotal")),
+                safe_int(row.get("yearbuilt")),
+                safe_numeric(row.get("assesstot")),
+                None,  # latitude
+                None,  # longitude
+            ))
+            rows_seen += 1
 
-        if len(batch) >= batch_size:
-            total_ups += flush(batch, conn)
-            batch = []
+            if len(batch) >= batch_size:
+                total_ups += flush(batch, conn)
+                batch = []
 
-    total_ups += flush(batch, conn)
-    logger.info(
-        f"PLUTO: {rows_seen:,} residential lots fetched, "
-        f"{total_ups:,} upserted, {skipped:,} skipped (dry_run={dry_run})"
-    )
-    if rows_seen == 0:
-        logger.warning("⚠️  Zero PLUTO rows fetched — check landuse filter and field names")
-    update_ingest_status(conn, "NYC_PLUTO", "success", f"{total_ups} records")
-    return total_ups
+        total_ups += flush(batch, conn)
+        logger.info(
+            f"PLUTO: {rows_seen:,} residential lots fetched, "
+            f"{total_ups:,} upserted, {skipped:,} skipped (dry_run={dry_run})"
+        )
+        if rows_seen == 0:
+            logger.warning("⚠️  Zero PLUTO rows fetched — check landuse filter and field names")
+        update_ingest_status(conn, "NYC_PLUTO", "success", f"{total_ups} records")
+        return total_ups
+    except Exception as exc:
+        conn.rollback()
+        update_ingest_status(conn, "NYC_PLUTO", "failure", str(exc)[:300])
+        raise
 
 
 # ---------------------------------------------------------------------------

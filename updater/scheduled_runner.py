@@ -145,13 +145,13 @@ def get_dynamic_priority_towns(limit=10):
         logger.error(f"Error dynamically determining priority towns: {e}. Falling back to default list.")
         return FALLBACK_PRIORITY_TOWNS
 
-def sweep_stale_locks():
-    """Sweep crashed or orphaned 'running' statuses older than 12 hours."""
+def sweep_stale_locks(max_age_hours: int = 4):
+    """Sweep crashed or orphaned 'running' statuses older than `max_age_hours` hours."""
     try:
         from updater.update_data import get_db_connection, sweep_stale_running_statuses
         conn = get_db_connection()
         try:
-            swept = sweep_stale_running_statuses(conn, max_age_hours=12)
+            swept = sweep_stale_running_statuses(conn, max_age_hours=max_age_hours)
             if swept:
                 logger.warning("Swept %d stale 'running' data_source_status lock(s): %s", len(swept), swept)
         finally:
@@ -209,7 +209,10 @@ def run_nightly_update():
         ] + priority_towns
 
         logger.info(f"Executing: {' '.join(cmd)}")
-        run_source_only(cmd, check=False, timeout=3600)
+        upd_res = run_source_only(cmd, check=False, timeout=3600)
+        if getattr(upd_res, "returncode", 0) != 0:
+            logger.warning("⚠ Vision update_data.py exited with code %s; sweeping any orphaned 'running' locks.", getattr(upd_res, "returncode", "unknown"))
+            sweep_stale_locks(max_age_hours=1)
 
         logger.info("✓ Nightly update process finished")
 
@@ -265,7 +268,10 @@ def run_weekly_nightly_updates():
         ] + target_towns + ["-p", "8"]
         
         logger.info(f"Executing: {' '.join(cmd)}")
-        run_source_only(cmd, check=False)
+        wk_res = run_source_only(cmd, check=False)
+        if getattr(wk_res, "returncode", 0) != 0:
+            logger.warning("⚠ Weekly update_data.py exited with code %s; sweeping any orphaned 'running' locks.", getattr(wk_res, "returncode", "unknown"))
+            sweep_stale_locks(max_age_hours=1)
         
         logger.info("Starting Hartford Code Enforcement ingestion...")
         enforcement_cmd = [sys.executable, "updater/ingest_hartford_enforcement.py"]
@@ -326,7 +332,10 @@ def run_monthly_other_updates():
         ] + target_towns + ["-p", "8"]
         
         logger.info(f"Executing: {' '.join(cmd)}")
-        run_source_only(cmd, check=False)
+        wk_res = run_source_only(cmd, check=False)
+        if getattr(wk_res, "returncode", 0) != 0:
+            logger.warning("⚠ Weekly update_data.py exited with code %s; sweeping any orphaned 'running' locks.", getattr(wk_res, "returncode", "unknown"))
+            sweep_stale_locks(max_age_hours=1)
         
         # Trigger safe network refresh
         logger.info("Triggering post-scrape network and insights rebuild...")
@@ -427,6 +436,8 @@ def run_nightly_other_cities_update():
         ("Multi-city enforcement enrichment (DC/Balt/Boston/Mpls/Philly)", run_city_enforcement_enrichment),
         ("Detroit enforcement and compliance enrichment", run_detroit_enrichment),
         ("Official Maryland eviction event ingest", run_maryland_eviction_ingest),
+        ("Business-only municipal tax delinquency enrichment (Baltimore/NYC/Philly/Miami)", lambda: run_source_only([sys.executable, "updater/enrich_tax_delinquency.py", "--cities", "baltimore", "nyc", "philadelphia", "miami"], check=False, timeout=1200)),
+        ("OH (CLE/CMH/CIN), Charlotte NC & Norfolk VA code violation enrichment", lambda: run_source_only([sys.executable, "updater/enrich_oh_nc_va_violations.py"], check=False, timeout=1200)),
         ("DC CAMA enrichment", lambda: run_source_only([sys.executable, "scripts/enrich_dc_cama.py"], check=False, timeout=900)),
     ]
 
@@ -675,37 +686,53 @@ def run_daily_landing_cache_refresh():
         logger.error("✘ Daily landing snapshot cache refresh crashed: %s", e)
     logger.info("=" * 80)
 
-def run_nightly_reviewer_report_evaluation():
-    """Nightly evidence-based evaluation of trusted-reviewer error reports, generalized
-    system-wide linking rule updates, and audit-gated network rebuilds (runs BEFORE the
-    08:00 UTC daily digest so the email includes full actions + 1-click revert links)."""
-    logger.info("=" * 80)
-    logger.info("Starting Nightly Trusted-Reviewer Report Evaluation & Generalized Rule Pass")
-    logger.info("=" * 80)
+def run_automated_feedback_sweep():
+    """Frequent (every 15 min) automated feedback assessment, remediation, and user/maintainer
+    email dispatch for both `user_feedback` and `network_error_reports`."""
     try:
-        cmd = [sys.executable, "updater/evaluate_reviewer_reports.py"]
+        cmd = [sys.executable, "updater/process_feedback.py"]
         res = run_source_only(cmd, check=False, timeout=NETWORK_REBUILD_TIMEOUT)
-        if getattr(res, "returncode", 1) == 0:
-            logger.info("✓ Nightly reviewer report evaluation finished cleanly.")
-        else:
+        if getattr(res, "returncode", 1) != 0:
             logger.warning(
-                "⚠ Nightly reviewer report evaluation exited with code %s.",
+                "⚠ Automated feedback sweep exited with code %s.",
                 getattr(res, "returncode", "unknown"),
             )
     except Exception as e:
-        logger.error("✘ Nightly reviewer report evaluation crashed: %s", e)
+        logger.error("✘ Automated feedback sweep crashed: %s", e)
+
+
+def run_nightly_reviewer_report_evaluation():
+    """Nightly evidence-based evaluation of all user feedback & trusted-reviewer error reports,
+    generalized system-wide linking rule updates, audit-gated network rebuilds, and outcome emails
+    (runs BEFORE the 08:00 UTC daily digest so the email includes full actions + 1-click revert links)."""
+    logger.info("=" * 80)
+    logger.info("Starting Nightly Automated Feedback & Trusted-Reviewer Report Evaluation Pass")
+    logger.info("=" * 80)
+    try:
+        cmd = [sys.executable, "updater/process_feedback.py"]
+        res = run_source_only(cmd, check=False, timeout=NETWORK_REBUILD_TIMEOUT)
+        if getattr(res, "returncode", 1) == 0:
+            logger.info("✓ Nightly automated feedback evaluation finished cleanly.")
+        else:
+            logger.warning(
+                "⚠ Nightly automated feedback evaluation exited with code %s.",
+                getattr(res, "returncode", "unknown"),
+            )
+    except Exception as e:
+        logger.error("✘ Nightly automated feedback evaluation crashed: %s", e)
     logger.info("=" * 80)
 
 
 def _daily_report_thread():
-    """Independent daemon thread for daily usage report, reviewer report evaluation & daily landing cache warmup.
+    """Independent daemon thread for daily usage report, automated feedback processing & daily landing cache warmup.
     Runs on its own schedule.Scheduler() instance so it is never blocked by long-running
     nightly syncs that monopolize the main schedule loop for hours."""
     daily_schedule = schedule.Scheduler()
+    daily_schedule.every(15).minutes.do(run_automated_feedback_sweep)
     daily_schedule.every().day.at("06:15").do(run_daily_landing_cache_refresh)
     daily_schedule.every().day.at("06:45").do(run_nightly_reviewer_report_evaluation)
     daily_schedule.every().day.at("08:00").do(run_daily_usage_report)
-    logger.info("[Daily Report & Cache Thread] Started — landing cache 06:15 UTC, reviewer report eval 06:45 UTC, daily digest 08:00 UTC")
+    logger.info("[Daily Report & Cache Thread] Started — automated feedback every 15m, landing cache 06:15 UTC, nightly eval 06:45 UTC, daily digest 08:00 UTC")
     while True:
         daily_schedule.run_pending()
         time.sleep(30)

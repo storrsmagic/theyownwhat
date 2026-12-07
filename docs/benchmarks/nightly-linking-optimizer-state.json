@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "cursor_index": 15,
+  "cycle_number": 5,
+  "priority_queue": [],
+  "last_run_at": "2026-12-07T08:31:37Z",
+  "timings_baseline": {},
+  "history": [
+    {
+      "run_id": "nlo-20261119T024812Z",
+      "started_at": "2026-11-19T02:48:12Z",
+      "jurisdictions": [
+        "vt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-3.1-pro-preview",
+      "elapsed_s": 6.2
+    },
+    {
+      "run_id": "nlo-20261119T051518Z",
+      "started_at": "2026-11-19T05:15:18Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 3498.38
+    },
+    {
+      "run_id": "nlo-20261120T063246Z",
+      "started_at": "2026-11-20T06:32:46Z",
+      "jurisdictions": [
+        "ca",
+        "mn",
+        "va",
+        "nc",
+        "nj"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 412.28
+    },
+    {
+      "run_id": "nlo-20261121T113313Z",
+      "started_at": "2026-11-21T11:33:13Z",
+      "jurisdictions": [
+        "oh",
+        "co",
+        "wi",
+        "ar",
+        "mt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 515.97
+    },
+    {
+      "run_id": "nlo-20261122T104422Z",
+      "started_at": "2026-11-22T10:44:22Z",
+      "jurisdictions": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit",
+        "philadelphia"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 318.73
+    },
+    {
+      "run_id": "nlo-20261123T062409Z",
+      "started_at": "2026-11-23T06:24:09Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 452.87
+    },
+    {
+      "run_id": "nlo-20261124T064226Z",
+      "started_at": "2026-11-24T06:42:26Z",
+      "jurisdictions": [
+        "ca",
+        "mn",
+        "va",
+        "nc",
+        "nj"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 455.37
+    },
+    {
+      "run_id": "nlo-20261125T051520Z",
+      "started_at": "2026-11-25T05:15:20Z",
+      "jurisdictions": [
+        "oh",
+        "co",
+        "wi",
+        "ar",
+        "mt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 400.85
+    },
+    {
+      "run_id": "nlo-20261126T063906Z",
+      "started_at": "2026-11-26T06:39:06Z",
+      "jurisdictions": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit",
+        "philadelphia"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 338.01
+    },
+    {
+      "run_id": "nlo-20261127T062129Z",
+      "started_at": "2026-11-27T06:21:29Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 323.38
+    },
+    {
+      "run_id": "nlo-20261128T070429Z",
+      "started_at": "2026-11-28T07:04:29Z",
+      "jurisdictions": [
+        "ca",
+        "mn",
+        "va",
+        "nc",
+        "nj"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 317.85
+    },
+    {
+      "run_id": "nlo-20261129T102637Z",
+      "started_at": "2026-11-29T10:26:37Z",
+      "jurisdictions": [
+        "oh",
+        "co",
+        "wi",
+        "ar",
+        "mt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 411.68
+    },
+    {
+      "run_id": "nlo-20261130T055635Z",
+      "started_at": "2026-11-30T05:56:35Z",
+      "jurisdictions": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit",
+        "philadelphia"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 299.21
+    },
+    {
+      "run_id": "nlo-20261201T063453Z",
+      "started_at": "2026-12-01T06:34:53Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 343.79
+    },
+    {
+      "run_id": "nlo-20261202T061812Z",
+      "started_at": "2026-12-02T06:18:12Z",
+      "jurisdictions": [
+        "ca",
+        "mn",
+        "va",
+        "nc",
+        "nj"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 339.82
+    },
+    {
+      "run_id": "nlo-20261203T051501Z",
+      "started_at": "2026-12-03T05:15:01Z",
+      "jurisdictions": [
+        "oh",
+        "co",
+        "wi",
+        "ar",
+        "mt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 433.1
+    },
+    {
+      "run_id": "nlo-20261204T071057Z",
+      "started_at": "2026-12-04T07:10:57Z",
+      "jurisdictions": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit",
+        "philadelphia"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 355.11
+    },
+    {
+      "run_id": "nlo-20261205T071632Z",
+      "started_at": "2026-12-05T07:16:32Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 324.07
+    },
+    {
+      "run_id": "nlo-20261206T101025Z",
+      "started_at": "2026-12-06T10:10:25Z",
+      "jurisdictions": [
+        "ca",
+        "mn",
+        "va",
+        "nc",
+        "nj"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 321.76
+    },
+    {
+      "run_id": "nlo-20261207T071728Z",
+      "started_at": "2026-12-07T07:17:28Z",
+      "jurisdictions": [
+        "oh",
+        "co",
+        "wi",
+        "ar",
+        "mt"
+      ],
+      "rules_applied": 0,
+      "rebuilt": [],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 4449.48
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import AlgorithmicEstimateBanner from './AlgorithmicEstimateBanner';
 import { api } from '../api';
 import {
     AlertTriangle,
+    ArrowRight,
     ArrowUpDown,
     Briefcase,
     Building2,
@@ -17,6 +18,8 @@ import {
     Users
 } from 'lucide-react';
 import { formatDisplayName } from '../utils/formatName';
+import { buildNetworkHeaderParts } from '../utils/scrollHighlight';
+import { getTypologyMeta } from '../utils/enrichmentBadges';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
 
 const METRICS = [
@@ -531,10 +534,15 @@ export default function Insights({ data, onSelect, activeState }) {
             <AlgorithmicEstimateBanner />
 
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
-                    <div className="flex items-center gap-2 text-sm font-black text-slate-800">
-                        <MetricIcon size={16} className={metric.key === 'code_violations' ? 'text-red-600' : metric.key === 'evictions' ? 'text-rose-600' : 'text-blue-600'} />
-                        {query ? `${rows.length} Matching Networks` : `Top ${rows.length} Networks`}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
+                    <div>
+                        <div className="flex items-center gap-2 text-sm font-black text-slate-800">
+                            <MetricIcon size={16} className={metric.key === 'code_violations' ? 'text-red-600' : metric.key === 'evictions' ? 'text-rose-600' : 'text-blue-600'} />
+                            {query ? `${rows.length} Matching Networks` : `Top ${rows.length} Networks`}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                            Select a network to view all properties, map, and linked entities
+                        </p>
                     </div>
                     <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         <ArrowUpDown size={12} />
@@ -577,243 +585,380 @@ export default function Insights({ data, onSelect, activeState }) {
     );
 }
 
+function getTypologyDotColor(slug) {
+    switch (slug) {
+        case 'institutional_sfr_reit':
+            return 'bg-purple-500 text-purple-800';
+        case 'corporate_multifamily':
+            return 'bg-indigo-500 text-indigo-700';
+        case 'regional_operator':
+            return 'bg-blue-500 text-blue-700';
+        case 'out_of_state_investor':
+            return 'bg-amber-500 text-amber-800';
+        case 'nonprofit_cdc_housing':
+            return 'bg-teal-500 text-teal-800';
+        case 'public_housing_authority':
+            return 'bg-cyan-500 text-cyan-800';
+        case 'local_small_owner':
+            return 'bg-emerald-500 text-emerald-800';
+        default:
+            return 'bg-slate-400 text-slate-600';
+    }
+}
+
 function NetworkInsightCard({ row, rank, metric, networkMetric, networkMetricsLoading, onSelect }) {
     const name = getNetworkName(row);
     const selectedType = row.entity_type || row.primary_entity_type || 'principal';
     const selectedId = row.entity_id || row.primary_entity_id || row.dimension_key || name;
     const metricValue = getMetricValue(row, metric);
-    const MetricIcon = metric.icon;
     const principals = row.principals || [];
     const reps = row.representative_entities || [];
-    const businesses = [
+    const rawBusinesses = [
         row.business_name,
         row.controlling_business,
         ...(row.business_names || []),
         ...(row.violation_businesses || []),
         ...reps.map(b => b.name || b.entity_name)
     ].filter(Boolean);
-    const ENTITY_PRINCIPAL_RE = /\b(LLC|INC|CORP|CORPORATION|LTD|GROUP|HOLDINGS|REALTY|MANAGEMENT|TRUST|LP|LLP|PARTNERSHIP|PARTNERS|FUND|INVESTMENT|INVESTMENTS)\b/i;
-    const visiblePrincipals = principals
-        .map(p => p.name)
-        .filter(n => n && !ENTITY_PRINCIPAL_RE.test(n))
-        .slice(0, 3);
-    const visibleBusinesses = Array.from(new Set(businesses)).slice(0, 3);
-    const propertyCount = row.property_count || row.value || 0;
-    const businessCount = row.business_count || row.network_business_count || 0;
-    const principalCount = row.principal_count || row.network_principal_count || 0;
-    const hasResolvedEvictionCount = networkMetric && Number.isFinite(Number(networkMetric.eviction_count));
-    const evictionCount = hasResolvedEvictionCount ? Number(networkMetric.eviction_count) : (row.eviction_count || 0);
-    const evictionDisplay = metric.source === 'cached' && networkMetricsLoading && !hasResolvedEvictionCount
-        ? '...'
-        : fmt(evictionCount);
-    const codeCount = row.violation_count || 0;
-    const hartfordCodeCount = networkMetric ? (networkMetric.hartford_code_count || 0) : null;
-    const hartfordOpenCodeCount = networkMetric ? (networkMetric.hartford_open_code_count || 0) : null;
-    const hartfordCodeDisplay = metric.source === 'cached' && networkMetricsLoading && hartfordCodeCount === null
-        ? '...'
-        : hartfordCodeCount !== null ? fmt(hartfordCodeCount) : null;
-    const assessed = Number(row.total_assessed_value || 0);
-    const sourceLabel = metric.source === 'monitor'
-        ? (metric.key === 'code_violations' ? 'Hartford code records' : 'CT Judicial eviction feed')
-        : 'Municipal assessment cache';
 
-    const headlineIsEntity = selectedType === 'business' || ENTITY_PRINCIPAL_RE.test(name);
-    const totalBizCount = Number(businessCount || 0);
-    const inlineEntityCount = headlineIsEntity ? Math.max(0, totalBizCount - 1) : totalBizCount;
-    const inlineEntityLabel = inlineEntityCount > 0
-        ? (headlineIsEntity
-            ? `(& ${fmt(inlineEntityCount)} other ${inlineEntityCount === 1 ? 'entity' : 'entities'})`
-            : `(${fmt(inlineEntityCount)} ${inlineEntityCount === 1 ? 'entity' : 'entities'})`)
-        : '';
+    const ENTITY_PRINCIPAL_RE = /\b(LLC|INC|CORP|CORPORATION|LTD|GROUP|HOLDINGS|REALTY|MANAGEMENT|TRUST|LP|LLP|PARTNERSHIP|PARTNERS|FUND|INVESTMENT|INVESTMENTS)\b/i;
+
+    const hdr = buildNetworkHeaderParts({
+        parentBrand: row.parent_brand,
+        operatorName: null,
+        primaryIndividual: !ENTITY_PRINCIPAL_RE.test(name) ? name : '',
+        displayName: name,
+        formatFn: formatDisplayName,
+    });
+    const headline = hdr.headline;
+    const headlineUpper = headline.toUpperCase();
+    const hasOperator = Boolean(row.parent_brand);
+    const headlineIsEntity = hasOperator || selectedType === 'business' || ENTITY_PRINCIPAL_RE.test(headline);
+    const headlineIsPerson = !headlineIsEntity;
+
+    const orderedPrincipals = [];
+    const seenPrincipals = new Set([headlineUpper]);
+    const pushPrincipal = (raw) => {
+        if (!raw || ENTITY_PRINCIPAL_RE.test(raw)) return;
+        const formatted = formatDisplayName(raw);
+        const key = formatted.toUpperCase();
+        if (!formatted || seenPrincipals.has(key) || orderedPrincipals.length >= 3) return;
+        seenPrincipals.add(key);
+        orderedPrincipals.push({ raw, formatted });
+    };
+    if (hdr.primaryIndividual) pushPrincipal(hdr.primaryIndividual);
+    principals.forEach(p => pushPrincipal(p?.name));
+
+    const orderedBusinesses = [];
+    const seenBusinesses = new Set([headlineUpper]);
+    rawBusinesses.forEach(raw => {
+        if (!raw) return;
+        const formatted = formatDisplayName(raw);
+        const key = formatted.toUpperCase();
+        if (!formatted || seenBusinesses.has(key) || orderedBusinesses.length >= 3) return;
+        seenBusinesses.add(key);
+        orderedBusinesses.push({ raw, formatted });
+    });
+
+    const propertyCount = Number(row.property_count || row.value || 0);
+    const unitCount = Number(row.unit_count || 0);
+    const totalBizCount = Math.max(
+        Number(row.business_count || row.network_business_count || 0),
+        orderedBusinesses.length + (headlineIsEntity ? 1 : 0)
+    );
+    const totalPrincipalCount = Math.max(
+        Number(row.principal_count || row.network_principal_count || 0),
+        orderedPrincipals.length + (headlineIsPerson ? 1 : 0)
+    );
+
+    const extraPrincipals = Math.max(
+        0,
+        totalPrincipalCount - orderedPrincipals.length - (headlineIsPerson ? 1 : 0)
+    );
+    const extraBusinesses = Math.max(
+        0,
+        totalBizCount - orderedBusinesses.length - (headlineIsEntity ? 1 : 0)
+    );
+
+    const hasResolvedEvictionCount = networkMetric && Number.isFinite(Number(networkMetric.eviction_count));
+    const evictionCount = hasResolvedEvictionCount ? Number(networkMetric.eviction_count) : Number(row.eviction_count || 0);
+    const evictionLoading = metric.source === 'cached' && networkMetricsLoading && !hasResolvedEvictionCount;
+    const evictionDisplay = evictionLoading ? '...' : fmt(evictionCount);
+
+    const codeCount = Number(row.violation_count || 0);
+    const hartfordCodeCount = networkMetric ? Number(networkMetric.hartford_code_count || 0) : null;
+    const hartfordOpenCodeCount = networkMetric ? Number(networkMetric.hartford_open_code_count || 0) : null;
+    const assessed = Number(row.total_assessed_value || 0);
+
+    const typMeta = getTypologyMeta(row.owner_typology);
+    const [dotColor, kickerTextColor] = getTypologyDotColor(row.owner_typology).split(' ');
+    const kickerParts = [];
+    if (hasOperator) kickerParts.push('Operating Entity');
+    if (typMeta) kickerParts.push(typMeta.label);
+    if (kickerParts.length === 0) {
+        if (metric.key === 'code_violations') kickerParts.push('Hartford Code Lens');
+        else if (metric.key === 'attorneys') kickerParts.push('Attorney Activity');
+        else if (metric.key === 'evictions') kickerParts.push('Judicial Evictions');
+        else kickerParts.push(headlineIsEntity ? 'Entity Network' : 'Principal Network');
+    }
+    const kickerLabel = kickerParts.join(' · ');
+
+    // Build single-row scoreboard (3-4 cells, zero duplicated counts)
+    const scoreboardCells = [];
+    let entitiesInScoreboard = false;
+    let principalsInScoreboard = false;
+
+    if (propertyCount > 0 || metric.key === 'properties') {
+        scoreboardCells.push({ label: propertyCount === 1 ? 'Property' : 'Properties', value: fmt(propertyCount), tone: 'default' });
+    }
+    if (unitCount > 0 || metric.key === 'units') {
+        scoreboardCells.push({ label: unitCount === 1 ? 'Unit' : 'Units', value: fmt(unitCount), tone: 'default' });
+    }
+    if (assessed > 0) {
+        scoreboardCells.push({ label: 'Assessed', value: formatMoney(assessed), tone: 'default' });
+    }
+
+    if (metric.key === 'code_violations') {
+        scoreboardCells.push({ label: 'Code Cases', value: fmt(codeCount), tone: 'danger' });
+        if (scoreboardCells.length < 4 && evictionCount > 0) {
+            scoreboardCells.push({ label: 'Evictions', value: fmt(evictionCount), tone: 'danger' });
+        }
+    } else if (metric.key === 'attorneys') {
+        const attyFilings = Number(row.attorney_surge_filings || metricValue || 0);
+        scoreboardCells.push({ label: 'Atty Filings', value: fmt(attyFilings), tone: 'amber' });
+        if (scoreboardCells.length < 4 && evictionCount > 0 && evictionCount !== attyFilings) {
+            scoreboardCells.push({ label: 'Evictions', value: fmt(evictionCount), tone: 'danger' });
+        }
+    } else if (evictionLoading || evictionCount > 0 || metric.key === 'evictions') {
+        scoreboardCells.push({
+            label: 'Evictions',
+            value: evictionDisplay,
+            tone: evictionCount > 0 || metric.key === 'evictions' ? 'danger' : 'default'
+        });
+    } else if (hartfordCodeCount && hartfordCodeCount > 0) {
+        scoreboardCells.push({
+            label: 'Hartford Code',
+            value: fmt(hartfordCodeCount),
+            tone: 'danger'
+        });
+    }
+
+    if (scoreboardCells.length < 3 && totalBizCount > 0) {
+        scoreboardCells.push({ label: totalBizCount === 1 ? 'Entity' : 'Entities', value: fmt(totalBizCount), tone: 'default' });
+        entitiesInScoreboard = true;
+    }
+    if (scoreboardCells.length < 3 && totalPrincipalCount > 0) {
+        scoreboardCells.push({ label: totalPrincipalCount === 1 ? 'Principal' : 'Principals', value: fmt(totalPrincipalCount), tone: 'default' });
+        principalsInScoreboard = true;
+    }
+
+    const visibleScoreboard = scoreboardCells.slice(0, 4);
+    const scoreboardGridCols =
+        visibleScoreboard.length === 4
+            ? 'grid-cols-4'
+            : visibleScoreboard.length === 3
+                ? 'grid-cols-3'
+                : visibleScoreboard.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-1';
+
+    const showHartfordCodeLedgerNote =
+        metric.source === 'cached' &&
+        hartfordCodeCount > 0 &&
+        !visibleScoreboard.some(c => c.label === 'Hartford Code');
+
+    const principalsLedgerLabel = !principalsInScoreboard && totalPrincipalCount > 0
+        ? `${fmt(totalPrincipalCount)} ${totalPrincipalCount === 1 ? 'Principal' : 'Principals'}`
+        : (headlineIsPerson ? 'Co-Principals' : 'Principals');
+
+    const entitiesLedgerLabel = !entitiesInScoreboard && totalBizCount > 0
+        ? `${fmt(totalBizCount)} ${totalBizCount === 1 ? 'Entity' : 'Entities'}`
+        : 'Sample LLCs';
 
     return (
         <article
-            onClick={() => onSelect(selectedId, selectedType, name)}
-            onKeyDown={(e) => {
-                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    onSelect(selectedId, selectedType, name);
-                }
-            }}
-            tabIndex={0}
-            className="group cursor-pointer flex h-full min-h-[285px] flex-col rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/10"
+            className="relative group flex h-full flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 text-left shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:border-blue-600 hover:bg-blue-50/30 hover:shadow-lg hover:shadow-blue-500/10 active:translate-y-0 active:scale-[0.995] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 has-[button.card-primary-btn:focus-visible]:outline has-[button.card-primary-btn:focus-visible]:outline-2 has-[button.card-primary-btn:focus-visible]:outline-offset-2 has-[button.card-primary-btn:focus-visible]:outline-blue-600"
         >
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
-                        <Landmark size={18} />
-                    </div>
-                    <div>
-                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Rank #{rank}</div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{sourceLabel}</div>
-                    </div>
-                </div>
-                <div className="flex items-start gap-1.5 shrink-0">
-                    <ReviewerMissedLinkButton
-                        jurisdiction="ct"
-                        networkId={String(row.network_id || '')}
-                        networkName={name}
-                        targetType="network"
-                        targetValue={name}
-                        bridgeContext={{
-                            key_principals: visiblePrincipals,
-                            linked_entities: visibleBusinesses,
-                        }}
-                    />
-                    <ReviewerFlagButton
-                        jurisdiction="ct"
-                        networkId={String(row.network_id || '')}
-                        networkName={name}
-                        targetType="network_merge"
-                        targetValue={name}
-                        bridgeContext={{
-                            key_principals: visiblePrincipals,
-                            linked_entities: visibleBusinesses,
-                        }}
-                    />
-                    <div className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-right ${toneClasses[metric.tone] || toneClasses.blue}`}>
-                        <div className="flex items-center justify-end gap-1 text-[9px] font-black uppercase tracking-wider opacity-80">
-                            <MetricIcon size={11} />
-                            {metric.label}
+            <div className="flex flex-col gap-3 min-w-0">
+                {/* Zone 1: Editorial Header */}
+                <header className="space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className={`flex items-center gap-1.5 min-w-0 text-[10.5px] font-extrabold uppercase tracking-wider ${kickerTextColor}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} aria-hidden="true" />
+                            <span className="truncate">{kickerLabel}</span>
                         </div>
-                        <div className="text-lg font-black leading-none">{fmt(metricValue)}</div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <ReviewerMissedLinkButton
+                                jurisdiction="ct"
+                                networkId={String(row.network_id || '')}
+                                networkName={name}
+                                targetType="network"
+                                targetValue={name}
+                                bridgeContext={{
+                                    key_principals: orderedPrincipals.map(p => p.formatted),
+                                    linked_entities: orderedBusinesses.map(b => b.formatted),
+                                }}
+                            />
+                            <ReviewerFlagButton
+                                jurisdiction="ct"
+                                networkId={String(row.network_id || '')}
+                                networkName={name}
+                                targetType="network_merge"
+                                targetValue={name}
+                                bridgeContext={{
+                                    key_principals: orderedPrincipals.map(p => p.formatted),
+                                    linked_entities: orderedBusinesses.map(b => b.formatted),
+                                }}
+                            />
+                            <span
+                                aria-hidden="true"
+                                className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700 transition-colors group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white"
+                            >
+                                <span>Open</span>
+                                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                        </div>
                     </div>
-                </div>
-            </div>
 
-            <div className="mt-4 min-w-0">
-                <h4 className="line-clamp-2 text-lg font-black leading-tight text-slate-950 group-hover:text-blue-700">
-                    {formatDisplayName(name)}
-                    {inlineEntityLabel && (
-                        <span className="ml-1.5 text-xs font-semibold text-slate-500 whitespace-nowrap tabular-nums">
-                            {inlineEntityLabel}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="shrink-0 inline-flex items-center justify-center rounded-lg bg-slate-900 px-2 py-1 text-sm font-black text-white tabular-nums leading-none transition-colors group-hover:bg-blue-600">
+                            #{rank}
                         </span>
-                    )}
-                </h4>
-                <p className="mt-1 min-h-[18px] truncate text-xs font-semibold tracking-wide text-slate-400">
-                    {row.attorney_surge_name
-                        ? `Attorney: ${formatDisplayName(row.attorney_surge_name)}`
-                        : (visibleBusinesses[0] ? `Sample entity: ${formatDisplayName(visibleBusinesses[0])}` : 'Network portfolio')}
-                </p>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2">
-                <MetricTile label="Properties" value={fmt(propertyCount)} />
-                <MetricTile label="Units" value={fmt(row.unit_count)} />
-                <MetricTile label="Assessed" value={assessed ? formatMoney(assessed) : '-'} />
-                <MetricTile label="People" value={fmt(principalCount)} />
-                <MetricTile
-                    label={metric.key === 'code_violations' ? 'Code' : 'Evictions'}
-                    value={metric.key === 'code_violations' ? fmt(codeCount) : evictionDisplay}
-                    accent={metric.key === 'code_violations' ? 'text-red-700' : 'text-rose-700'}
-                />
-                {metric.source === 'cached' && hartfordCodeDisplay !== null && hartfordCodeCount > 0 && (
-                    <MetricTile
-                        label="Code (Hartford)"
-                        value={hartfordCodeDisplay}
-                        accent="text-red-700"
-                    />
-                )}
-            </div>
-
-            <div className="mt-4 flex-1 space-y-3 border-t border-slate-100 pt-3">
-                {visiblePrincipals.length > 0 && (
-                    <ChipGroup
-                        icon={Users}
-                        label="Source-listed principals"
-                        values={visiblePrincipals}
-                        tone="violet"
-                        targetType="principal"
-                        networkId={String(row.network_id || '')}
-                        networkName={name}
-                    />
-                )}
-                {visibleBusinesses.length > 0 && (
-                    <ChipGroup
-                        icon={Briefcase}
-                        label="Linked entities"
-                        values={visibleBusinesses}
-                        tone="slate"
-                        targetType="entity"
-                        networkId={String(row.network_id || '')}
-                        networkName={name}
-                    />
-                )}
-                {(evictionCount > 0 || codeCount > 0 || row.attorney_surge_filings > 0 || (hartfordCodeCount > 0 && metric.source === 'cached')) && (
-                    <div className="flex flex-wrap gap-1.5">
-                        {evictionCount > 0 && (
-                            <span className="rounded bg-rose-50 px-2 py-1 text-[10px] font-black uppercase text-rose-700">
-                                {fmt(evictionCount)} eviction filings
-                            </span>
-                        )}
-                        {codeCount > 0 && (
-                            <span className="rounded bg-red-50 px-2 py-1 text-[10px] font-black uppercase text-red-700">
-                                {fmt(codeCount)} code records
-                            </span>
-                        )}
-                        {metric.source === 'cached' && hartfordCodeCount > 0 && (
-                            <span className="rounded bg-red-50 px-2 py-1 text-[10px] font-black uppercase text-red-700">
-                                {fmt(hartfordCodeCount)} Hartford code cases
-                                {hartfordOpenCodeCount > 0 && (
-                                    <span className="ml-1 opacity-70">({fmt(hartfordOpenCodeCount)} open)</span>
-                                )}
-                            </span>
-                        )}
-                        {row.attorney_surge_filings > 0 && (
-                            <span className="rounded bg-amber-50 px-2 py-1 text-[10px] font-black uppercase text-amber-700">
-                                {fmt(row.attorney_surge_filings)} attorney-linked filings
-                            </span>
-                        )}
+                        <h4 className="min-w-0 text-base sm:text-[17px] font-black leading-snug tracking-tight text-slate-950 transition-colors group-hover:text-blue-700">
+                            <button
+                                type="button"
+                                onClick={() => onSelect(selectedId, selectedType, name)}
+                                className="card-primary-btn text-left w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 cursor-pointer"
+                            >
+                                <span className="line-clamp-2 break-words">{headline}</span>
+                                <span className="sr-only"> — Open network portfolio</span>
+                            </button>
+                        </h4>
                     </div>
+
+                    {row.attorney_surge_name && (
+                        <p className="truncate text-[11.5px] font-medium text-slate-500">
+                            Plaintiff counsel: <span className="font-semibold text-slate-700">{formatDisplayName(row.attorney_surge_name)}</span>
+                        </p>
+                    )}
+                </header>
+
+                {/* Zone 2: Single-Row Horizontal Scoreboard */}
+                {visibleScoreboard.length > 0 && (
+                    <dl className={`grid ${scoreboardGridCols} divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/90 tabular-nums`}>
+                        {visibleScoreboard.map(cell => (
+                            <div
+                                key={cell.label}
+                                className={`flex flex-col-reverse justify-end px-2 sm:px-2.5 py-2 min-w-0 ${
+                                    cell.tone === 'danger'
+                                        ? 'bg-rose-50/75'
+                                        : cell.tone === 'amber'
+                                            ? 'bg-amber-50/70'
+                                            : ''
+                                }`}
+                            >
+                                <dt className={`mt-0.5 truncate text-[10px] ${
+                                    cell.tone === 'danger'
+                                        ? 'font-bold text-rose-700/85'
+                                        : cell.tone === 'amber'
+                                            ? 'font-bold text-amber-800/85'
+                                            : 'font-semibold text-slate-500'
+                                }`}>
+                                    {cell.label}
+                                </dt>
+                                <dd className={`truncate text-[14.5px] sm:text-[15.5px] font-black leading-tight ${
+                                    cell.tone === 'danger'
+                                        ? 'text-rose-700'
+                                        : cell.tone === 'amber'
+                                            ? 'text-amber-800'
+                                            : 'text-slate-900'
+                                }`}>
+                                    {cell.value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
                 )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Open network
-                </span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
-                    <ArrowUpDown size={13} className="rotate-90" />
+            {/* Zone 3: Two-Row Investigative Dossier Ledger */}
+            {(orderedPrincipals.length > 0 || orderedBusinesses.length > 0 || showHartfordCodeLedgerNote) && (
+                <div className="divide-y divide-slate-100 text-xs">
+                    {orderedPrincipals.length > 0 && (
+                        <div className="grid grid-cols-[84px_1fr] sm:grid-cols-[90px_1fr] gap-2 py-1.5 first:pt-0 last:pb-0 items-baseline">
+                            <span className="text-[11px] font-bold text-slate-400 tabular-nums truncate" title={principalsLedgerLabel}>
+                                {principalsLedgerLabel}
+                            </span>
+                            <p className="leading-snug text-slate-700 min-w-0">
+                                {orderedPrincipals.map((p, idx) => (
+                                    <React.Fragment key={p.raw}>
+                                        {idx > 0 && <span className="text-slate-400 mx-1" aria-hidden="true">&bull;</span>}
+                                        <span className="inline-flex items-center gap-1 max-w-full align-baseline">
+                                            {idx === 0 && !headlineIsPerson ? (
+                                                <strong className="font-extrabold text-indigo-950">{p.formatted}</strong>
+                                            ) : (
+                                                <span className="font-medium text-slate-700">{p.formatted}</span>
+                                            )}
+                                            <ReviewerFlagButton
+                                                jurisdiction="ct"
+                                                networkId={String(row.network_id || '')}
+                                                networkName={name}
+                                                targetType="principal"
+                                                targetValue={p.raw}
+                                            />
+                                        </span>
+                                    </React.Fragment>
+                                ))}
+                                {extraPrincipals > 0 && (
+                                    <span className="ml-1.5 inline-block font-semibold text-slate-400 tabular-nums">
+                                        +{fmt(extraPrincipals)}
+                                    </span>
+                                )}
+                            </p>
+                        </div>
+                    )}
+
+                    {orderedBusinesses.length > 0 && (
+                        <div className="grid grid-cols-[84px_1fr] sm:grid-cols-[90px_1fr] gap-2 py-1.5 first:pt-0 last:pb-0 items-baseline">
+                            <span className="text-[11px] font-bold text-slate-400 tabular-nums truncate" title={entitiesLedgerLabel}>
+                                {entitiesLedgerLabel}
+                            </span>
+                            <p className="leading-snug text-slate-600 font-medium min-w-0">
+                                {orderedBusinesses.map((b, idx) => (
+                                    <React.Fragment key={b.raw}>
+                                        {idx > 0 && <span className="text-slate-400 mx-1" aria-hidden="true">&bull;</span>}
+                                        <span className="inline-flex items-center gap-1 max-w-full align-baseline">
+                                            <span>{b.formatted}</span>
+                                            <ReviewerFlagButton
+                                                jurisdiction="ct"
+                                                networkId={String(row.network_id || '')}
+                                                networkName={name}
+                                                targetType="entity"
+                                                targetValue={b.raw}
+                                            />
+                                        </span>
+                                    </React.Fragment>
+                                ))}
+                                {extraBusinesses > 0 && (
+                                    <span className="ml-1.5 inline-block font-semibold text-slate-400 tabular-nums">
+                                        +{fmt(extraBusinesses)}
+                                    </span>
+                                )}
+                            </p>
+                        </div>
+                    )}
+
+                    {showHartfordCodeLedgerNote && (
+                        <div className="grid grid-cols-[84px_1fr] sm:grid-cols-[90px_1fr] gap-2 pt-1.5 items-baseline">
+                            <span className="text-[11px] font-bold text-rose-600/80">Enforcement</span>
+                            <p className="leading-snug font-semibold text-rose-700 tabular-nums">
+                                {fmt(hartfordCodeCount)} Hartford code {hartfordCodeCount === 1 ? 'case' : 'cases'}
+                                {hartfordOpenCodeCount > 0 ? ` (${fmt(hartfordOpenCodeCount)} open)` : ''}
+                            </p>
+                        </div>
+                    )}
                 </div>
-            </div>
+            )}
         </article>
-    );
-}
-
-function MetricTile({ label, value, accent = 'text-slate-950' }) {
-    return (
-        <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2">
-            <div className="text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</div>
-            <div className={`mt-1 truncate text-sm font-black ${accent}`}>{value}</div>
-        </div>
-    );
-}
-
-function ChipGroup({ icon: Icon, label, values, tone, targetType = 'entity', networkId = '', networkName = '' }) {
-    const toneClass = tone === 'violet'
-        ? 'bg-violet-50 text-violet-700 border-violet-100'
-        : 'bg-slate-50 text-slate-700 border-slate-100';
-
-    return (
-        <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-slate-400">
-                <Icon size={10} />
-                {label}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-                {values.map(value => (
-                    <span key={value} className={`inline-flex items-center gap-1 max-w-full rounded border px-2 py-1 text-[10px] font-bold ${toneClass}`}>
-                        <span className="truncate">{formatDisplayName(value)}</span>
-                        <ReviewerFlagButton
-                            jurisdiction="ct"
-                            networkId={networkId}
-                            networkName={networkName}
-                            targetType={targetType}
-                            targetValue={value}
-                        />
-                    </span>
-                ))}
-            </div>
-        </div>
     );
 }

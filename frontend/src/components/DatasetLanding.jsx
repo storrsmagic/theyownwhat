@@ -7,6 +7,7 @@ import {
   Layers,
   MapPinned,
   Search,
+  ShieldAlert,
   User,
   X,
 } from 'lucide-react';
@@ -361,13 +362,13 @@ export default function DatasetLanding({
 
   return (
     <div className="landing-viewport-shell w-full bg-slate-50/80 text-slate-900">
-      <div className="mx-auto w-full max-w-5xl xl:max-w-[1160px] px-4 sm:px-6 pt-5 sm:pt-7 pb-24 md:pb-8 flex flex-col gap-5">
+      <div className="mx-auto w-full max-w-5xl xl:max-w-[1160px] px-4 sm:px-6 pt-3.5 sm:pt-7 pb-24 md:pb-8 flex flex-col gap-3.5 sm:gap-5">
         {/* Clean Header with Optional Understated Overall Totals */}
         <header className="mx-auto w-full max-w-3xl text-center">
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 [text-wrap:balance]">
+          <h2 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900 [text-wrap:balance]">
             Who really owns our neighborhoods?
           </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
             Explore public property records and corporate ownership networks
             {overallTotals.properties ? (
               <>
@@ -400,10 +401,73 @@ export default function DatasetLanding({
         {/* Algorithmic Estimate Disclosure */}
         <AlgorithmicEstimateBanner />
 
+        {/* Quick Path Overview on Mobile / Tablet so every path forward is visible immediately */}
+        <nav
+          aria-label="Ways to start exploring"
+          className="lg:hidden grid grid-cols-2 sm:grid-cols-3 gap-2"
+        >
+          <a
+            href="#landing-path-search"
+            onClick={() => {
+              window.setTimeout(() => omniInputRef.current?.focus(), 120);
+            }}
+            className="min-h-[44px] flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 hover:bg-blue-100/80 px-3 py-2 text-left transition-colors"
+          >
+            <Search className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-[10px] font-black uppercase tracking-wider text-blue-700">
+                Path 1
+              </span>
+              <span className="block text-xs font-bold text-slate-900 leading-tight">
+                Search records
+              </span>
+            </span>
+          </a>
+
+          <a
+            href="#landing-path-places"
+            className="min-h-[44px] flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100/80 px-3 py-2 text-left transition-colors"
+          >
+            <Building2 className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-[10px] font-black uppercase tracking-wider text-indigo-700">
+                Path 2
+              </span>
+              <span className="block text-xs font-bold text-slate-900 leading-tight">
+                Browse {baseDatasets.length} places
+              </span>
+            </span>
+          </a>
+
+          {onOpenMonitor && (
+            <button
+              type="button"
+              onClick={() => onOpenMonitor('HARTFORD')}
+              className="col-span-2 sm:col-span-1 min-h-[44px] flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100/80 px-3 py-2 text-left transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-[10px] font-black uppercase tracking-wider text-rose-700">
+                    Path 3
+                  </span>
+                  <span className="block text-xs font-bold text-slate-900 leading-tight">
+                    Owner Rap Sheets
+                  </span>
+                </span>
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-rose-400 shrink-0 sm:hidden" aria-hidden="true" />
+            </button>
+          )}
+        </nav>
+
         {/* TWO CRYSTAL-CLEAR ENTRY PATHS */}
-        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
           {/* PATH 1: SEARCH */}
-          <article className="rounded-2xl border-2 border-blue-200/90 bg-white p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+          <article
+            id="landing-path-search"
+            className="scroll-mt-24 rounded-2xl border-2 border-blue-200/90 bg-white p-4 sm:p-6 shadow-sm flex flex-col gap-3.5 sm:gap-4"
+          >
             <header>
               <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200/80 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-blue-700">
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -597,7 +661,33 @@ export default function DatasetLanding({
               </div>
 
               {/* Concise guide to what the search checks */}
-              <dl className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 grid grid-cols-1 gap-2.5">
+              <details className="lg:hidden rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs">
+                <summary className="font-bold text-slate-700 cursor-pointer select-none">
+                  What records can I search? (Addresses, LLCs, Officers)
+                </summary>
+                <dl className="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 gap-2">
+                  <div>
+                    <dt className="font-bold text-slate-800">Building or street address</dt>
+                    <dd className="text-slate-500 leading-snug">
+                      Find the deeded owner, linked LLCs, and other properties tied to the same ownership network.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-800">Owner LLC or management company</dt>
+                    <dd className="text-slate-500 leading-snug">
+                      Trace single-purpose entities through shared mailing addresses and public corporate registries.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-800">Corporate officer or principal</dt>
+                    <dd className="text-slate-500 leading-snug">
+                      Look up registered principals and agents listed on loaded state business filings.
+                    </dd>
+                  </div>
+                </dl>
+              </details>
+
+              <dl className="hidden lg:grid rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 grid-cols-1 gap-2.5">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-blue-600">
                     <MapPinned className="w-3.5 h-3.5" aria-hidden="true" />
@@ -644,7 +734,10 @@ export default function DatasetLanding({
           </div>
 
           {/* PATH 2: SELECT A JURISDICTION & EXPLORE NETWORKS */}
-          <article className="landing-places-card rounded-2xl border-2 border-indigo-200/90 bg-white p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+          <article
+            id="landing-path-places"
+            className="scroll-mt-24 landing-places-card rounded-2xl border-2 border-indigo-200/90 bg-white p-4 sm:p-6 shadow-sm flex flex-col gap-3.5 sm:gap-4"
+          >
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-200/80 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-indigo-700">
@@ -704,6 +797,38 @@ export default function DatasetLanding({
             )}
           </article>
         </div>
+
+        {/* PATH 3: OWNER RAP SHEETS */}
+        {onOpenMonitor && (
+          <section className="rounded-2xl border border-rose-200/90 bg-white px-4 py-3.5 sm:px-6 sm:py-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600">
+                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200/80 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-700">
+                    Path 3 &middot; Enforcement Rankings
+                  </span>
+                  <h3 className="text-sm sm:text-base font-black tracking-tight text-slate-900">
+                    Owner Rap Sheets
+                  </h3>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600 leading-snug">
+                  Compare landlords and ownership networks by housing code cases, eviction filings, and subsidy records.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenMonitor('HARTFORD')}
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-xs transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+            >
+              <span>Open Rap Sheets</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </section>
+        )}
 
         {/* Quiet Single-Line Provenance & Transparency Footer */}
         <footer className="pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">

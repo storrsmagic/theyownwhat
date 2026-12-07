@@ -1,10 +1,13 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Info, Sparkles, X, Loader2, Gavel, FileText, Settings, Edit3, Save, CheckCircle, Calendar, GitMerge, ArrowLeft, ArrowUp, Building2, ExternalLink, ShieldAlert, BarChart3, ClipboardList, Database, Home, Newspaper, ArrowUpRight, ArrowDownRight, Repeat2, TrendingUp } from 'lucide-react';
+import { Users, Info, Sparkles, X, Loader2, Gavel, FileText, Settings, Edit3, Save, CheckCircle, Calendar, GitMerge, ArrowLeft, ArrowUp, ArrowDown, Building2, ExternalLink, ShieldAlert, BarChart3, ClipboardList, Database, Home, Newspaper, ArrowUpRight, ArrowDownRight, Repeat2, TrendingUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { formatDisplayName } from '../utils/formatName';
+import { buildNetworkHeaderParts } from '../utils/scrollHighlight';
+import { getTypologyMeta } from '../utils/enrichmentBadges';
+import NetworkEnrichmentPanels from './NetworkEnrichmentPanels';
 import { getCtPropertyUnitCount } from '../utils/jurisdiction';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
 
@@ -254,6 +257,7 @@ export default function NetworkProfileCard({
     onFilterSearch,
     isScrolled = false,
     onScrollToTop,
+    onJumpToProperties,
 }) {
     const networkData = rawNetworkData || {};
     const [showReport, setShowReport] = useState(false);
@@ -600,13 +604,50 @@ export default function NetworkProfileCard({
                         )}
                         <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                                <h2 className="text-base md:text-lg font-black text-slate-900 tracking-tight truncate" title={managerName}>
-                                    {formatDisplayName(managerName)}
-                                </h2>
+                                {(() => {
+                                    const ctHdr = buildNetworkHeaderParts({
+                                        parentBrand: networkData?.parent_brand,
+                                        operatorName: null,
+                                        primaryIndividual: networkData?.primary_individual || managerName,
+                                        displayName: managerName,
+                                        formatFn: formatDisplayName,
+                                    });
+                                    return (
+                                        <h2 className="text-base md:text-lg font-black text-slate-900 tracking-tight break-words" title={ctHdr.primaryIndividual ? `${ctHdr.headline} · ${ctHdr.primaryIndividual}` : ctHdr.headline}>
+                                            {ctHdr.headline}
+                                            {ctHdr.primaryIndividual && (
+                                                <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200/80 px-2 py-0.5 text-xs font-bold text-blue-800 align-middle">
+                                                    <Users size={11} aria-hidden="true" className="text-blue-600 shrink-0" />
+                                                    <span>{ctHdr.primaryIndividual}</span>
+                                                </span>
+                                            )}
+                                        </h2>
+                                    );
+                                })()}
                                 {(activeBusinesses.length > 0 || humanPrincipals.length > 0) && (
                                     <span className="text-[9px] bg-slate-100 text-slate-600 border border-slate-200 font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0">
                                         {activeBusinesses.length + humanPrincipals.length + entityPrincipals.length} Network Entities
                                     </span>
+                                )}
+                                {(() => {
+                                    const typMeta = getTypologyMeta(networkData?.owner_typology);
+                                    return typMeta ? (
+                                        <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${typMeta.pillClass}`}>
+                                            {typMeta.label}
+                                        </span>
+                                    ) : null;
+                                })()}
+                                {Array.isArray(networkData?.sec_reit_match) && networkData.sec_reit_match.length > 0 && (
+                                    <a
+                                        href={networkData.sec_reit_match[0].source_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors shrink-0"
+                                        title={`SEC 10-K Exhibit 21 Subsidiary of ${networkData.sec_reit_match[0].parent_reit}`}
+                                    >
+                                        <span>SEC 10-K Ex. 21: {networkData.sec_reit_match[0].parent_reit}</span>
+                                        <ExternalLink size={9} aria-hidden="true" />
+                                    </a>
                                 )}
                             </div>
                             {networkLabel && (
@@ -619,6 +660,17 @@ export default function NetworkProfileCard({
 
                     {/* Right action buttons */}
                     <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+                        {onJumpToProperties && parcelsCount > 0 && (
+                            <button
+                                type="button"
+                                onClick={onJumpToProperties}
+                                className="hidden lg:inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white transition-colors cursor-pointer shrink-0"
+                                title="Jump to full properties table and map below"
+                            >
+                                <span>Properties ({parcelsCount.toLocaleString()})</span>
+                                <ArrowDown size={11} aria-hidden="true" />
+                            </button>
+                        )}
                         <ReviewerMissedLinkButton
                             jurisdiction="ct"
                             networkId={String(networkData?.network_id || networkData?.id || '')}
@@ -1116,6 +1168,11 @@ export default function NetworkProfileCard({
                             </div>
                         </div>
                     )}
+                    <NetworkEnrichmentPanels
+                        habitabilityBreakdown={networkData?.habitability_breakdown}
+                        phoenixPredecessors={networkData?.phoenix_predecessors}
+                        webMergeLeads={networkData?.web_merge_leads}
+                    />
                 </div>
             );
                         })()}

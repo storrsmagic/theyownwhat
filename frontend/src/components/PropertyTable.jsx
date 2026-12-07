@@ -615,7 +615,9 @@ export default function PropertyTable({
                             }
                         }}
                         className={`transition-colors group cursor-pointer border-b border-gray-50 border-l-2
-                            ${isNonLocal
+                            ${p._isSearchFocusMatch
+                                ? 'bg-amber-50/90 hover:bg-amber-100/80 border-l-amber-500 ring-2 ring-inset ring-amber-400'
+                                : isNonLocal
                                 ? 'bg-amber-50/10 hover:bg-amber-50/20 border-l-amber-400'
                                 : p.isComplex
                                     ? 'bg-indigo-50/30 hover:bg-indigo-50/60 border-l-transparent'
@@ -810,7 +812,7 @@ export default function PropertyTable({
                                                     el.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
                                                     setTimeout(() => { if (el) el.innerHTML = original; }, 1000);
                                                 }}
-                                                className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-all border border-transparent hover:border-slate-200 shadow-sm"
+                                                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-all border border-transparent hover:border-slate-200 shadow-sm"
                                                 title="Copy Full Address"
                                             >
                                                 <Copy size={12} />
@@ -855,17 +857,20 @@ export default function PropertyTable({
                         {
                             viewMode === 'list' && !isMultiSelectActive && (
                                 <td className="p-2">
-                                    <a
-                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address}, ${p.city} ${mapState}`)}`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center justify-center w-6 h-6 rounded bg-gray-50 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-colors"
-                                        onClick={(e) => e.stopPropagation()}
-                                        aria-label="View on Google Maps"
-                                        title="Open in Google Maps"
-                                    >
-                                        <Map className="w-3 h-3" />
-                                    </a>
+                                    <div className="flex items-center justify-end gap-1.5">
+                                        <a
+                                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.address}, ${p.city} ${mapState}`)}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center justify-center w-6 h-6 rounded bg-gray-50 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-colors"
+                                            onClick={(e) => e.stopPropagation()}
+                                            aria-label="View on Google Maps"
+                                            title="Open in Google Maps"
+                                        >
+                                            <Map className="w-3 h-3" />
+                                        </a>
+                                        <ChevronRight size={14} aria-hidden="true" className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                    </div>
                                 </td>
                             )
                         }
@@ -1198,6 +1203,11 @@ export default function PropertyTable({
 
             {/* Content Area */}
             <div className={`flex-1 flex flex-col min-h-0 bg-white relative ${autoHeight ? '' : 'h-full overflow-auto'}`}>
+                {sortedProperties.length > 0 && (
+                    <div className="px-3 sm:px-4 py-1.5 bg-slate-50/70 border-b border-slate-100 text-[11px] text-slate-500 shrink-0">
+                        Select any property for full assessment, sales history &amp; official records
+                    </div>
+                )}
                 {viewMode === 'list' && (
                     <div className={`w-full bg-slate-50 md:bg-white ${autoHeight ? 'overflow-visible' : 'flex-1 overflow-auto min-h-0'}`}>
                         {/* Desktop Table View */}
@@ -1219,7 +1229,7 @@ export default function PropertyTable({
                                         <SortHeader label="City" sortKey="city" currentSort={sortConfig} onSort={handleSort} />
                                         <SortHeader label="Owner" sortKey="owner" currentSort={sortConfig} onSort={handleSort} />
                                         <SortHeader label="Assessed" sortKey="assessed_value" currentSort={sortConfig} onSort={handleSort} />
-                                        {!isMultiSelectActive && <th className="p-2 w-10"></th>}
+                                        {!isMultiSelectActive && <th className="p-2 w-14"></th>}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -1302,19 +1312,24 @@ export default function PropertyTable({
                                                             {p.address}
                                                             {!p.isComplex && p.derivedUnit && <span className="text-slate-400 font-medium ml-1">#{p.derivedUnit}</span>}
                                                         </h4>
-                                                        <ReviewerFlagButton
-                                                            jurisdiction={String(activeState || 'CT').toLowerCase()}
-                                                            networkId={String(networkId || '')}
-                                                            networkName={networkName}
-                                                            targetType="property"
-                                                            targetValue={`${p.address || ''}${p.city ? `, ${p.city}` : ''}`.trim()}
-                                                            targetId={String(p.id || '')}
-                                                            bridgeContext={{
-                                                                owner: p.owner || '',
-                                                                mailing_address: p.mailing_address || p.details?.mailing_address || '',
-                                                                city: p.city || p.property_city || '',
-                                                            }}
-                                                        />
+                                                        <div className="flex items-center gap-1.5 shrink-0">
+                                                            <ReviewerFlagButton
+                                                                jurisdiction={String(activeState || 'CT').toLowerCase()}
+                                                                networkId={String(networkId || '')}
+                                                                networkName={networkName}
+                                                                targetType="property"
+                                                                targetValue={`${p.address || ''}${p.city ? `, ${p.city}` : ''}`.trim()}
+                                                                targetId={String(p.id || '')}
+                                                                bridgeContext={{
+                                                                    owner: p.owner || '',
+                                                                    mailing_address: p.mailing_address || p.details?.mailing_address || '',
+                                                                    city: p.city || p.property_city || '',
+                                                                }}
+                                                            />
+                                                            {!p.isComplex && !isMultiSelectActive && (
+                                                                <ChevronRight size={15} aria-hidden="true" className="text-slate-300 shrink-0" />
+                                                            )}
+                                                        </div>
                                                     </div>
 
                                                     <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-500 font-medium">

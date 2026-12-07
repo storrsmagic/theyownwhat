@@ -3,11 +3,8 @@ const API_BASE = '/api';
 export const api = {
     get: async (endpoint) => {
         const res = await fetch(`${API_BASE}${endpoint}`);
-        console.log(`API GET ${endpoint}:`, res.status);
         if (!res.ok) throw new Error(`API Error: ${res.statusText}`);
-        const data = await res.json();
-        console.log(`API response data:`, data);
-        return data;
+        return res.json();
     },
     post: async (endpoint, body) => {
         const res = await fetch(`${API_BASE}${endpoint}`, {

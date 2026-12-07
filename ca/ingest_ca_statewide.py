@@ -208,8 +208,9 @@ def import_ca_track_a_spot_data(
                 else:
                     la_by_addr.setdefault(an, bbl)
 
+        cutoff_365d = dt.date.today() - dt.timedelta(days=365)
         stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
-            "vt": 0, "vo": 0, "last_v": None, "et": 0, "last_e": None
+            "vt": 0, "vo": 0, "v365": 0, "last_v": None, "et": 0, "e365": 0, "last_e": None
         })
         with gzip.open(overlays_gz, "rt", encoding="utf-8", errors="replace") as gz:
             reader = csv.DictReader(gz)
@@ -234,16 +235,22 @@ def import_ca_track_a_spot_data(
                 if kind == "eviction":
                     res["evictions_matched"] += 1
                     st["et"] += 1
-                    if edt and (st["last_e"] is None or edt > st["last_e"]):
-                        st["last_e"] = edt
+                    if edt:
+                        if edt >= cutoff_365d:
+                            st["e365"] += 1
+                        if st["last_e"] is None or edt > st["last_e"]:
+                            st["last_e"] = edt
                 else:
                     res["violations_matched"] += 1
                     st["vt"] += 1
                     vstat = (source_text(r.get("status")) or "").upper()
                     if vstat not in ("COMPLIED", "CLOSED", "ABATED", "CANCELLED", "CANCELED", "RESOLVED"):
                         st["vo"] += 1
-                    if edt and (st["last_v"] is None or edt > st["last_v"]):
-                        st["last_v"] = edt
+                    if edt:
+                        if edt >= cutoff_365d:
+                            st["v365"] += 1
+                        if st["last_v"] is None or edt > st["last_v"]:
+                            st["last_v"] = edt
 
         if stats:
             with conn.cursor() as cur:
@@ -251,20 +258,22 @@ def import_ca_track_a_spot_data(
                     cur,
                     """
                     INSERT INTO ca_bbl_stats (
-                        jurisdiction, bbl, violations_total, violations_open, last_violation_date,
-                        evictions_total, last_eviction_date, updated_at
+                        jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date,
+                        evictions_total, evictions_last_365d, last_eviction_date, updated_at
                     )
                     VALUES %s
                     ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                         violations_total = EXCLUDED.violations_total,
                         violations_open = EXCLUDED.violations_open,
+                        violations_last_365d = EXCLUDED.violations_last_365d,
                         last_violation_date = COALESCE(EXCLUDED.last_violation_date, ca_bbl_stats.last_violation_date),
                         evictions_total = EXCLUDED.evictions_total,
+                        evictions_last_365d = EXCLUDED.evictions_last_365d,
                         last_eviction_date = COALESCE(EXCLUDED.last_eviction_date, ca_bbl_stats.last_eviction_date),
                         updated_at = NOW();
                     """,
-                    [("ca", b, s["vt"], s["vo"], s["last_v"], s["et"], s["last_e"]) for b, s in stats.items()],
-                    template="(%s, %s, %s, %s, %s::date, %s, %s::date, NOW())",
+                    [("ca", b, s["vt"], s["vo"], s["v365"], s["last_v"], s["et"], s["e365"], s["last_e"]) for b, s in stats.items()],
+                    template="(%s, %s, %s, %s, %s, %s::date, %s, %s, %s::date, NOW())",
                     page_size=2500,
                 )
             conn.commit()

@@ -567,22 +567,30 @@ def verify_global_platform(rec: CheckRecorder, api_base: str, nginx_base: Option
         f"Ran {res.testsRun} deterministic normalization/registrar/clustering unit assertions (failures={len(res.failures) + len(res.errors)})",
     )
 
-    # 5. Frontend UI contract alignment (`DatasetLanding.jsx` vs `FreshnessModal.jsx`)
+    # 5. Frontend UI contract alignment (`DatasetLanding.jsx` + `api/landing_cache.py` vs `FreshnessModal.jsx`)
     landing_path = os.path.join(REPO_ROOT, "frontend", "src", "components", "DatasetLanding.jsx")
     freshness_path = os.path.join(REPO_ROOT, "frontend", "src", "components", "FreshnessModal.jsx")
+    landing_cache_path = os.path.join(REPO_ROOT, "api", "landing_cache.py")
     if os.path.exists(landing_path) and os.path.exists(freshness_path):
         with open(landing_path, "r", encoding="utf-8") as f:
             landing_src = f.read()
         with open(freshness_path, "r", encoding="utf-8") as f:
             freshness_src = f.read()
-        has_miami_freshness = "'MIAMI'" in freshness_src
-        has_mpls_code = "'MINNEAPOLIS'" in landing_src and "CODE_CASE_DATASET_KEYS" in landing_src
+        landing_cache_src = ""
+        if os.path.exists(landing_cache_path):
+            with open(landing_cache_path, "r", encoding="utf-8") as f:
+                landing_cache_src = f.read()
+        has_miami_freshness = "'MIAMI'" in freshness_src or "'FL'" in freshness_src
+        has_mn_landing = "key: 'MN'" in landing_src
+        has_mn_code = (
+            '"MN"' in landing_cache_src or "'MN'" in landing_cache_src
+        ) and "CODE_CASE_DATASET_KEYS" in landing_cache_src
         rec.record(
             "GLOBAL",
             "ui_reality",
             "frontend_dataset_contract_alignment",
-            has_miami_freshness and has_mpls_code,
-            f"FreshnessModal includes MIAMI={has_miami_freshness}; DatasetLanding CODE_CASE_DATASET_KEYS includes MINNEAPOLIS={has_mpls_code}",
+            has_miami_freshness and has_mn_landing and has_mn_code,
+            f"FreshnessModal includes MIAMI/FL={has_miami_freshness}; DatasetLanding includes MN={has_mn_landing}; landing_cache CODE_CASE_DATASET_KEYS includes MN={has_mn_code}",
         )
 
 

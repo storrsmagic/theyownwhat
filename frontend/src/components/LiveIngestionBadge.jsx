@@ -41,17 +41,24 @@ export default function LiveIngestionBadge({
         type="button"
         {...{ interestfor: tooltipId }}
         onClick={handleClick}
+        aria-label={isMobile ? 'Updated Daily — inspect data freshness' : undefined}
         className={
           isMobile
-            ? 'md:hidden inline-flex items-center gap-1.5 px-2 py-1 text-[10.5px] font-extrabold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-lg shrink-0 whitespace-nowrap cursor-pointer transition-colors'
-            : 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 shadow-2xs shrink-0 whitespace-nowrap cursor-pointer'
+            ? 'md:hidden inline-flex items-center justify-center gap-1.5 min-h-[30px] min-w-[30px] px-2 py-1 text-[10.5px] font-extrabold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 rounded-lg shrink-0 whitespace-nowrap cursor-pointer transition-colors'
+            : 'inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 shadow-2xs shrink-0 whitespace-nowrap cursor-pointer'
         }
       >
         <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
           <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
         </span>
-        <span>{isMobile ? 'Updated Daily' : 'Expanding Daily'}</span>
+        {isMobile ? (
+          <span className="hidden min-[430px]:inline">Updated Daily</span>
+        ) : (
+          <span>
+            <span className="hidden lg:inline">Expanding </span>Daily
+          </span>
+        )}
       </button>
 
       <div
@@ -75,6 +82,14 @@ export default function LiveIngestionBadge({
             <p className="mt-1.5 text-xs sm:text-sm font-extrabold leading-snug text-white">
               New public property, corporate, and enforcement records are being ingested and analyzed every day—check back often.
             </p>
+            <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-amber-400/15 border border-amber-300/35 px-2.5 py-1 text-[11px] font-semibold text-amber-100">
+              <span className="rounded bg-amber-400/25 px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-amber-200">
+                New
+              </span>
+              <span>
+                <strong>Landlord Rap Sheets</strong> now live across <strong>11 cities &amp; metros</strong> — Hartford, NYC, Philadelphia, Boston, Chicago, Detroit, Baltimore, Minneapolis, Miami-Dade, Ohio metros (Cleveland, Columbus, Cincinnati), and Charlotte.
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 bg-white">

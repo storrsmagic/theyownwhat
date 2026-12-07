@@ -275,8 +275,9 @@ def import_fl_ny_overlays(conn, gz_path: str) -> Dict[str, int]:
             if sbl:
                 ny_by_sbl.setdefault(sbl, bbl)
 
-    fl_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "last_v": None})
-    ny_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "last_v": None})
+    cutoff_365d = dt.date.today() - dt.timedelta(days=365)
+    fl_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "v365": 0, "last_v": None})
+    ny_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"vt": 0, "vo": 0, "v365": 0, "last_v": None})
     matched = {"fl": 0, "ny": 0}
     matched_by_city: Dict[str, int] = defaultdict(int)
 
@@ -322,8 +323,11 @@ def import_fl_ny_overlays(conn, gz_path: str) -> Dict[str, int]:
             if vstat in ("OPEN", "ACTIVE", "INITIATED", "PENDING", "VIOLATION") or vstat.startswith("OPEN"):
                 st["vo"] += 1
             vdt = _parse_any_date(r.get("event_date"))
-            if vdt and (st["last_v"] is None or vdt > st["last_v"]):
-                st["last_v"] = vdt
+            if vdt:
+                if vdt >= cutoff_365d:
+                    st["v365"] += 1
+                if st["last_v"] is None or vdt > st["last_v"]:
+                    st["last_v"] = vdt
 
     for jur, stats_map, src_key, desc in (
         ("fl", fl_stats, "FL_ORLANDO_GAINESVILLE_CODE", "Orlando & Gainesville Code Enforcement"),
@@ -336,17 +340,18 @@ def import_fl_ny_overlays(conn, gz_path: str) -> Dict[str, int]:
                 cur,
                 f"""
                 INSERT INTO {jur}_bbl_stats (
-                    jurisdiction, bbl, violations_total, violations_open, last_violation_date, updated_at
+                    jurisdiction, bbl, violations_total, violations_open, violations_last_365d, last_violation_date, updated_at
                 )
                 VALUES %s
                 ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                     violations_total = GREATEST(COALESCE({jur}_bbl_stats.violations_total, 0), EXCLUDED.violations_total),
                     violations_open = GREATEST(COALESCE({jur}_bbl_stats.violations_open, 0), EXCLUDED.violations_open),
+                    violations_last_365d = GREATEST(COALESCE({jur}_bbl_stats.violations_last_365d, 0), EXCLUDED.violations_last_365d),
                     last_violation_date = GREATEST({jur}_bbl_stats.last_violation_date, EXCLUDED.last_violation_date),
                     updated_at = NOW();
                 """,
-                [(jur, b, s["vt"], s["vo"], s["last_v"]) for b, s in stats_map.items()],
-                template="(%s, %s, %s, %s, %s::date, NOW())",
+                [(jur, b, s["vt"], s["vo"], s["v365"], s["last_v"]) for b, s in stats_map.items()],
+                template="(%s, %s, %s, %s, %s, %s::date, NOW())",
                 page_size=2500,
             )
         conn.commit()

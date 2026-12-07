@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Building, Building2, Users, MapPin, ChevronRight, ChevronDown, Search, X,
-  ArrowLeft, ArrowUp, ArrowDown, ArrowUpRight, ExternalLink, Home, TrendingUp, Loader2,
-  Info, Scale, Gavel, TriangleAlert, GitMerge,
+  Building, Building2, User, Users, MapPin, ChevronRight, ChevronDown, Search, X,
+  ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ExternalLink, Home, TrendingUp, Loader2,
+  Info, Scale, Gavel, TriangleAlert, GitMerge, Receipt,
   Hash, Calendar, DollarSign, Layers, ArrowUpDown, Filter, Map as MapIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDisplayName } from '../utils/formatName';
+import { buildNetworkHeaderParts, scrollIntoViewAsync } from '../utils/scrollHighlight';
+import { OWNER_TYPOLOGY_FILTERS, getTypologyMeta } from '../utils/enrichmentBadges';
+import NetworkEnrichmentPanels from './NetworkEnrichmentPanels';
 import AlgorithmicEstimateBanner from './AlgorithmicEstimateBanner';
+import TaxDelinquencySourceNotice from './TaxDelinquencySourceNotice';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
 import { MobileBelowFoldCue, NativeLoadingSpinner, NotablePortfoliosSkeleton } from './NotablePortfoliosCue';
 
@@ -1739,18 +1743,28 @@ const BoroughBadge = ({ borough }) => {
   );
 };
 
-const ViolationBadge = ({ openC, openAll, evictions, nhpdSubsidy, nhpdProgram, nhpdExpiration, subsidies, agencyLabel = 'Code', hasViolationClasses = false }) => {
+const ViolationBadge = ({ openC, openAll, evictions, nhpdSubsidy, nhpdProgram, nhpdExpiration, subsidies, taxDelinquent = false, taxDelinquentAmount = null, taxDelinquentStatus = null, agencyLabel = 'Code', hasViolationClasses = false }) => {
   const hasSubsidy = Boolean(nhpdSubsidy || nhpdProgram || (subsidies && subsidies.length > 0));
   const subProg = nhpdProgram || (subsidies && subsidies.length > 0 ? (subsidies[0].program_name || subsidies[0].subsidy_type) : 'Subsidized');
   const subTitle = nhpdExpiration ? `NHPD Subsidy Program: ${subProg} (Expires: ${nhpdExpiration})` : `NHPD Subsidy Program: ${subProg}`;
   const effectiveOpenC = hasViolationClasses ? (Number(openC) || 0) : 0;
+  const hasTaxDelinq = Boolean(taxDelinquent);
 
-  if (!effectiveOpenC && !openAll && !evictions && !hasSubsidy) return null;
+  if (!effectiveOpenC && !openAll && !evictions && !hasSubsidy && !hasTaxDelinq) return null;
   return (
     <div className="flex gap-1 flex-wrap items-center">
       {hasSubsidy && (
         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black whitespace-nowrap bg-purple-100 text-purple-700 border border-purple-200" title={subTitle}>
           <Building size={9} aria-hidden="true" /> {subProg}
+        </span>
+      )}
+      {hasTaxDelinq && (
+        <span
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-black whitespace-nowrap bg-rose-100 text-rose-800 border border-rose-200"
+          aria-label={taxDelinquentStatus || 'Business-owned parcel with tax delinquency'}
+        >
+          <Receipt size={9} aria-hidden="true" />
+          {Number(taxDelinquentAmount) > 0 ? `Tax ${fmtMoney(taxDelinquentAmount)}` : 'Tax Delinquent'}
         </span>
       )}
       {effectiveOpenC > 0 && (
@@ -2174,6 +2188,12 @@ function BuildingDrawer({ p, networkName, onClose, onSelectParcel, config }) {
               {(p.violations_total>0||p.evictions_total>0) && <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${grade[1]}`}>{grade[0]}</span>}
               {p.is_rent_stabilized && <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200" title="PLUTO structural proxy: 6+ residential units built before 1974 (not an official DHCR rent-stabilization filing)">Pre-1974 6+ Unit (RS Proxy)</span>}
               {p.nhpd_subsidy && <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">{p.nhpd_program||'Subsidized'}</span>}
+              {p.tax_delinquent && (
+                <span className="inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                  <Receipt size={10} aria-hidden="true" />
+                  Tax Delinquent
+                </span>
+              )}
               {p.compliance_active && <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">Compliant</span>}
               {p.registration_id && <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">{config.registrationBadge || 'Registered Rental'}</span>}
             </div>
@@ -2292,6 +2312,46 @@ function BuildingDrawer({ p, networkName, onClose, onSelectParcel, config }) {
                 )}
                 {p.litigations_total>0&&<div className="flex items-center justify-between px-4 py-2.5"><div><div className="text-xs font-bold text-orange-700">{config.agencyLabel} Litigations</div>{p.litigations_harassment>0&&<div className="text-[9px] text-red-600 font-bold">{fmt(p.litigations_harassment)} findings</div>}</div><div className="text-right"><div className="text-sm font-black text-slate-800">{fmt(p.litigations_total)}</div>{p.litigations_open>0&&<div className="text-[9px] text-orange-600 font-bold">{fmt(p.litigations_open)} open</div>}</div></div>}
                 {p.evictions_total>0&&<div className="flex items-center justify-between px-4 py-2.5 bg-rose-50"><div><div className="text-xs font-bold text-rose-700">Executed Evictions</div></div><div className="text-sm font-black text-rose-800">{fmt(p.evictions_total)}</div></div>}
+              </div>
+            </div>
+          )}
+
+          {p.tax_delinquent && (
+            <div className="bg-white border border-rose-200 rounded-xl overflow-hidden shadow-xs">
+              <div className="px-4 py-2 bg-rose-50 border-b border-rose-100 text-[10px] font-black uppercase tracking-wide text-rose-900 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Receipt size={12} className="text-rose-600" aria-hidden="true" />
+                  <span>Tax Bills &amp; Delinquency</span>
+                </span>
+                <span className="text-[9px] font-bold normal-case tracking-normal text-rose-700">
+                  Business-owned parcels only
+                </span>
+              </div>
+              <div className="divide-y divide-rose-100/70">
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-rose-900">{p.tax_delinquent_status || 'Tax Delinquent'}</div>
+                    <div className="text-[10px] text-slate-500 font-medium">
+                      {[
+                        p.tax_delinquent_source || 'Official municipal tax roll',
+                        p.tax_delinquent_as_of ? `as of ${fmtDateShort(p.tax_delinquent_as_of)}` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  {Number(p.tax_delinquent_amount) > 0 && (
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-black text-rose-800">{fmtMoney(p.tax_delinquent_amount)}</div>
+                      {Number(p.tax_delinquent_years) > 0 && (
+                        <div className="text-[9px] font-bold text-rose-600">
+                          {fmt(p.tax_delinquent_years)} yr{Number(p.tax_delinquent_years) === 1 ? '' : 's'} owed
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="px-4 py-2 bg-slate-50/80 text-[10px] text-slate-500 leading-relaxed">
+                  Tax delinquency is displayed only for business-owned parcels, not individual-owned parcels. Verify current payoff status directly with the municipal tax collector.
+                </div>
               </div>
             </div>
           )}
@@ -2882,41 +2942,37 @@ function StatsBar({ stats, config }) {
   );
 }
 
-function SourcesAndLimitationsBar({ config, limitation, cityKey }) {
-  const [activePanel, setActivePanel] = useState(null); // 'sources' | 'limitations' | null
+function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null }) {
+  const [activePanel, setActivePanel] = useState(null); // 'sources' | 'limitations' | 'tax' | null
   const baseId = useId();
   const sourcesBtnId = `${baseId}-sources-btn`;
   const sourcesPanelId = `${baseId}-sources-panel`;
   const limitsBtnId = `${baseId}-limits-btn`;
   const limitsPanelId = `${baseId}-limits-panel`;
+  const taxBtnId = `${baseId}-tax-btn`;
+  const taxPanelId = `${baseId}-tax-panel`;
   const containerRef = useRef(null);
   const sourcesPanelRef = useRef(null);
   const limitsPanelRef = useRef(null);
+  const taxPanelRef = useRef(null);
+  const hasTax = Boolean(taxData?.source_available);
 
   useEffect(() => {
     setActivePanel(null);
   }, [cityKey]);
 
   // Keep hidden="until-found" synchronized on inactive panels so native Find-in-Page
-  // can still match source/limitation copy while both panels stay collapsed by default.
+  // can still match source/limitation/tax copy while panels stay collapsed by default.
   useEffect(() => {
-    const sEl = sourcesPanelRef.current;
-    if (sEl) {
-      if (activePanel === 'sources') {
-        sEl.removeAttribute('hidden');
-      } else {
-        sEl.setAttribute('hidden', 'until-found');
-      }
-    }
-    const lEl = limitsPanelRef.current;
-    if (lEl) {
-      if (activePanel === 'limitations') {
-        lEl.removeAttribute('hidden');
-      } else {
-        lEl.setAttribute('hidden', 'until-found');
-      }
-    }
-  }, [activePanel, limitation, cityKey]);
+    const syncPanel = (el, key) => {
+      if (!el) return;
+      if (activePanel === key) el.removeAttribute('hidden');
+      else el.setAttribute('hidden', 'until-found');
+    };
+    syncPanel(sourcesPanelRef.current, 'sources');
+    syncPanel(limitsPanelRef.current, 'limitations');
+    syncPanel(taxPanelRef.current, 'tax');
+  }, [activePanel, limitation, hasTax, cityKey]);
 
   useEffect(() => {
     const root = containerRef.current;
@@ -2925,10 +2981,16 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey }) {
       const target = e.target;
       if (sourcesPanelRef.current && sourcesPanelRef.current.contains(target)) {
         if (limitsPanelRef.current) limitsPanelRef.current.setAttribute('hidden', 'until-found');
+        if (taxPanelRef.current) taxPanelRef.current.setAttribute('hidden', 'until-found');
         setActivePanel('sources');
       } else if (limitsPanelRef.current && limitsPanelRef.current.contains(target)) {
         if (sourcesPanelRef.current) sourcesPanelRef.current.setAttribute('hidden', 'until-found');
+        if (taxPanelRef.current) taxPanelRef.current.setAttribute('hidden', 'until-found');
         setActivePanel('limitations');
+      } else if (taxPanelRef.current && taxPanelRef.current.contains(target)) {
+        if (sourcesPanelRef.current) sourcesPanelRef.current.setAttribute('hidden', 'until-found');
+        if (limitsPanelRef.current) limitsPanelRef.current.setAttribute('hidden', 'until-found');
+        setActivePanel('tax');
       }
     };
     root.addEventListener('beforematch', onBeforeMatch);
@@ -2937,10 +2999,26 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey }) {
 
   const isSourcesOpen = activePanel === 'sources';
   const isLimitsOpen = activePanel === 'limitations';
+  const isTaxOpen = activePanel === 'tax';
+
+  const pillCount = 1 + (limitation ? 1 : 0) + (hasTax ? 1 : 0);
+  const gridClass =
+    pillCount === 3
+      ? 'grid-cols-2 sm:grid-cols-3'
+      : pillCount === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-1';
+
+  const taxSourceLabel = taxData?.source_name || `${config?.name || 'Municipal'} Tax Delinquency Records`;
+  const taxParcelCount = taxData?.business_parcels_delinquent != null ? fmt(taxData.business_parcels_delinquent) : '—';
+  const taxAsOf = fmtDateShort(taxData?.as_of);
+  const taxTotalAmt = taxData?.total_delinquent_amount && Number(taxData.total_delinquent_amount) > 0
+    ? `$${Number(taxData.total_delinquent_amount).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+    : null;
 
   return (
-    <div ref={containerRef} className="mb-4">
-      <div className={`grid ${limitation ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+    <div ref={containerRef} className="mb-3">
+      <div className={`grid ${gridClass} gap-2`}>
         <button
           type="button"
           id={sourcesBtnId}
@@ -3002,6 +3080,38 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey }) {
             </span>
           </button>
         )}
+
+        {hasTax && (
+          <button
+            type="button"
+            id={taxBtnId}
+            aria-expanded={isTaxOpen}
+            aria-controls={taxPanelId}
+            onClick={() => setActivePanel(prev => (prev === 'tax' ? null : 'tax'))}
+            className={`${pillCount === 3 ? 'col-span-2 sm:col-span-1' : ''} flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+              isTaxOpen
+                ? 'border-sky-300 bg-sky-50/95 text-sky-900 shadow-xs'
+                : 'border-sky-200/80 bg-sky-50/50 text-sky-800 hover:border-sky-300 hover:bg-sky-50'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className={`shrink-0 motion-safe:transition-transform duration-200 ${
+                  isTaxOpen ? 'rotate-0 text-sky-700' : '-rotate-90 text-sky-500'
+                }`}
+              />
+              <Receipt size={13} aria-hidden="true" className="shrink-0 text-sky-600" />
+              <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider truncate">
+                Tax Liens · Biz Only
+              </span>
+            </span>
+            <span className="text-[10px] font-bold text-sky-700 shrink-0 tabular-nums">
+              {isTaxOpen ? 'Hide' : taxParcelCount}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Single shared dynamic content slot: borders/padding/backgrounds live on nested wrappers
@@ -3014,6 +3124,20 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey }) {
           </span>
         </div>
       </div>
+
+      {hasTax && (
+        <div ref={taxPanelRef} id={taxPanelId} role="region" aria-labelledby={taxBtnId} hidden={!isTaxOpen}>
+          <div className="mt-2 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50/90 px-3.5 py-3 text-xs leading-5 text-sky-950">
+            <Receipt size={14} aria-hidden="true" className="shrink-0 mt-0.5 text-sky-700" />
+            <p>
+              Official tax-bill delinquency / lien records from <strong className="font-semibold">{taxSourceLabel}</strong>
+              {taxAsOf ? ` (snapshot as of ${taxAsOf})` : ''}
+              {taxTotalAmt ? `, totaling ${taxTotalAmt} in reported balances/liens across ${taxParcelCount} business-owned parcels` : ` across ${taxParcelCount} business-owned parcels`}.
+              {' '}To protect homeowner privacy, tax delinquency flags and balances are displayed <strong className="font-semibold">only for business-owned parcels</strong> (LLCs, corporations, partnerships, and commercial real-estate entities) — individual-owned parcels, personal/family living trusts, and decedent estates are strictly excluded. Always verify current payoff status directly with the municipal tax collector.
+            </p>
+          </div>
+        </div>
+      )}
 
       {limitation && (
         <div ref={limitsPanelRef} id={limitsPanelId} role="region" aria-labelledby={limitsBtnId} hidden={!isLimitsOpen}>
@@ -3735,33 +3859,36 @@ function PeopleEntitiesSection({ contacts = [], memberNames = [], connectionSign
                         shared_addresses: revSharedAddrs,
                       }}
                     />
-                    <ChevronRight size={13} className="text-slate-300 group-hover:text-violet-400 shrink-0"/>
+                    <ChevronRight size={13} aria-hidden="true" className="text-slate-400 group-hover:text-violet-600 group-hover:translate-x-0.5 transition-all shrink-0"/>
                   </div>
                 </div>
               );
             })}
 
             {nameOnlyPeople.map(({ name }, i) => (
-              <div key={`np-${i}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 transition-colors group">
-                <button type="button" onClick={() => onSearch(name)}
+              <div key={`np-${i}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-violet-50/60 transition-colors group">
+                <button type="button" onClick={() => onSearch(name)} title="Search this name across records"
                   className="flex-1 min-w-0 flex items-start gap-3 text-left cursor-pointer">
-                  <div className="p-1.5 rounded-lg mt-0.5 shrink-0 bg-slate-100">
-                    <Users size={12} className="text-slate-400"/>
+                  <div className="p-1.5 rounded-lg mt-0.5 shrink-0 bg-slate-100 group-hover:bg-violet-100 transition-colors">
+                    <Users size={12} className="text-slate-400 group-hover:text-violet-600 transition-colors"/>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-slate-600 text-sm truncate">{formatDisplayName(name)}</div>
-                    <div className="text-[9px] text-slate-400 mt-0.5">Source-listed human candidate</div>
+                    <div className="font-medium text-slate-600 group-hover:text-violet-800 text-sm truncate transition-colors">{formatDisplayName(name)}</div>
+                    <div className="text-[9px] text-slate-400 mt-0.5">Source-listed human candidate · search records</div>
                   </div>
                 </button>
-                <ReviewerFlagButton
-                  jurisdiction={revJur}
-                  networkId={revNetId}
-                  networkKey={revNetKey}
-                  networkName={revNetName}
-                  targetType="principal"
-                  targetValue={name}
-                  bridgeContext={{ shared_addresses: revSharedAddrs }}
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <ReviewerFlagButton
+                    jurisdiction={revJur}
+                    networkId={revNetId}
+                    networkKey={revNetKey}
+                    networkName={revNetName}
+                    targetType="principal"
+                    targetValue={name}
+                    bridgeContext={{ shared_addresses: revSharedAddrs }}
+                  />
+                  <Search size={12} aria-hidden="true" className="text-slate-300 group-hover:text-violet-600 transition-colors shrink-0"/>
+                </div>
               </div>
             ))}
           </>
@@ -3826,33 +3953,36 @@ function PeopleEntitiesSection({ contacts = [], memberNames = [], connectionSign
                         shared_addresses: revSharedAddrs,
                       }}
                     />
-                    <ChevronRight size={13} className="text-slate-300 group-hover:text-indigo-400 shrink-0"/>
+                    <ChevronRight size={13} aria-hidden="true" className="text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all shrink-0"/>
                   </div>
                 </div>
               );
             })}
 
             {nameOnlyEntities.map(({ name }, i) => (
-              <div key={`ne-${i}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 transition-colors group">
-                <button type="button" onClick={() => onSearch(name)}
+              <div key={`ne-${i}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-indigo-50/60 transition-colors group">
+                <button type="button" onClick={() => onSearch(name)} title="Search this entity across records"
                   className="flex-1 min-w-0 flex items-start gap-3 text-left cursor-pointer">
-                  <div className="p-1.5 rounded-lg mt-0.5 shrink-0 bg-slate-100">
-                    <Building2 size={12} className="text-slate-400"/>
+                  <div className="p-1.5 rounded-lg mt-0.5 shrink-0 bg-slate-100 group-hover:bg-indigo-100 transition-colors">
+                    <Building2 size={12} className="text-slate-400 group-hover:text-indigo-600 transition-colors"/>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-slate-600 text-sm truncate">{formatDisplayName(name)}</div>
-                    <div className="text-[9px] text-slate-400 mt-0.5">Associated entity</div>
+                    <div className="font-medium text-slate-600 group-hover:text-indigo-800 text-sm truncate transition-colors">{formatDisplayName(name)}</div>
+                    <div className="text-[9px] text-slate-400 mt-0.5">Associated entity · search records</div>
                   </div>
                 </button>
-                <ReviewerFlagButton
-                  jurisdiction={revJur}
-                  networkId={revNetId}
-                  networkKey={revNetKey}
-                  networkName={revNetName}
-                  targetType="entity"
-                  targetValue={name}
-                  bridgeContext={{ shared_addresses: revSharedAddrs }}
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <ReviewerFlagButton
+                    jurisdiction={revJur}
+                    networkId={revNetId}
+                    networkKey={revNetKey}
+                    networkName={revNetName}
+                    targetType="entity"
+                    targetValue={name}
+                    bridgeContext={{ shared_addresses: revSharedAddrs }}
+                  />
+                  <Search size={12} aria-hidden="true" className="text-slate-300 group-hover:text-indigo-600 transition-colors shrink-0"/>
+                </div>
               </div>
             ))}
           </>
@@ -4079,9 +4209,17 @@ function NetworkTransactionsDialog({ isOpen, onClose, managerName, transactions,
 // ---------------------------------------------------------------------------
 // Network Detail View
 // ---------------------------------------------------------------------------
-function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onOpenSiblingNetwork, apiBase, config, activeTab: controlledTab, onActiveTabChange, onPropertyCountChange }) {
+function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onOpenSiblingNetwork, onSelectNetworkKey = null, apiBase, config, taxDelinquencySummary = null, activeTab: controlledTab, onActiveTabChange, onPropertyCountChange, initialFocus = null }) {
   const [data, setData]   = useState(null);
   const [loading, setLoading] = useState(true);
+  const [focusDismissed, setFocusDismissed] = useState(false);
+  const [activeFocus, setActiveFocus] = useState(initialFocus);
+  const matchedRowRef = React.useRef(null);
+  const scrollOpIdRef = React.useRef(0);
+  useEffect(() => {
+    setActiveFocus(initialFocus);
+    setFocusDismissed(false);
+  }, [initialFocus, networkKey]);
   const [internalTab, setInternalTab] = useState('buildings');
   const activeTab = controlledTab ?? internalTab;
   const setActiveTab = useCallback((nextTab) => {
@@ -4210,6 +4348,8 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
           evictions_total: Number(p.evictions_total) || 0,
           violations_total: Number(p.violations_total) || 0,
           assessed_total: Number(p.assessed_total) || 0,
+          tax_delinquent: Boolean(p.tax_delinquent),
+          tax_delinquent_amount: Number(p.tax_delinquent_amount) || 0,
         };
       } else {
         groups[key]._units.push(unitItem);
@@ -4219,6 +4359,14 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
         groups[key].evictions_total += Number(p.evictions_total) || 0;
         groups[key].violations_total += Number(p.violations_total) || 0;
         groups[key].assessed_total += Number(p.assessed_total) || 0;
+        if (p.tax_delinquent) {
+          groups[key].tax_delinquent = true;
+          groups[key].tax_delinquent_amount = (Number(groups[key].tax_delinquent_amount) || 0) + (Number(p.tax_delinquent_amount) || 0);
+          groups[key].tax_delinquent_status = groups[key].tax_delinquent_status || p.tax_delinquent_status;
+          groups[key].tax_delinquent_as_of = groups[key].tax_delinquent_as_of || p.tax_delinquent_as_of;
+          groups[key].tax_delinquent_source = groups[key].tax_delinquent_source || p.tax_delinquent_source;
+          groups[key].tax_delinquent_years = Math.max(Number(groups[key].tax_delinquent_years) || 0, Number(p.tax_delinquent_years) || 0) || null;
+        }
         if (!groups[key].year_built && p.year_built > 0) {
           groups[key].year_built = p.year_built;
         }
@@ -4268,15 +4416,34 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
           ? groupedFiltered.reduce((sum, g) => sum + g._unitCount, 0)
           : flatFiltered.length);
 
+    // Pin search-matched property/owner records to the very top so they stand out immediately
+    let orderedDisplay = effectiveDisplay;
+    if (activeFocus && !focusDismissed && effectiveDisplay.length > 0) {
+      const fBbl = String(activeFocus.bbl || '').trim().toUpperCase();
+      const fAddr = String(activeFocus.address || '').trim().toUpperCase();
+      const fName = String(activeFocus.name || '').trim().toUpperCase();
+      const hits = [];
+      const rest = [];
+      effectiveDisplay.forEach((row) => {
+        const isHit =
+          (fBbl && (String(row.bbl || '').trim().toUpperCase() === fBbl || (Array.isArray(row._units) && row._units.some(u => String(u.bbl || '').trim().toUpperCase() === fBbl)))) ||
+          (fAddr && fAddr.length >= 4 && String(row.address || '').toUpperCase().includes(fAddr)) ||
+          (fName && fName.length >= 4 && String(row.owner_name || '').toUpperCase().includes(fName));
+        if (isHit) hits.push(row);
+        else rest.push(row);
+      });
+      if (hits.length > 0) orderedDisplay = [...hits, ...rest];
+    }
+
     return {
       groupedProps: groupedFiltered,
       flatProps: flatFiltered,
-      displayProps: effectiveDisplay,
+      displayProps: orderedDisplay,
       matchedRecordCount: matchedCount,
       hasSharedAddresses: sharedExist,
       hasActiveFilters: activeFilters,
     };
-  }, [data, config, groupByAddress, sortKey, sortDir, boroughFilter, violFilter, evictFilter, subsidyFilter]);
+  }, [data, config, groupByAddress, sortKey, sortDir, boroughFilter, violFilter, evictFilter, subsidyFilter, activeFocus, focusDismissed]);
 
   const toggleGroupExpand = (groupKey) => {
     setExpandedGroups(prev => {
@@ -4499,8 +4666,15 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
               {(() => {
-                const detailHeadline = formatDisplayName(data.operator_name || data.representative_human_name || data.primary_human_name || data.display_name);
-                const detailIsEntity = Boolean(data.operator_name) || (!data.representative_human_name && !data.primary_human_name);
+                const hdr = buildNetworkHeaderParts({
+                  parentBrand: data.parent_brand,
+                  operatorName: data.operator_name,
+                  primaryIndividual: data.representative_human_name || data.primary_human_name,
+                  displayName: data.display_name,
+                  formatFn: formatDisplayName,
+                });
+                const detailHeadline = hdr.headline;
+                const detailIsEntity = Boolean(data.parent_brand || data.operator_name) || (!data.representative_human_name && !data.primary_human_name);
                 const totalBiz = Number(data.business_count || 0);
                 const otherBiz = detailIsEntity ? Math.max(0, totalBiz - 1) : totalBiz;
                 const entitySuffix = otherBiz > 0
@@ -4511,6 +4685,12 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                 return (
                   <h2 className="text-base md:text-lg font-black text-slate-900 tracking-tight break-words [text-wrap:balance]">
                     {detailHeadline}
+                    {hdr.primaryIndividual && (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200/80 px-2 py-0.5 text-xs font-bold text-blue-800 align-middle">
+                        <User size={11} aria-hidden="true" className="text-blue-600 shrink-0" />
+                        <span>{hdr.primaryIndividual}</span>
+                      </span>
+                    )}
                     {entitySuffix && (
                       <span className="ml-1.5 text-xs md:text-sm font-semibold text-slate-500 whitespace-nowrap tabular-nums">
                         {entitySuffix}
@@ -4536,7 +4716,38 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                       ? 'Source-listed person'
                       : 'Principal unresolved'}
               </span>
+              {(() => {
+                const typMeta = getTypologyMeta(data.owner_typology);
+                return typMeta ? (
+                  <span className={`shrink-0 text-[9px] font-black uppercase px-2 py-0.5 rounded-full border ${typMeta.pillClass}`}>
+                    {typMeta.label}
+                  </span>
+                ) : null;
+              })()}
+              {Array.isArray(data.sec_reit_match) && data.sec_reit_match.length > 0 && (
+                <a
+                  href={data.sec_reit_match[0].source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                  title={`SEC 10-K Exhibit 21 Subsidiary of ${data.sec_reit_match[0].parent_reit} (${data.sec_reit_match[0].ticker})`}
+                >
+                  <span>SEC 10-K Ex. 21: {data.sec_reit_match[0].parent_reit}</span>
+                  <ExternalLink size={9} aria-hidden="true" />
+                </a>
+              )}
               <div className="ml-auto flex items-center gap-1.5 flex-wrap">
+                {matchedRecordCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('city-network-panels')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-600 text-violet-700 hover:text-white px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
+                    title="Jump to properties table, map, and linked entities below"
+                  >
+                    <span>Properties &amp; Map ({fmt(matchedRecordCount)})</span>
+                    <ArrowDown size={12} aria-hidden="true" />
+                  </button>
+                )}
                 <ReviewerMissedLinkButton
                   jurisdiction={config?.key || 'ny'}
                   networkId={String(data.id || '')}
@@ -4745,6 +4956,7 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
         return (
           <>
           <AlgorithmicEstimateBanner className="mb-3" />
+          <TaxDelinquencySourceNotice taxData={taxDelinquencySummary} jurisdictionName={config.name} className="mb-3" />
           <div className={`grid ${gridCols} gap-3 mb-4`}>
             {/* Card 1: Portfolio Size */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col h-full">
@@ -4909,6 +5121,25 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                   </div>
                 </div>
                 )}
+                {Number(ps.tax_delinquent_buildings) > 0 && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11px] font-black text-rose-900">
+                        <Receipt size={13} className="text-rose-600 shrink-0" aria-hidden="true" />
+                        <span>Tax-Delinquent Business Parcels</span>
+                      </div>
+                      <div className="text-[9.5px] font-medium text-rose-800/85">
+                        Business-owned parcels only · individual-owned excluded
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-black text-rose-800">{fmt(ps.tax_delinquent_buildings)}</div>
+                      {Number(ps.tax_delinquent_amount) > 0 && (
+                        <div className="text-[9.5px] font-bold text-rose-700">{fmtMoney(ps.tax_delinquent_amount)}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
               {config.name === 'NYC' && (ps.open_violations || 0) > 0 && (
                 <button
@@ -5031,6 +5262,12 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
               </div>
             )}
           </div>
+          <NetworkEnrichmentPanels
+            habitabilityBreakdown={data.habitability_breakdown}
+            phoenixPredecessors={data.phoenix_predecessors}
+            webMergeLeads={data.web_merge_leads}
+            onSelectNetworkKey={onSelectNetworkKey}
+          />
           </>
         );
       })()}
@@ -5121,6 +5358,64 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                 </div>
               )}
 
+              {activeFocus && !focusDismissed && (() => {
+                const focusBbl = String(activeFocus.bbl || '').trim().toUpperCase();
+                const focusAddr = String(activeFocus.address || '').trim().toUpperCase();
+                const focusName = String(activeFocus.name || '').trim().toUpperCase();
+                const isRowMatch = (row) => {
+                  if (focusBbl && String(row.bbl || '').trim().toUpperCase() === focusBbl) return true;
+                  if (focusBbl && Array.isArray(row._units) && row._units.some(u => String(u.bbl || '').trim().toUpperCase() === focusBbl)) return true;
+                  if (focusAddr && focusAddr.length >= 4 && String(row.address || '').toUpperCase().includes(focusAddr)) return true;
+                  if (focusName && focusName.length >= 4 && String(row.owner_name || '').toUpperCase().includes(focusName)) return true;
+                  return false;
+                };
+                const matchCount = displayProps.filter(isRowMatch).length;
+                const focusLabel = activeFocus.address || activeFocus.name || activeFocus.bbl;
+                return (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-300 bg-amber-50/95 px-3.5 py-2.5 text-xs text-amber-950 shadow-sm"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shrink-0">
+                        From your search
+                      </span>
+                      <span className="leading-snug">
+                        Highlighting <strong className="font-black text-slate-950">{focusLabel}</strong> inside this ownership network
+                        {matchCount > 0 ? ` (${matchCount} matching ${matchCount === 1 ? 'record' : 'records'} pinned to top)` : ''}.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {matchCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const el = matchedRowRef.current;
+                            if (!el) return;
+                            const opId = ++scrollOpIdRef.current;
+                            await scrollIntoViewAsync(el, { behavior: 'smooth', block: 'center' });
+                            if (opId !== scrollOpIdRef.current) return;
+                            el.focus?.({ preventScroll: true });
+                          }}
+                          className="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          Jump to match
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFocusDismissed(true)}
+                        aria-label="Dismiss search highlight"
+                        className="rounded-lg border border-amber-300 bg-white/80 hover:bg-white px-2 py-1 text-[11px] font-bold text-amber-900 cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className={`${!hasPeopleEntities || activeTab === 'buildings' ? 'block' : 'hidden'} lg:block min-w-0 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden`}>
                 <div className={`${hasPeopleEntities ? 'hidden lg:flex' : 'flex'} border-b border-slate-100`}>
                   <div className="flex-1 py-3 px-4 text-center text-xs font-bold uppercase tracking-wide bg-violet-50 text-violet-700 border-b-2 border-violet-500">
@@ -5186,6 +5481,12 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                 </div>
               )}
 
+              {displayProps.length > 0 && (
+                <div className="px-3 sm:px-4 py-1.5 bg-white border-b border-slate-100 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+                  <span>Select any row for parcel details, map &amp; official records</span>
+                </div>
+              )}
+
               <div
                 role="region"
                 aria-label={`${config.name} network buildings`}
@@ -5211,13 +5512,35 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                       const expandedLimit = isMulti ? expandedGroups[p._groupKey] : null;
                       const addrLabel = (isMulti && p._baseAddress) ? p._baseAddress : formatPropertyAddress(p, config);
 
+                      const focusBbl = !focusDismissed ? String(activeFocus?.bbl || '').trim().toUpperCase() : '';
+                      const focusAddr = !focusDismissed ? String(activeFocus?.address || '').trim().toUpperCase() : '';
+                      const focusName = !focusDismissed ? String(activeFocus?.name || '').trim().toUpperCase() : '';
+                      const isSearchMatch = Boolean(activeFocus && !focusDismissed) && (
+                        (focusBbl && (String(p.bbl || '').trim().toUpperCase() === focusBbl || (Array.isArray(p._units) && p._units.some(u => String(u.bbl || '').trim().toUpperCase() === focusBbl)))) ||
+                        (focusAddr && focusAddr.length >= 4 && String(p.address || '').toUpperCase().includes(focusAddr)) ||
+                        (focusName && focusName.length >= 4 && String(p.owner_name || '').toUpperCase().includes(focusName))
+                      );
+
                       return (
                         <React.Fragment key={p._groupKey}>
                           <tr
-                            className={`hover:bg-violet-50 transition-colors cursor-pointer ${expandedLimit ? 'bg-violet-50/40' : ''}`}
+                            ref={isSearchMatch && !matchedRowRef.current ? matchedRowRef : undefined}
+                            tabIndex={isSearchMatch ? -1 : undefined}
+                            className={`group/row transition-colors cursor-pointer ${
+                              isSearchMatch
+                                ? 'bg-amber-50/90 hover:bg-amber-100/80 ring-2 ring-inset ring-amber-400'
+                                : expandedLimit
+                                  ? 'bg-violet-50/40 hover:bg-violet-50'
+                                  : 'hover:bg-violet-50'
+                            }`}
                             onClick={() => isMulti ? toggleGroupExpand(p._groupKey) : setSelBuilding(p)}
                           >
                             <th scope="row" className="text-left px-3 sm:px-4 py-2.5 font-medium text-slate-700 max-w-[175px] sm:max-w-[230px]">
+                              {isSearchMatch && (
+                                <span className="mb-1 inline-flex items-center rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">
+                                  Selected from search
+                                </span>
+                              )}
                               <div className="flex items-center justify-between gap-1.5">
                                 <div className="truncate" title={addrLabel}>{addrLabel}</div>
                                 <ReviewerFlagButton
@@ -5284,24 +5607,30 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                               <td className="city-col-wide px-3 py-2 text-right">{(p.violations_open_c>0)?<span className="font-black text-red-600">{p.violations_open_c}</span>:<span className="text-slate-300">—</span>}</td>
                             )}
                             <td className="px-2.5 sm:px-3 py-2">
-                              <ViolationBadge 
-                                openC={p.violations_open_c} 
-                                openAll={p.violations_open} 
-                                evictions={p.evictions_total}
-                                nhpdSubsidy={p.nhpd_subsidy}
-                                nhpdProgram={p.nhpd_program}
-                                nhpdExpiration={p.nhpd_expiration}
-                                subsidies={p.subsidies}
-                                agencyLabel={config.agencyLabel}
-                                hasViolationClasses={Boolean(config.hasViolationClasses)}
-                              />
+                              <div className="flex items-center justify-between gap-2">
+                                <ViolationBadge 
+                                  openC={p.violations_open_c} 
+                                  openAll={p.violations_open} 
+                                  evictions={p.evictions_total}
+                                  nhpdSubsidy={p.nhpd_subsidy}
+                                  nhpdProgram={p.nhpd_program}
+                                  nhpdExpiration={p.nhpd_expiration}
+                                  subsidies={p.subsidies}
+                                  taxDelinquent={p.tax_delinquent}
+                                  taxDelinquentAmount={p.tax_delinquent_amount}
+                                  taxDelinquentStatus={p.tax_delinquent_status}
+                                  agencyLabel={config.agencyLabel}
+                                  hasViolationClasses={Boolean(config.hasViolationClasses)}
+                                />
+                                <ChevronRight size={14} aria-hidden="true" className="text-slate-300 group-hover/row:text-violet-600 group-hover/row:translate-x-0.5 transition-all shrink-0" />
+                              </div>
                             </td>
                           </tr>
 
                           {expandedLimit && p._units.slice(0, expandedLimit).map((sub, subIdx) => (
                             <tr
                               key={`${p._groupKey}:sub:${sub.bbl || subIdx}`}
-                              className="bg-violet-50/25 hover:bg-violet-50 transition-colors cursor-pointer"
+                              className="group/row bg-violet-50/25 hover:bg-violet-50 transition-colors cursor-pointer"
                               onClick={() => setSelBuilding(sub)}
                             >
                               <th scope="row" className="text-left pl-6 pr-3 sm:pl-7 sm:pr-4 py-2 font-medium text-slate-600 max-w-[175px] sm:max-w-[230px]">
@@ -5330,17 +5659,23 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                                 <td className="city-col-wide px-3 py-2 text-right">{(sub.violations_open_c > 0) ? <span className="font-black text-red-600">{sub.violations_open_c}</span> : <span className="text-slate-300">—</span>}</td>
                               )}
                               <td className="px-2.5 sm:px-3 py-2">
-                                <ViolationBadge
-                                  openC={sub.violations_open_c}
-                                  openAll={sub.violations_open}
-                                  evictions={sub.evictions_total}
-                                  nhpdSubsidy={sub.nhpd_subsidy}
-                                  nhpdProgram={sub.nhpd_program}
-                                  nhpdExpiration={sub.nhpd_expiration}
-                                  subsidies={sub.subsidies}
-                                  agencyLabel={config.agencyLabel}
-                                  hasViolationClasses={Boolean(config.hasViolationClasses)}
-                                />
+                                <div className="flex items-center justify-between gap-2">
+                                  <ViolationBadge
+                                    openC={sub.violations_open_c}
+                                    openAll={sub.violations_open}
+                                    evictions={sub.evictions_total}
+                                    nhpdSubsidy={sub.nhpd_subsidy}
+                                    nhpdProgram={sub.nhpd_program}
+                                    nhpdExpiration={sub.nhpd_expiration}
+                                    subsidies={sub.subsidies}
+                                    taxDelinquent={sub.tax_delinquent}
+                                    taxDelinquentAmount={sub.tax_delinquent_amount}
+                                    taxDelinquentStatus={sub.tax_delinquent_status}
+                                    agencyLabel={config.agencyLabel}
+                                    hasViolationClasses={Boolean(config.hasViolationClasses)}
+                                  />
+                                  <ChevronRight size={14} aria-hidden="true" className="text-slate-300 group-hover/row:text-violet-600 group-hover/row:translate-x-0.5 transition-all shrink-0" />
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -5401,8 +5736,10 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
 export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOpenSiblingNetwork = null, initialNetworkKey = null, initialBbl = null, initialQuery = null, onInitialConsumed }) {
   const [stats, setStats]           = useState(null);
   const [selectedNetwork, setSelectedNetwork] = useState(initialNetworkKey || null);
+  const [searchFocus, setSearchFocus] = useState(null);
   const [topNetworks, setTopNetworks] = useState([]);
   const [loadingTop, setLoadingTop]   = useState(true);
+  const [ownerTypologyFilter, setOwnerTypologyFilter] = useState('all');
   const [crossSearch, setCrossSearch] = useState(initialQuery || null);
   const explorerScrollRef             = useRef(null);
   const notableSectionRef             = useRef(null);
@@ -5472,6 +5809,7 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
       setSelectedNetwork(null);
       setStats(null);
       setTopNetworks([]);
+    setOwnerTypologyFilter('all');
       setLoadingTop(false);
       return undefined;
     }
@@ -5480,6 +5818,7 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
     if (initialQuery) setCrossSearch(initialQuery);
     setStats(null);
     setTopNetworks([]);
+    setOwnerTypologyFilter('all');
 
     if (!initialNetworkKey && initialBbl) {
       fetch(`${apiBase}/property/${encodeURIComponent(initialBbl)}`)
@@ -5508,11 +5847,23 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
     loadStats();
     const statsTimer = setInterval(loadStats, 60000);
 
+    return () => {
+      cancelled = true;
+      clearInterval(statsTimer);
+    };
+  }, [cityKey]);
+
+  useEffect(() => {
+    if (config.maintenance) return undefined;
+    let cancelled = false;
     setLoadingTop(true);
     const topSort = cityKey === 'nyc' ? 'open_violations' : 'buildings';
-    fetch(`${apiBase}/networks?limit=12&min_buildings=1&sort_by=${topSort}`)
+    const typParam = ownerTypologyFilter && ownerTypologyFilter !== 'all'
+      ? `&owner_typology=${encodeURIComponent(ownerTypologyFilter)}`
+      : '';
+    fetch(`${apiBase}/networks?limit=12&min_buildings=1&sort_by=${topSort}${typParam}`)
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`Top networks failed: ${r.status}`)))
-      .catch(() => fetch(`${apiBase}/search?q=${config.defaultSearchQuery}&limit=12`).then(r => r.json()))
+      .catch(() => (typParam ? Promise.resolve([]) : fetch(`${apiBase}/search?q=${config.defaultSearchQuery}&limit=12`).then(r => r.json())))
       .then(data => {
         if (!cancelled) {
           setTopNetworks((Array.isArray(data) ? data : []).filter(r => r.type?.endsWith('_network') && ((r.building_count || 0) >= 1 || (r.property_count || 0) >= 1)));
@@ -5524,20 +5875,37 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
       });
     return () => {
       cancelled = true;
-      clearInterval(statsTimer);
     };
-  }, [cityKey]);
+  }, [cityKey, ownerTypologyFilter, apiBase, config.maintenance, config.defaultSearchQuery]);
 
   const handleSelect = (result) => {
+    const nextFocus = result.type?.endsWith('_network')
+      ? null
+      : {
+          kind: result.bbl ? 'property' : 'owner',
+          bbl: result.bbl || '',
+          address: result.address || (result.bbl ? (result.label || '') : ''),
+          name: !result.bbl ? (result.label || result.owner_name || '') : (result.owner_name || ''),
+        };
     if (result.type?.endsWith('_network')) {
+      setSearchFocus(null);
       setSelectedNetwork(result.network_key);
     } else if (result.network_key) {
+      setSearchFocus(nextFocus);
       setSelectedNetwork(result.network_key);
     } else if (result.bbl) {
       fetch(`${apiBase}/property/${result.bbl}`)
         .then(r => r.json())
         .then(data => {
-          if (data.network?.network_key) setSelectedNetwork(data.network.network_key);
+          if (data.network?.network_key) {
+            setSearchFocus({
+              kind: 'property',
+              bbl: result.bbl,
+              address: data.address || result.address || result.label || '',
+              name: data.owner_name || result.owner_name || '',
+            });
+            setSelectedNetwork(data.network.network_key);
+          }
         });
     }
   };
@@ -5617,12 +5985,15 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
             <NetworkDetail
               key={selectedNetwork}
               networkKey={selectedNetwork}
-              onBack={() => setSelectedNetwork(null)}
+              initialFocus={searchFocus}
+              onBack={() => { setSearchFocus(null); setSelectedNetwork(null); }}
               onSearchTrigger={handleSearchTrigger}
               onMapSelected={onMapSelected}
               onOpenSiblingNetwork={onOpenSiblingNetwork}
+              onSelectNetworkKey={(nk) => { setSearchFocus(null); setSelectedNetwork(nk); }}
               apiBase={apiBase}
               config={config}
+              taxDelinquencySummary={stats?.tax_delinquency}
               activeTab={activeNetworkTab}
               onActiveTabChange={setActiveNetworkTab}
               onPropertyCountChange={setNetworkPropertyCount}
@@ -5643,7 +6014,44 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                 />
               </div>
 
-              {/* Data source & limitations compact side-by-side disclosure */}
+              {/* Quick searches immediately below the search bar */}
+              <div className="mb-3.5">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wide">Try searching for…</div>
+                  {loadingTop ? (
+                    <span className="inline-flex md:hidden items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10.5px] font-bold text-indigo-700 shrink-0">
+                      <NativeLoadingSpinner size="sm" label={`Loading notable portfolios for ${config.name}`} />
+                      <span>Loading portfolios…</span>
+                    </span>
+                  ) : topNetworks.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => notableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      className="inline-flex md:hidden items-center gap-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[10.5px] font-extrabold text-indigo-700 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <ArrowDown size={11} aria-hidden="true" />
+                      <span>{topNetworks.length} portfolios below</span>
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {config.quickSearches.map(term => (
+                    <button
+                      key={term}
+                      onClick={async () => {
+                        const r = await fetch(`${apiBase}/search?q=${encodeURIComponent(term)}&limit=5`);
+                        const data = await r.json();
+                        if (data[0]) handleSelect(data[0]);
+                      }}
+                      className="px-3 py-1.5 bg-white border border-slate-200 hover:border-violet-300 hover:bg-violet-50 text-slate-700 hover:text-violet-700 text-xs font-semibold rounded-xl transition-all shadow-sm"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Compact data source, limitations & tax-lien disclosure bar */}
               {stats?.is_refreshing && (
                 <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-3 text-xs text-amber-900">
                   <Loader2 size={14} className="shrink-0 mt-0.5 text-amber-600 animate-spin" />
@@ -5652,8 +6060,8 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                   </span>
                 </div>
               )}
-              <SourcesAndLimitationsBar config={config} limitation={limitation} cityKey={cityKey} />
-              <AlgorithmicEstimateBanner className="mb-3" />
+              <SourcesAndLimitationsBar config={config} limitation={limitation} cityKey={cityKey} taxData={stats?.tax_delinquency} />
+              <AlgorithmicEstimateBanner className="mb-4" />
 
               {cityKey === 'nyc' && stats?.code_data?.open_violations > 0 && (
                 <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-4 shadow-sm">
@@ -5723,43 +6131,6 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                 </div>
               )}
 
-              {/* Quick searches */}
-              <div className="mb-4">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wide">Try searching for…</div>
-                  {loadingTop ? (
-                    <span className="inline-flex md:hidden items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10.5px] font-bold text-indigo-700 shrink-0">
-                      <NativeLoadingSpinner size="sm" label={`Loading notable portfolios for ${config.name}`} />
-                      <span>Loading portfolios…</span>
-                    </span>
-                  ) : topNetworks.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => notableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="inline-flex md:hidden items-center gap-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[10.5px] font-extrabold text-indigo-700 shrink-0 cursor-pointer transition-colors"
-                    >
-                      <ArrowDown size={11} aria-hidden="true" />
-                      <span>{topNetworks.length} portfolios below</span>
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {config.quickSearches.map(term => (
-                    <button
-                      key={term}
-                      onClick={async () => {
-                        const r = await fetch(`${apiBase}/search?q=${encodeURIComponent(term)}&limit=5`);
-                        const data = await r.json();
-                        if (data[0]) handleSelect(data[0]);
-                      }}
-                      className="px-3 py-1.5 bg-white border border-slate-200 hover:border-violet-300 hover:bg-violet-50 text-slate-700 hover:text-violet-700 text-xs font-semibold rounded-xl transition-all shadow-sm"
-                    >
-                      {term}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Notable portfolios (immediate loading indicator + skeleton cards, zero blank jump) */}
               <div ref={notableSectionRef} className="scroll-mt-4">
                 {loadingTop ? (
@@ -5769,42 +6140,105 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                     columns={2}
                     cardCount={4}
                   />
-                ) : topNetworks.length > 0 ? (
+                ) : (topNetworks.length > 0 || ownerTypologyFilter !== 'all') ? (
                   <section aria-labelledby="notable-portfolios-heading">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                      <h2 id="notable-portfolios-heading" className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                        {cityKey === 'nyc' ? 'NYC HPD Code Watchlist' : 'Notable Ownership Networks'}
-                      </h2>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-2.5">
+                      <div>
+                        <h2 id="notable-portfolios-heading" className="text-xs font-bold text-slate-600 uppercase tracking-wide">
+                          {cityKey === 'nyc' ? 'NYC HPD Code Watchlist' : 'Notable Ownership Networks'}
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Select any card to inspect all properties, map locations, officers, and linked filings.
+                        </p>
+                      </div>
                       <span className="text-[11px] text-slate-400">
-                        Labels &amp; business details derived from public corporate and property filings
+                        Derived from public corporate &amp; property filings
                       </span>
                     </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-3" role="group" aria-label="Filter portfolios by owner type">
+                      {OWNER_TYPOLOGY_FILTERS.map((f) => {
+                        const active = ownerTypologyFilter === f.key;
+                        return (
+                          <button
+                            key={f.key}
+                            type="button"
+                            onClick={() => setOwnerTypologyFilter(f.key)}
+                            aria-pressed={active}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {topNetworks.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                        No top networks matched that owner-type filter in {config.name}.{' '}
+                        <button
+                          type="button"
+                          onClick={() => setOwnerTypologyFilter('all')}
+                          className="font-bold text-blue-600 hover:underline cursor-pointer"
+                        >
+                          Reset to all portfolios
+                        </button>
+                      </div>
+                    ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {topNetworks.map((n, cardIdx) => {
-                      const headline = formatDisplayName(
-                        n.operator_name || n.representative_human_name || n.primary_human_name || n.display_name
-                      );
-                      const hasOperator = Boolean(n.operator_name);
-                      const officers = (
+                      const cardHdr = buildNetworkHeaderParts({
+                        parentBrand: n.parent_brand,
+                        operatorName: n.operator_name,
+                        primaryIndividual: n.representative_human_name || n.primary_human_name,
+                        displayName: n.display_name,
+                        formatFn: formatDisplayName,
+                      });
+                      const headline = cardHdr.headline;
+                      const headlineUpper = headline.toUpperCase();
+                      const cardPrimaryPerson = cardHdr.primaryIndividual;
+                      const hasOperator = Boolean(n.parent_brand || n.operator_name);
+                      const rawOfficers = (
                         Array.isArray(n.key_officers) && n.key_officers.length > 0
                           ? n.key_officers
                           : (n.representative_human_name || n.primary_human_name ? [n.representative_human_name || n.primary_human_name] : [])
                       ).filter(Boolean);
-                      const officerHeadlineSame = !hasOperator && officers.length > 0;
-                      const displayedOfficers = officerHeadlineSame ? officers.slice(1, 4) : officers.slice(0, 3);
-                      const totalOfficers = Math.max(Number(n.officer_count || 0), officers.length);
+
+                      const headlineIsEntity = hasOperator || (!n.representative_human_name && !n.primary_human_name);
+                      const officerHeadlineSame = !headlineIsEntity;
+
+                      const orderedOfficers = [];
+                      const seenOfficers = new Set([headlineUpper]);
+                      const pushOfficer = (raw) => {
+                        if (!raw) return;
+                        const formatted = formatDisplayName(raw);
+                        const k = formatted.toUpperCase();
+                        if (!formatted || seenOfficers.has(k) || orderedOfficers.length >= 3) return;
+                        seenOfficers.add(k);
+                        orderedOfficers.push({ raw, formatted });
+                      };
+                      if (cardPrimaryPerson) pushOfficer(cardPrimaryPerson);
+                      rawOfficers.forEach(pushOfficer);
+
+                      const totalOfficers = Math.max(
+                        Number(n.officer_count || 0),
+                        rawOfficers.length,
+                        orderedOfficers.length + (officerHeadlineSame ? 1 : 0)
+                      );
                       const extraOfficers = Math.max(
                         0,
-                        totalOfficers - (officerHeadlineSame ? displayedOfficers.length + 1 : displayedOfficers.length)
+                        totalOfficers - orderedOfficers.length - (officerHeadlineSame ? 1 : 0)
                       );
 
                       const affiliatedList = [];
-                      const seenAff = new Set([headline.toUpperCase()]);
+                      const seenAff = new Set([headlineUpper]);
                       const pushAff = (raw) => {
                         if (!raw) return;
                         const fmtName = formatDisplayName(raw);
                         const k = fmtName.toUpperCase();
-                        if (seenAff.has(k) || affiliatedList.length >= 3) return;
+                        if (!fmtName || seenAff.has(k) || affiliatedList.length >= 3) return;
                         seenAff.add(k);
                         affiliatedList.push(fmtName);
                       };
@@ -5815,46 +6249,106 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                       } else if (affiliatedList.length === 0 && n.display_name) {
                         pushAff(n.display_name);
                       }
+
+                      const totalEntityCount = Math.max(
+                        Number(n.business_count || 0),
+                        affiliatedList.length + (headlineIsEntity ? 1 : 0)
+                      );
                       const extraEntities = Math.max(
                         0,
-                        Number(n.business_count || 0) - affiliatedList.length - (hasOperator ? 1 : 0)
+                        totalEntityCount - affiliatedList.length - (headlineIsEntity ? 1 : 0)
                       );
 
-                      const badgeTone =
-                        n.operator_source === 'verified_external_source'
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
-                          : hasOperator
-                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70'
-                            : (n.representative_human_name || n.primary_human_name)
-                              ? 'bg-blue-50 text-blue-700 border-blue-200/70'
-                              : 'bg-amber-50 text-amber-800 border-amber-200/70';
+                      const typMeta = getTypologyMeta(n.owner_typology);
+                      const isCitedOperator = n.operator_source === 'verified_external_source';
+                      const kickerParts = [];
+                      if (isCitedOperator) kickerParts.push('Cited Operator');
+                      else if (hasOperator) kickerParts.push('Operating Entity');
+                      if (typMeta) kickerParts.push(typMeta.label);
+                      if (kickerParts.length === 0) {
+                        kickerParts.push(
+                          (n.representative_human_name || n.primary_human_name)
+                            ? 'Source-Listed Principal'
+                            : 'Unresolved Principal'
+                        );
+                      }
+                      const kickerLabel = kickerParts.join(' · ');
 
-                      const badgeLabel =
-                        n.operator_source === 'verified_external_source'
-                          ? 'Cited operator'
-                          : hasOperator
-                            ? 'Operating entity'
-                            : (n.representative_human_name || n.primary_human_name)
-                              ? 'Source-listed person'
-                              : 'Principal unresolved';
+                      const [kickerDotClass, kickerTextClass] = (() => {
+                        if (isCitedOperator) return ['bg-emerald-500', 'text-emerald-800'];
+                        switch (n.owner_typology) {
+                          case 'institutional_sfr_reit':
+                            return ['bg-purple-500', 'text-purple-800'];
+                          case 'corporate_multifamily':
+                            return ['bg-indigo-500', 'text-indigo-700'];
+                          case 'regional_operator':
+                            return ['bg-blue-500', 'text-blue-700'];
+                          case 'out_of_state_investor':
+                            return ['bg-amber-500', 'text-amber-800'];
+                          case 'nonprofit_cdc_housing':
+                            return ['bg-teal-500', 'text-teal-800'];
+                          case 'public_housing_authority':
+                            return ['bg-cyan-500', 'text-cyan-800'];
+                          case 'local_small_owner':
+                            return ['bg-emerald-500', 'text-emerald-800'];
+                          default:
+                            if (hasOperator) return ['bg-indigo-500', 'text-indigo-700'];
+                            if (!n.representative_human_name && !n.primary_human_name) return ['bg-amber-500', 'text-amber-800'];
+                            return ['bg-blue-500', 'text-blue-700'];
+                        }
+                      })();
 
-                      const headlineIsEntity = hasOperator || (!n.representative_human_name && !n.primary_human_name);
-                      const totalEntityCount = Number(n.business_count || 0);
-                      const inlineEntityCount = headlineIsEntity ? Math.max(0, totalEntityCount - 1) : totalEntityCount;
-                      const inlineEntityLabel = inlineEntityCount > 0
-                        ? (headlineIsEntity
-                          ? `(& ${fmt(inlineEntityCount)} other ${inlineEntityCount === 1 ? 'entity' : 'entities'})`
-                          : `(${fmt(inlineEntityCount)} ${inlineEntityCount === 1 ? 'entity' : 'entities'})`)
-                        : '';
+                      const formattedFullHq = n.primary_hq_address ? formatDisplayName(n.primary_hq_address) : '';
+                      const shortHq = (() => {
+                        if (!n.primary_hq_address) return '';
+                        if (!n.sublabel) return formattedFullHq;
+                        const parts = String(n.primary_hq_address)
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean);
+                        if (parts.length >= 3) {
+                          const stateToken = parts[2].replace(/\d{5}(-\d{4})?/g, '').trim();
+                          const cityToken = formatDisplayName(parts[1]);
+                          if (cityToken && /^[A-Za-z]{2}$/.test(stateToken)) {
+                            return `${cityToken}, ${stateToken.toUpperCase()} HQ`;
+                          }
+                          const prevToken = formatDisplayName(parts[parts.length - 2]);
+                          const lastStateMatch = parts[parts.length - 1].match(/^([A-Za-z]{2})\b/);
+                          if (prevToken && lastStateMatch) {
+                            return `${prevToken}, ${lastStateMatch[1].toUpperCase()} HQ`;
+                          }
+                        }
+                        return `${formattedFullHq} HQ`;
+                      })();
 
-                      const recordNoun = config.recordLabel === 'parcels' ? 'Parcels' : 'Buildings';
-                      const kpiTiles = [
+                      const formattedSublabel = (() => {
+                        const rawSub = String(n.sublabel || '').trim();
+                        if (!rawSub) return '';
+                        return rawSub
+                          .split(/\s*·\s*/)
+                          .map((seg) => {
+                            const m = seg.match(/^(.+?)(\s*\([\d,]+\)\.{0,3})$/);
+                            if (m) return `${formatDisplayName(m[1].trim())}${m[2]}`;
+                            return formatDisplayName(seg);
+                          })
+                          .join(', ');
+                      })();
+
+                      const geoSummary = [shortHq, formattedSublabel].filter(Boolean).join(' · ');
+                      const geoTitle = [
+                        formattedFullHq ? `HQ: ${formattedFullHq}` : '',
+                        n.sublabel || '',
+                        n.operator_basis || '',
+                      ].filter(Boolean).join(' — ');
+
+                      const recordNoun = config.recordLabel === 'parcels'
+                        ? (Number(n.building_count) === 1 ? 'Parcel' : 'Parcels')
+                        : (Number(n.building_count) === 1 ? 'Building' : 'Buildings');
+
+                      const scoreboardCells = [
                         { label: recordNoun, value: fmt(n.building_count), tone: 'default' },
                         ...(config.reliableUnits && Number(n.unit_count) > 0
-                          ? [{ label: 'Units', value: fmt(n.unit_count), tone: 'emerald' }]
-                          : []),
-                        ...(totalOfficers > 0
-                          ? [{ label: 'Officers', value: fmt(totalOfficers), tone: 'default' }]
+                          ? [{ label: Number(n.unit_count) === 1 ? 'Unit' : 'Units', value: fmt(n.unit_count), tone: 'default' }]
                           : []),
                         ...(Number(n.open_violations) > 0
                           ? [{
@@ -5868,231 +6362,253 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                         ...(Number(n.evictions_total) > 0
                           ? [{ label: 'Evictions', value: fmt(n.evictions_total), tone: 'danger' }]
                           : []),
-                      ].slice(0, 6);
+                        ...(Number(n.tax_delinquent_buildings) > 0
+                          ? [{
+                              label: 'Tax Delinq.',
+                              value: Number(n.tax_delinquent_amount) > 0
+                                ? fmtMoney(n.tax_delinquent_amount)
+                                : fmt(n.tax_delinquent_buildings),
+                              tone: 'danger',
+                            }]
+                          : []),
+                      ];
 
-                      const kpiGridCols =
-                        kpiTiles.length === 4
-                          ? 'grid-cols-2'
-                          : kpiTiles.length >= 3
-                            ? 'grid-cols-2 sm:grid-cols-3'
-                            : 'grid-cols-2';
+                      let entitiesInScoreboard = false;
+                      let officersInScoreboard = false;
+                      if (scoreboardCells.length < 3 && totalEntityCount > 0) {
+                        scoreboardCells.push({
+                          label: totalEntityCount === 1 ? 'Entity' : 'Entities',
+                          value: fmt(totalEntityCount),
+                          tone: 'default',
+                        });
+                        entitiesInScoreboard = true;
+                      }
+                      if (scoreboardCells.length < 3 && totalOfficers > 0) {
+                        scoreboardCells.push({
+                          label: totalOfficers === 1 ? 'Officer' : 'Officers',
+                          value: fmt(totalOfficers),
+                          tone: 'default',
+                        });
+                        officersInScoreboard = true;
+                      }
+
+                      const visibleScoreboard = scoreboardCells.slice(0, 4);
+                      const scoreboardGridCols =
+                        visibleScoreboard.length === 4
+                          ? 'grid-cols-4'
+                          : visibleScoreboard.length === 3
+                            ? 'grid-cols-3'
+                            : visibleScoreboard.length === 2
+                              ? 'grid-cols-2'
+                              : 'grid-cols-1';
+
+                      const officersLedgerLabel = !officersInScoreboard && totalOfficers > 0
+                        ? `${fmt(totalOfficers)} ${totalOfficers === 1 ? 'Officer' : 'Officers'}`
+                        : (officerHeadlineSame ? 'Co-Officers' : 'Key Officers');
+
+                      const entitiesLedgerLabel = !entitiesInScoreboard && totalEntityCount > 0
+                        ? `${fmt(totalEntityCount)} ${totalEntityCount === 1 ? 'Entity' : 'Entities'}`
+                        : 'Sample LLCs';
 
                       return (
                         <article
                           key={n.network_key}
-                          className="relative flex flex-col justify-between gap-3 bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md has-[button.card-primary-btn:focus-visible]:outline-2 has-[button.card-primary-btn:focus-visible]:outline-offset-2 has-[button.card-primary-btn:focus-visible]:outline-blue-600 rounded-2xl p-4 sm:p-5 transition-all group"
+                          className="relative flex flex-col justify-between gap-3 bg-white border border-slate-200/90 shadow-sm hover:border-blue-600 hover:bg-blue-50/30 hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.995] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 has-[button.card-primary-btn:focus-visible]:outline has-[button.card-primary-btn:focus-visible]:outline-2 has-[button.card-primary-btn:focus-visible]:outline-offset-2 has-[button.card-primary-btn:focus-visible]:outline-blue-600 rounded-2xl p-3.5 sm:p-4 transition-[transform,box-shadow,border-color,background-color] duration-150 group"
                         >
-                          {/* Top Header: Rank + Provenance + Title + HQ */}
-                          <header className="min-w-0">
-                            <div className="flex items-center justify-between gap-2 mb-2">
-                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-500 tabular-nums">
+                          <div className="flex flex-col gap-3 min-w-0">
+                            {/* Zone 1: Editorial Header */}
+                            <header className="space-y-1.5 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className={`flex items-center gap-1.5 min-w-0 text-[10.5px] font-extrabold uppercase tracking-wider ${kickerTextClass}`}>
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${kickerDotClass}`} aria-hidden="true" />
+                                  <span className="truncate">{kickerLabel}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <ReviewerMissedLinkButton
+                                    jurisdiction={cityKey}
+                                    networkId={String(n.id || '')}
+                                    networkKey={n.network_key || ''}
+                                    networkName={headline}
+                                    targetType="network"
+                                    targetValue={headline}
+                                    bridgeContext={{
+                                      hq_address: n.primary_hq_address || '',
+                                      key_officers: orderedOfficers.map(o => o.formatted),
+                                      linked_entities: affiliatedList,
+                                    }}
+                                  />
+                                  <ReviewerFlagButton
+                                    jurisdiction={cityKey}
+                                    networkId={String(n.id || '')}
+                                    networkKey={n.network_key || ''}
+                                    networkName={headline}
+                                    targetType="network_merge"
+                                    targetValue={headline}
+                                    defaultReasonCode="other"
+                                    bridgeContext={{
+                                      hq_address: n.primary_hq_address || '',
+                                      key_officers: orderedOfficers.map(o => o.formatted),
+                                      linked_entities: affiliatedList,
+                                    }}
+                                  />
+                                  <span
+                                    aria-hidden="true"
+                                    className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700 transition-colors group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white"
+                                  >
+                                    <span>Open</span>
+                                    <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="shrink-0 inline-flex items-center justify-center rounded-lg bg-slate-900 px-2 py-1 text-sm font-black text-white tabular-nums leading-none transition-colors group-hover:bg-blue-600">
                                   #{cardIdx + 1}
                                 </span>
-                                <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md border ${badgeTone}`}>
-                                  {badgeLabel}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <ReviewerMissedLinkButton
-                                  jurisdiction={cityKey}
-                                  networkId={String(n.id || '')}
-                                  networkKey={n.network_key || ''}
-                                  networkName={headline}
-                                  targetType="network"
-                                  targetValue={headline}
-                                  bridgeContext={{
-                                    hq_address: n.primary_hq_address || '',
-                                    key_officers: displayedOfficers,
-                                    linked_entities: affiliatedList,
-                                  }}
-                                />
-                                <ReviewerFlagButton
-                                  jurisdiction={cityKey}
-                                  networkId={String(n.id || '')}
-                                  networkKey={n.network_key || ''}
-                                  networkName={headline}
-                                  targetType="network_merge"
-                                  targetValue={headline}
-                                  defaultReasonCode="other"
-                                  bridgeContext={{
-                                    hq_address: n.primary_hq_address || '',
-                                    key_officers: displayedOfficers,
-                                    linked_entities: affiliatedList,
-                                  }}
-                                />
-                                <span className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-blue-200/80 bg-blue-50/70 px-2.5 py-1 text-[11px] font-black text-blue-700 tabular-nums">
-                                  <Building2 size={12} aria-hidden="true" className="text-blue-500" />
-                                  <span>{fmt(n.building_count)}</span>
-                                </span>
-                              </div>
-                            </div>
-
-                            <h3 className="min-w-0 text-base sm:text-[17px] font-black text-slate-900 leading-snug tracking-tight group-hover:text-blue-700 transition-colors">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedNetwork(n.network_key)}
-                                className="card-primary-btn text-left w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 cursor-pointer"
-                              >
-                                <span className="line-clamp-2 break-words">
-                                  {headline}
-                                  {inlineEntityLabel && (
-                                    <span className="ml-1.5 text-[12.5px] font-semibold text-slate-500 whitespace-nowrap tabular-nums">
-                                      {inlineEntityLabel}
-                                    </span>
-                                  )}
-                                </span>
-                              </button>
-                            </h3>
-
-                            {n.primary_hq_address && (
-                              <div className="mt-1.5 flex items-start gap-1.5 text-[11.5px] text-slate-600 min-w-0">
-                                <MapPin size={13} aria-hidden="true" className="shrink-0 mt-0.5 text-slate-400" />
-                                <span className="truncate" title={n.primary_hq_address}>
-                                  {formatDisplayName(n.primary_hq_address)}
-                                </span>
-                              </div>
-                            )}
-
-                            {(n.operator_basis || n.external_source_url) && (
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400">
-                                {n.operator_basis && <span className="truncate">{n.operator_basis}</span>}
-                                {n.external_source_url && (
-                                  <a
-                                    href={n.external_source_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="relative z-[1] inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline shrink-0"
+                                <h3 className="min-w-0 text-base sm:text-[17px] font-black text-slate-900 leading-snug tracking-tight group-hover:text-blue-700 transition-colors">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setSearchFocus(null); setSelectedNetwork(n.network_key); }}
+                                    className="card-primary-btn text-left w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 cursor-pointer"
                                   >
-                                    <span>{n.external_source_label || 'Source'}</span>
-                                    <ExternalLink size={10} aria-hidden="true" />
-                                  </a>
-                                )}
+                                    <span className="line-clamp-2 break-words">{headline}</span>
+                                    <span className="sr-only"> — Open network portfolio</span>
+                                  </button>
+                                </h3>
                               </div>
-                            )}
-                          </header>
 
-                          {/* CT-Style KPI Mini-Tiles */}
-                          <div className={`grid ${kpiGridCols} gap-2`}>
-                            {kpiTiles.map((tile) => (
-                              <div
-                                key={tile.label}
-                                className={`rounded-xl border px-3 py-2 ${
-                                  tile.tone === 'danger'
-                                    ? 'border-rose-200/80 bg-rose-50/50'
-                                    : tile.tone === 'emerald'
-                                      ? 'border-emerald-200/80 bg-emerald-50/40'
-                                      : 'border-slate-200/80 bg-slate-50/70'
-                                }`}
-                              >
-                                <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 truncate">
-                                  {tile.label}
+                              {(geoSummary || n.external_source_url) && (
+                                <div className="flex items-center gap-1.5 text-[11.5px] text-slate-500 min-w-0" title={geoTitle || undefined}>
+                                  {geoSummary && (
+                                    <>
+                                      <MapPin size={13} aria-hidden="true" className="shrink-0 text-slate-400" />
+                                      <span className="truncate">{geoSummary}</span>
+                                    </>
+                                  )}
+                                  {n.external_source_url && (
+                                    <a
+                                      href={n.external_source_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="relative z-[2] inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline shrink-0 ml-1"
+                                    >
+                                      <span>{n.external_source_label || 'Source'}</span>
+                                      <ExternalLink size={10} aria-hidden="true" />
+                                    </a>
+                                  )}
                                 </div>
-                                <div
-                                  className={`mt-0.5 text-sm sm:text-base font-black tabular-nums leading-tight truncate ${
-                                    tile.tone === 'danger'
-                                      ? 'text-rose-700'
-                                      : tile.tone === 'emerald'
-                                        ? 'text-emerald-800'
-                                        : 'text-slate-900'
-                                  }`}
-                                >
-                                  {tile.value}
-                                </div>
-                              </div>
-                            ))}
+                              )}
+                            </header>
+
+                            {/* Zone 2: Single-Row Horizontal Scoreboard */}
+                            {visibleScoreboard.length > 0 && (
+                              <dl className={`grid ${scoreboardGridCols} divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/90 tabular-nums`}>
+                                {visibleScoreboard.map((tile) => (
+                                  <div
+                                    key={tile.label}
+                                    className={`flex flex-col-reverse justify-end px-2 sm:px-3 py-2 min-w-0 ${
+                                      tile.tone === 'danger' ? 'bg-rose-50/75' : ''
+                                    }`}
+                                  >
+                                    <dt
+                                      className={`mt-0.5 truncate text-[10px] ${
+                                        tile.tone === 'danger'
+                                          ? 'font-bold text-rose-700/85'
+                                          : 'font-semibold text-slate-500'
+                                      }`}
+                                    >
+                                      {tile.label}
+                                    </dt>
+                                    <dd
+                                      className={`truncate text-[14.5px] sm:text-[15.5px] font-black leading-tight ${
+                                        tile.tone === 'danger' ? 'text-rose-700' : 'text-slate-900'
+                                      }`}
+                                    >
+                                      {tile.value}
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
                           </div>
 
-                          {/* CT-Style Wrap-Friendly Pill Chips for Key Principals & Linked Entities */}
-                          {(displayedOfficers.length > 0 || affiliatedList.length > 0) && (
-                            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                              {displayedOfficers.length > 0 && (
-                                <div>
-                                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                                    <Users size={11} aria-hidden="true" />
-                                    <span>Source-Listed Officers</span>
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {displayedOfficers.map((nm) => (
-                                      <span
-                                        key={nm}
-                                        className="relative z-[2] inline-flex items-center gap-1 rounded-lg border border-violet-200/80 bg-violet-50/80 px-2 py-0.5 text-[11px] font-semibold text-violet-800 max-w-full"
-                                      >
-                                        <span className="truncate">{formatDisplayName(nm)}</span>
-                                        <ReviewerFlagButton
-                                          jurisdiction={cityKey}
-                                          networkId={String(n.id || '')}
-                                          networkKey={n.network_key || ''}
-                                          networkName={headline}
-                                          targetType="principal"
-                                          targetValue={nm}
-                                          bridgeContext={{ hq_address: n.primary_hq_address || '' }}
-                                        />
-                                      </span>
+                          {/* Zone 3: Two-Row Investigative Dossier Ledger */}
+                          {(orderedOfficers.length > 0 || affiliatedList.length > 0) && (
+                            <div className="divide-y divide-slate-100 text-xs">
+                              {orderedOfficers.length > 0 && (
+                                <div className="grid grid-cols-[84px_1fr] sm:grid-cols-[90px_1fr] gap-2 py-1.5 first:pt-0 last:pb-0 items-baseline">
+                                  <span className="text-[11px] font-bold text-slate-400 tabular-nums truncate" title={officersLedgerLabel}>
+                                    {officersLedgerLabel}
+                                  </span>
+                                  <p className="leading-snug text-slate-700 min-w-0">
+                                    {orderedOfficers.map((o, idx) => (
+                                      <React.Fragment key={o.raw}>
+                                        {idx > 0 && <span className="text-slate-400 mx-1" aria-hidden="true">&bull;</span>}
+                                        <span className="inline-flex items-center gap-1 max-w-full align-baseline">
+                                          {idx === 0 && !officerHeadlineSame ? (
+                                            <strong className="font-extrabold text-indigo-950">{o.formatted}</strong>
+                                          ) : (
+                                            <span className="font-medium text-slate-700">{o.formatted}</span>
+                                          )}
+                                          <ReviewerFlagButton
+                                            jurisdiction={cityKey}
+                                            networkId={String(n.id || '')}
+                                            networkKey={n.network_key || ''}
+                                            networkName={headline}
+                                            targetType="principal"
+                                            targetValue={o.raw}
+                                            bridgeContext={{ hq_address: n.primary_hq_address || '' }}
+                                          />
+                                        </span>
+                                      </React.Fragment>
                                     ))}
                                     {extraOfficers > 0 && (
-                                      <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold text-slate-500 tabular-nums">
-                                        +{fmt(extraOfficers)} more
+                                      <span className="ml-1.5 inline-block font-semibold text-slate-400 tabular-nums">
+                                        +{fmt(extraOfficers)}
                                       </span>
                                     )}
-                                  </div>
+                                  </p>
                                 </div>
                               )}
 
                               {affiliatedList.length > 0 && (
-                                <div>
-                                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                                    <Building2 size={11} aria-hidden="true" />
-                                    <span>Linked Entities</span>
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {affiliatedList.map((ent) => (
-                                      <span
-                                        key={ent}
-                                        className="relative z-[2] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 max-w-[260px]"
-                                        title={ent}
-                                      >
-                                        <span className="truncate">{ent}</span>
-                                        <ReviewerFlagButton
-                                          jurisdiction={cityKey}
-                                          networkId={String(n.id || '')}
-                                          networkKey={n.network_key || ''}
-                                          networkName={headline}
-                                          targetType="entity"
-                                          targetValue={ent}
-                                          bridgeContext={{ hq_address: n.primary_hq_address || '' }}
-                                        />
-                                      </span>
+                                <div className="grid grid-cols-[84px_1fr] sm:grid-cols-[90px_1fr] gap-2 py-1.5 first:pt-0 last:pb-0 items-baseline">
+                                  <span className="text-[11px] font-bold text-slate-400 tabular-nums truncate" title={entitiesLedgerLabel}>
+                                    {entitiesLedgerLabel}
+                                  </span>
+                                  <p className="leading-snug text-slate-600 font-medium min-w-0">
+                                    {affiliatedList.map((ent, idx) => (
+                                      <React.Fragment key={ent}>
+                                        {idx > 0 && <span className="text-slate-400 mx-1" aria-hidden="true">&bull;</span>}
+                                        <span className="inline-flex items-center gap-1 max-w-full align-baseline" title={ent}>
+                                          <span>{ent}</span>
+                                          <ReviewerFlagButton
+                                            jurisdiction={cityKey}
+                                            networkId={String(n.id || '')}
+                                            networkKey={n.network_key || ''}
+                                            networkName={headline}
+                                            targetType="entity"
+                                            targetValue={ent}
+                                            bridgeContext={{ hq_address: n.primary_hq_address || '' }}
+                                          />
+                                        </span>
+                                      </React.Fragment>
                                     ))}
                                     {extraEntities > 0 && (
-                                      <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold text-slate-500 tabular-nums">
-                                        +{fmt(extraEntities)} more
+                                      <span className="ml-1.5 inline-block font-semibold text-slate-400 tabular-nums">
+                                        +{fmt(extraEntities)}
                                       </span>
                                     )}
-                                  </div>
+                                  </p>
                                 </div>
                               )}
                             </div>
                           )}
-
-                          {/* Clean Footer Bar */}
-                          <footer className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <span className="text-[10.5px] font-semibold text-slate-400 truncate min-w-0">
-                              {n.sublabel || config.name}
-                            </span>
-                            <span className="shrink-0 inline-flex items-center gap-1 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-blue-700 transition-colors">
-                              <span>Open Network</span>
-                              <ChevronRight
-                                size={14}
-                                aria-hidden="true"
-                                className="group-hover:translate-x-0.5 transition-transform"
-                              />
-                            </span>
-                          </footer>
                         </article>
                       );
                     })}
-                  </div>
+                    </div>
+                    )}
                 </section>
                 ) : null}
               </div>

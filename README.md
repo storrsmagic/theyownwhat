@@ -1,10 +1,10 @@
 # they own WHAT??
 
-[![Open Source | Love](https://img.shields.io/badge/Open%20Source-Love-red)](https://github.com/sk123/theyownwhat)
+[![Open Source | Love](https://img.shields.io/badge/Open%20Source-Love-red)](https://github.com/storrsmagic/theyownwhat)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Pink?style=flat&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/sk123)
 
 **Published at:** [https://theyownwhat.net](https://theyownwhat.net)  
-**Source code:** [https://github.com/sk123/theyownwhat](https://github.com/sk123/theyownwhat)  
+**Source code:** [https://github.com/storrsmagic/theyownwhat](https://github.com/storrsmagic/theyownwhat)  
 **Current app build:** `v0.2.0`
 
 ## Purpose

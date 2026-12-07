@@ -288,7 +288,7 @@ def build_and_store_landing_snapshot(conn=None) -> Dict[str, Any]:
             return dataset_key, d_stats, d_prop, d_ev, d_cd
 
         if active_datasets:
-            with ThreadPoolExecutor(max_workers=min(6, len(active_datasets))) as pool:
+            with ThreadPoolExecutor(max_workers=min(3, len(active_datasets))) as pool:
                 futures = [pool.submit(_compute_single_dataset, item) for item in active_datasets]
                 for fut in as_completed(futures):
                     d_key, d_stats, d_prop, d_ev, d_cd = fut.result()

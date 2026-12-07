@@ -272,7 +272,7 @@ export default function AboutModal({ isOpen, onClose, onShowFreshness }) {
                                 Sponsor
                             </a>
                             <a
-                                href="https://github.com/sk123/theyownwhat"
+                                href="https://github.com/storrsmagic/theyownwhat"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold rounded-xl transition-all text-sm border border-slate-200"

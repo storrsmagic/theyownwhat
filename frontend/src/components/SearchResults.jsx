@@ -33,32 +33,33 @@ export default function SearchResults({ results, onSelect }) {
                     const Icon = typeInfo.icon;
 
                     return (
-                        <div
+                        <button
                             key={`${result.id}-${idx}`}
+                            type="button"
                             onClick={() => onSelect(result.id, result.type, result.name)}
-                            className="flex items-center justify-between px-6 py-5 hover:bg-slate-50/80 cursor-pointer transition-all group"
+                            className="w-full text-left flex items-center justify-between gap-3 px-4 sm:px-6 py-4 sm:py-5 hover:bg-blue-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-600 cursor-pointer transition-colors group"
                         >
-                            <div className="flex items-center gap-5">
-                                <div className={`p-3 ${typeInfo.bg} ${typeInfo.color} rounded-xl transition-transform group-hover:scale-110 duration-200`}>
-                                    <Icon size={20} />
+                            <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
+                                <div className={`p-3 ${typeInfo.bg} ${typeInfo.color} rounded-xl transition-transform group-hover:scale-105 duration-150 shrink-0`}>
+                                    <Icon size={20} aria-hidden="true" />
                                 </div>
-                                <div className="text-left">
-                                    <div className="flex items-center gap-2 mb-0.5">
-                                        <h4 className="font-bold text-slate-900 text-lg leading-tight">{result.name}</h4>
-                                        <span className={`text-[10px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded ${typeInfo.bg} ${typeInfo.color} border border-current opacity-70`}>
+                                <div className="text-left min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                        <h4 className="font-bold text-slate-900 group-hover:text-blue-700 text-base sm:text-lg leading-tight transition-colors break-words">{result.name}</h4>
+                                        <span className={`text-[10px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded ${typeInfo.bg} ${typeInfo.color} border border-current opacity-75 shrink-0`}>
                                             {typeInfo.label}
                                         </span>
                                     </div>
                                     {result.context && (
-                                        <p className="text-sm font-medium text-slate-500">{result.context}</p>
+                                        <p className="text-sm font-medium text-slate-500 truncate">{result.context}</p>
                                     )}
                                 </div>
                             </div>
-                            <div className="flex items-center gap-3">
-                                <span className="text-xs font-bold text-slate-300 group-hover:text-blue-400 transition-colors uppercase tracking-widest opacity-0 group-hover:opacity-100">Explore Network</span>
-                                <ArrowRight size={20} className="text-slate-200 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
-                            </div>
-                        </div>
+                            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/90 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-blue-700 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white transition-colors whitespace-nowrap">
+                                <span>Open Network</span>
+                                <ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                        </button>
                     );
                 })}
             </div>

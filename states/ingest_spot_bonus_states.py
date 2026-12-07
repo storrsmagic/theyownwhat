@@ -291,30 +291,32 @@ def unify_minneapolis_into_mn(conn) -> Dict[str, int]:
         # Carry over Minneapolis registrations, contacts & bbl_stats (violations + NHPD)
         cur.execute("SELECT to_regclass('public.minneapolis_bbl_stats') IS NOT NULL")
         if cur.fetchone()[0] and old_to_mn_bbl:
+            cur.execute("ALTER TABLE minneapolis_bbl_stats ADD COLUMN IF NOT EXISTS violations_last_365d INTEGER DEFAULT 0;")
             cur.execute(
                 """
-                SELECT bbl, violations_total, violations_open, last_violation_date,
-                       nhpd_subsidy, nhpd_program, nhpd_expiration
+                SELECT bbl, violations_total, violations_open, COALESCE(violations_last_365d, 0),
+                       last_violation_date, nhpd_subsidy, nhpd_program, nhpd_expiration
                 FROM minneapolis_bbl_stats
                 """
             )
             st_rows = {}
-            for obbl, vt, vo, lvd, nsub, nprog, nexp in cur.fetchall():
+            for obbl, vt, vo, v365, lvd, nsub, nprog, nexp in cur.fetchall():
                 tbbl = old_to_mn_bbl.get((obbl or "").strip())
                 if tbbl:
-                    st_rows[tbbl] = ("mn", tbbl, vt or 0, vo or 0, lvd, bool(nsub), nprog, nexp)
+                    st_rows[tbbl] = ("mn", tbbl, vt or 0, vo or 0, v365 or 0, lvd, bool(nsub), nprog, nexp)
             if st_rows:
                 execute_values(
                     cur,
                     """
                     INSERT INTO mn_bbl_stats (
-                        jurisdiction, bbl, violations_total, violations_open, last_violation_date,
-                        nhpd_subsidy, nhpd_program, nhpd_expiration, updated_at
+                        jurisdiction, bbl, violations_total, violations_open, violations_last_365d,
+                        last_violation_date, nhpd_subsidy, nhpd_program, nhpd_expiration, updated_at
                     )
                     VALUES %s
                     ON CONFLICT (jurisdiction, bbl) DO UPDATE SET
                         violations_total = GREATEST(mn_bbl_stats.violations_total, EXCLUDED.violations_total),
                         violations_open = GREATEST(mn_bbl_stats.violations_open, EXCLUDED.violations_open),
+                        violations_last_365d = GREATEST(COALESCE(mn_bbl_stats.violations_last_365d, 0), EXCLUDED.violations_last_365d),
                         last_violation_date = COALESCE(EXCLUDED.last_violation_date, mn_bbl_stats.last_violation_date),
                         nhpd_subsidy = mn_bbl_stats.nhpd_subsidy OR EXCLUDED.nhpd_subsidy,
                         nhpd_program = COALESCE(EXCLUDED.nhpd_program, mn_bbl_stats.nhpd_program),
@@ -322,7 +324,7 @@ def unify_minneapolis_into_mn(conn) -> Dict[str, int]:
                         updated_at = NOW();
                     """,
                     list(st_rows.values()),
-                    template="(%s, %s, %s, %s, %s::date, %s::boolean, %s, %s::date, NOW())",
+                    template="(%s, %s, %s, %s, %s, %s::date, %s::boolean, %s, %s::date, NOW())",
                     page_size=2000,
                 )
     conn.commit()

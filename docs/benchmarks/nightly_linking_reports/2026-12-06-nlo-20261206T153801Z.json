@@ -1,0 +1,240 @@
+{
+  "run_id": "nlo-20261206T153801Z",
+  "started_at": "2026-12-06T15:38:01Z",
+  "finished_at": "2026-12-06T15:38:06Z",
+  "dry_run": true,
+  "cycle_number": 5,
+  "next_cursor_index": 10,
+  "gemini_primary_model": "disabled",
+  "gemini_fallback_model": "disabled",
+  "jurisdictions": [
+    "ct"
+  ],
+  "results": [
+    {
+      "jurisdiction": "ct",
+      "label": "Connecticut (Statewide)",
+      "status": "dry_run",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 0.0,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "ct",
+        "props_table": "properties",
+        "nets_table": "entity_networks",
+        "total_parcels": 5661741,
+        "total_networks": 50604,
+        "multi_entity_networks": 45790,
+        "oc_matched_parcels": 0,
+        "top_10_networks": [
+          {
+            "network_key": "ct_1009",
+            "display_name": "Menachem Gurevitch",
+            "building_count": 804,
+            "property_count": 1210,
+            "entity_count": 107
+          },
+          {
+            "network_key": "ct_41701",
+            "display_name": "DUN SRULOWITZ",
+            "building_count": 38,
+            "property_count": 868,
+            "entity_count": 4
+          },
+          {
+            "network_key": "ct_2113",
+            "display_name": "MICHAEL FRIED",
+            "building_count": 367,
+            "property_count": 836,
+            "entity_count": 152
+          },
+          {
+            "network_key": "ct_759",
+            "display_name": "Menahem Edelkopf",
+            "building_count": 452,
+            "property_count": 730,
+            "entity_count": 177
+          },
+          {
+            "network_key": "ct_4807",
+            "display_name": "SAMUEL POLLAK",
+            "building_count": 133,
+            "property_count": 548,
+            "entity_count": 36
+          },
+          {
+            "network_key": "ct_697",
+            "display_name": "DAVID H BALDAUF",
+            "building_count": 495,
+            "property_count": 496,
+            "entity_count": 248
+          },
+          {
+            "network_key": "ct_1702",
+            "display_name": "Gershon Eichorn",
+            "building_count": 99,
+            "property_count": 428,
+            "entity_count": 60
+          },
+          {
+            "network_key": "ct_285",
+            "display_name": "SAM HECHT",
+            "building_count": 331,
+            "property_count": 420,
+            "entity_count": 71
+          },
+          {
+            "network_key": "ct_46420",
+            "display_name": "Stephen Brickman",
+            "building_count": 21,
+            "property_count": 397,
+            "entity_count": 2
+          },
+          {
+            "network_key": "ct_9773",
+            "display_name": "Violeta Griffin",
+            "building_count": 88,
+            "property_count": 388,
+            "entity_count": 16
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "ct",
+        "props_table": "properties",
+        "nets_table": "entity_networks",
+        "total_parcels": 5661741,
+        "total_networks": 50604,
+        "multi_entity_networks": 45790,
+        "oc_matched_parcels": 0,
+        "top_10_networks": [
+          {
+            "network_key": "ct_1009",
+            "display_name": "Menachem Gurevitch",
+            "building_count": 804,
+            "property_count": 1210,
+            "entity_count": 107
+          },
+          {
+            "network_key": "ct_41701",
+            "display_name": "DUN SRULOWITZ",
+            "building_count": 38,
+            "property_count": 868,
+            "entity_count": 4
+          },
+          {
+            "network_key": "ct_2113",
+            "display_name": "MICHAEL FRIED",
+            "building_count": 367,
+            "property_count": 836,
+            "entity_count": 152
+          },
+          {
+            "network_key": "ct_759",
+            "display_name": "Menahem Edelkopf",
+            "building_count": 452,
+            "property_count": 730,
+            "entity_count": 177
+          },
+          {
+            "network_key": "ct_4807",
+            "display_name": "SAMUEL POLLAK",
+            "building_count": 133,
+            "property_count": 548,
+            "entity_count": 36
+          },
+          {
+            "network_key": "ct_697",
+            "display_name": "DAVID H BALDAUF",
+            "building_count": 495,
+            "property_count": 496,
+            "entity_count": 248
+          },
+          {
+            "network_key": "ct_1702",
+            "display_name": "Gershon Eichorn",
+            "building_count": 99,
+            "property_count": 428,
+            "entity_count": 60
+          },
+          {
+            "network_key": "ct_285",
+            "display_name": "SAM HECHT",
+            "building_count": 331,
+            "property_count": 420,
+            "entity_count": 71
+          },
+          {
+            "network_key": "ct_46420",
+            "display_name": "Stephen Brickman",
+            "building_count": 21,
+            "property_count": 397,
+            "entity_count": 2
+          },
+          {
+            "network_key": "ct_9773",
+            "display_name": "Violeta Griffin",
+            "building_count": 88,
+            "property_count": 388,
+            "entity_count": 16
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "properties": {
+            "total_mb": 243022.4,
+            "live_tuples": 5508586,
+            "dead_tuples": 66861,
+            "dead_ratio": 0.012,
+            "seq_scans": 37,
+            "idx_scans": 102663542,
+            "analyze_age_days": 0.4
+          },
+          "entity_networks": {
+            "total_mb": 46.9,
+            "live_tuples": 165237,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 14,
+            "idx_scans": 69745,
+            "analyze_age_days": 0.5
+          }
+        },
+        "actions_taken": [],
+        "recommendations": []
+      },
+      "gemini_review": null,
+      "rebuilt": false,
+      "elapsed_s": 5.36,
+      "peak_rss_mb": 34.6
+    }
+  ],
+  "propagated_rules": [],
+  "propagation_queued_jurisdictions": [],
+  "landing_refresh_s": null,
+  "total_elapsed_s": 5.38,
+  "peak_rss_mb": 34.6
+}
