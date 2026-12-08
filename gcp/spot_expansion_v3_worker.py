@@ -415,7 +415,11 @@ def crunch_ohio_expansion() -> None:
     del ham_rows
 
     # 1c. Lucas County Auditor (Toledo, OH) — ~184K non-vacant addressed parcels
-    luc_url = "https://lcaudgis.co.lucas.oh.us/gisaudserver/rest/services/Hosted/Parcel_General_Land_Use_Classification_2025/FeatureServer/0/query"
+    # NOTE: use the LIVE current-tax-year layer (no year suffix; `taxyr` field). The
+    # year-suffixed `Parcel_General_Land_Use_Classification_2025` layer is a frozen
+    # annual snapshot that stopped receiving deed transfers (feedback #5: ARW Realty
+    # LLC's 2026 purchase of 3220 Maher St was missing).
+    luc_url = "https://lcaudgis.co.lucas.oh.us/gisaudserver/rest/services/Hosted/Parcels_General_Land_Use_Classification/FeatureServer/0/query"
     luc_fields = "objectid,parid,property_address,mailing_address,owner,class,luc,taxdist"
 
     def _map_lucas(f: Dict[str, Any]) -> Optional[List[Any]]:

@@ -59,7 +59,7 @@ router = APIRouter()
 VALID_JURISDICTIONS = frozenset({
     "ct", "ny", "nyc", "dc", "baltimore", "detroit", "philadelphia",
     "nj", "ma", "boston", "fl", "miami", "il", "chicago", "mn", "minneapolis",
-    "ca", "oh", "mt", "co", "vt", "wi", "nc", "ar", "va",
+    "ca", "oh", "mt", "co", "vt", "wi", "nc", "ar", "va", "atlanta", "ga",
 })
 
 JURISDICTION_ALIASES = {
@@ -71,6 +71,7 @@ JURISDICTION_ALIASES = {
     "minneapolis": "mn",
     "philly": "philadelphia",
     "washington": "dc",
+    "ga": "atlanta",
 }
 
 VALID_REPORT_KINDS = frozenset({
@@ -146,6 +147,37 @@ def normalize_jurisdiction(raw: str) -> str:
     j = str(raw or "ct").strip().lower()
     j = JURISDICTION_ALIASES.get(j, j)
     return j if j in VALID_JURISDICTIONS else "ct"
+
+
+def jurisdiction_from_source_path(source_path: str) -> str:
+    """Infer the jurisdiction from the page the reviewer was on (e.g. `/review/oh/...` -> `oh`).
+
+    Returns '' when the path carries no recognizable jurisdiction segment.
+    """
+    clean = str(source_path or "").split("?", 1)[0].split("#", 1)[0].strip().strip("/").lower()
+    segs = [s for s in clean.split("/") if s]
+    if segs and segs[0] == "review":
+        segs = segs[1:]
+    if not segs:
+        return ""
+    seg = JURISDICTION_ALIASES.get(segs[0], segs[0])
+    return seg if seg in VALID_JURISDICTIONS else ""
+
+
+def reconcile_report_jurisdiction(payload_jurisdiction: str, source_path: str) -> str:
+    """Prefer the jurisdiction implied by the reviewer's page over a conflicting payload value.
+
+    Guards against client bugs (CityExplorer once defaulted every non-CT report to 'ny').
+    """
+    jur = normalize_jurisdiction(payload_jurisdiction)
+    path_jur = jurisdiction_from_source_path(source_path)
+    if path_jur and path_jur != jur:
+        logger.warning(
+            "Reviewer report jurisdiction %r conflicts with source path %r; using %r",
+            jur, source_path, path_jur,
+        )
+        return path_jur
+    return jur
 
 
 def ensure_reviewer_feedback_tables(conn) -> None:
@@ -477,7 +509,7 @@ def submit_review_report(payload: ReviewReportCreate, request: Request):
     ip_hash = _client_ip_hash(request)
     _check_rate_limit(ip_hash)
 
-    jur = normalize_jurisdiction(payload.jurisdiction)
+    jur = reconcile_report_jurisdiction(payload.jurisdiction, payload.source_path)
     r_kind = str(payload.report_kind or "false_positive").strip().lower()
     if r_kind not in VALID_REPORT_KINDS:
         raise HTTPException(status_code=400, detail=f"Unsupported report_kind: {r_kind}")

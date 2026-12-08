@@ -266,28 +266,96 @@ def enrich_dc_cama_sales(conn) -> int:
 
 
 def enrich_detroit_sales(conn) -> int:
-    logger.info("[detroit] Fetching `sale_date` and `sale_price` from Detroit Parcels_Current...")
-    url = "https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/Parcels_Current/FeatureServer/0/query"
-    where = "parcel_number IS NOT NULL AND sale_date IS NOT NULL"
-    cnt_resp = requests.get(url, params={"where": where, "returnCountOnly": "true", "f": "json"}, timeout=20).json()
-    total = int(cnt_resp.get("count") or 0)
-    chunk = 5000
-    records: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futs = [
-            pool.submit(_fetch_arcgis_chunk, url, where, "parcel_number,sale_date,sale_price", off, chunk)
-            for off in range(0, total + chunk, chunk)
-        ]
-        for fut in as_completed(futs):
-            for feat in fut.result():
+    logger.info("[detroit] Fetching `sale_date` and `amt_sale_price` from Detroit parcel_file_current (ObjectId shards)...")
+    url = "https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/parcel_file_current/FeatureServer/0/query"
+    min_oid, max_oid = 1, 400000
+    try:
+        import json as _json
+        st_resp = requests.get(
+            url,
+            params={
+                "where": "1=1",
+                "outStatistics": _json.dumps([
+                    {"statisticType": "min", "onStatisticField": "ObjectId", "outStatisticFieldName": "lo"},
+                    {"statisticType": "max", "onStatisticField": "ObjectId", "outStatisticFieldName": "hi"},
+                ]),
+                "f": "json",
+            },
+            timeout=20,
+        ).json()
+        st_attrs = ((st_resp.get("features") or [{}])[0]).get("attributes") or {}
+        if st_attrs.get("lo") is not None and st_attrs.get("hi") is not None:
+            min_oid, max_oid = int(st_attrs["lo"]), int(st_attrs["hi"])
+    except Exception:
+        pass
+
+    num_shards = 10
+    span = max(1, (max_oid - min_oid + 1 + num_shards - 1) // num_shards)
+    shard_ranges = []
+    cur_lo = min_oid
+    while cur_lo <= max_oid:
+        shard_ranges.append((cur_lo, min(max_oid, cur_lo + span - 1)))
+        cur_lo += span
+
+    today_iso = dt.date.today().isoformat()
+
+    def _fetch_sale_shard(s_lo: int, s_hi: int) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+        sess = requests.Session()
+        out: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        cursor_oid = s_lo - 1
+        while cursor_oid < s_hi:
+            params = {
+                "where": f"ObjectId > {cursor_oid} AND ObjectId <= {s_hi} AND sale_date IS NOT NULL",
+                "outFields": "ObjectId,parcel_id,sale_date,amt_sale_price",
+                "orderByFields": "ObjectId ASC",
+                "resultRecordCount": 2000,
+                "returnGeometry": "false",
+                "f": "json",
+            }
+            features = []
+            for attempt in range(5):
+                try:
+                    r = sess.get(url, params=params, timeout=30)
+                    r.raise_for_status()
+                    payload = r.json()
+                    if "error" in payload:
+                        raise RuntimeError(f"ArcGIS error: {payload['error']}")
+                    features = payload.get("features") or []
+                    break
+                except Exception:
+                    if attempt == 4:
+                        break
+                    time.sleep(1.5 * (attempt + 1))
+            if not features:
+                break
+            max_seen = cursor_oid
+            for feat in features:
                 a = feat.get("attributes") or {}
-                pn = str(a.get("parcel_number") or "").strip()
+                oid_val = a.get("ObjectId") if a.get("ObjectId") is not None else a.get("OBJECTID")
+                if oid_val is not None and int(oid_val) > max_seen:
+                    max_seen = int(oid_val)
+                pn = str(a.get("parcel_id") or "").strip()
                 if not pn:
                     continue
-                sd = _parse_epoch_ms_date(a.get("sale_date"))
-                sp = _clean_price(a.get("sale_price"))
+                raw_sd = a.get("sale_date")
+                if isinstance(raw_sd, str) and len(raw_sd) >= 10 and raw_sd[:4].isdigit():
+                    sd = raw_sd[:10] if "1900-01-01" <= raw_sd[:10] <= today_iso else None
+                else:
+                    sd = _parse_epoch_ms_date(raw_sd)
+                sp = _clean_price(a.get("amt_sale_price"))
                 if sd or sp:
-                    records[pn] = (sd, sp)
+                    out[pn] = (sd, sp)
+            if max_seen <= cursor_oid:
+                break
+            cursor_oid = max_seen
+        sess.close()
+        return out
+
+    records: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futs = [pool.submit(_fetch_sale_shard, lo, hi) for lo, hi in shard_ranges]
+        for fut in as_completed(futs):
+            records.update(fut.result())
     updated = _bulk_apply_sales(conn, "detroit", records)
     logger.info("[detroit] Updated %d / %d Detroit parcel sale records.", updated, len(records))
     return updated

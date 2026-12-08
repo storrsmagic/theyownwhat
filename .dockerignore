@@ -26,6 +26,8 @@ api/static/
 # --- LOGS & DEBUG OUTPUTS ---
 *.log
 *.html
+!frontend/index.html
+!frontend/public/maintenance.html
 nohup.out
 *.json
 !package.json

@@ -16,8 +16,9 @@ DB_URL = os.environ.get("DATABASE_URL", "postgresql://user:password@ctdata_db:54
 UMAMI_DB_URL = os.environ.get("UMAMI_DATABASE_URL", "postgresql://umami:umami_pass_2024@analytics-db-1:5432/umami")
 TENANT_TOOLKIT_WEBSITE_ID = "8c457a59-560f-4373-916b-9f5575d5dca3"
 GA4_PROPERTY_ID = os.environ.get("GA4_PROPERTY_ID", "553638487").strip()
+THEYOWNWHAT_GA4_PROPERTY_ID = os.environ.get("THEYOWNWHAT_GA4_PROPERTY_ID", "540138882").strip()
 GA4_SERVICE_ACCOUNT_FILE = os.environ.get("GA4_SERVICE_ACCOUNT_FILE", "/app/renter-help-ga4-key.json").strip()
-_GA4_CACHE: Dict[int, Tuple[float, Dict[str, Any]]] = {}
+_GA4_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
 _GA4_CACHE_TTL_SECONDS = 60.0
 _GA4_CREDS = None
 
@@ -362,20 +363,38 @@ def get_theyownwhat_analytics(cur, minutes: int):
     """, (minutes,))
     top_pages = [dict(r) for r in cur.fetchall()]
 
+    ga4 = _fetch_ga4_theyownwhat_summary(minutes)
+    human_users = ga4["total_users"] if ga4 is not None else summary_row.get("unique_human_users", 0)
+    unique_sessions = ga4["sessions"] if ga4 is not None else summary_row.get("unique_sessions", 0)
+    active_now = max(int(active_now_row.get("active_now") or 0), int(ga4["active_now"]) if ga4 else 0)
+    active_30m = max(int(active_30m_row.get("active_30m") or 0), int(ga4["active_30m"]) if ga4 else 0)
+    merged_top_pages = ga4["top_pages"] if (ga4 and ga4.get("top_pages")) else top_pages
+    merged_geo = ga4["geo_locations"] if (ga4 and ga4.get("geo_locations")) else geo_locations
+
     return {
         "app": "theyownwhat",
         "app_name": "They Own WHAT??",
         "app_domain": "theyownwhat.net",
-        "app_tagline": "Landlord & Property Network Intelligence Platform",
+        "app_tagline": (
+            f"Landlord & Property Network Intelligence Platform • GA4 + Server Telemetry ({ga4['window_label']})"
+            if ga4
+            else "Landlord & Property Network Intelligence Platform"
+        ),
+        "data_source": (
+            f"Google Analytics 4 (G-DQQD85NWR6 / {THEYOWNWHAT_GA4_PROPERTY_ID}) + local_analytics"
+            if ga4
+            else "local_analytics"
+        ),
         "realtime": {
-            "active_now": active_now_row.get("active_now", 0),
+            "active_now": active_now,
             "requests_now": active_now_row.get("requests_now", 0),
-            "active_30m": active_30m_row.get("active_30m", 0),
+            "active_30m": active_30m,
         },
         "summary": {
             "total_requests": summary_row.get("total_requests", 0),
-            "unique_sessions": summary_row.get("unique_sessions", 0),
-            "unique_human_users": summary_row.get("unique_human_users", 0),
+            "unique_sessions": unique_sessions,
+            "unique_human_users": human_users,
+            "ga4_pageviews": ga4["pageviews"] if ga4 is not None else None,
             "bot_requests": summary_row.get("bot_requests", 0),
             "mobile_requests": summary_row.get("mobile_requests", 0),
             "search_count": summary_row.get("search_count", 0),
@@ -383,13 +402,14 @@ def get_theyownwhat_analytics(cur, minutes: int):
             "network_views": summary_row.get("network_views", 0),
         },
         "live_feed": formatted_events,
-        "geo_locations": geo_locations,
+        "geo_locations": merged_geo,
         "datasets": dataset_rows,
         "top_searches": top_searches,
         "bot_breakdown": bot_breakdown,
         "devices": devices,
         "browsers": browsers,
-        "top_pages": top_pages,
+        "top_pages": merged_top_pages,
+        "referral_sources": ga4["referral_sources"] if ga4 else [],
     }
 
 def _build_renter_help_time_filter(minutes: int, col: str = "created_at") -> Tuple[str, list]:
@@ -470,8 +490,9 @@ def _get_ga4_token() -> Optional[str]:
         return None
 
 
-def _ga4_post(endpoint: str, body: dict, token: str) -> dict:
-    url = f"https://analyticsdata.googleapis.com/v1beta/properties/{GA4_PROPERTY_ID}:{endpoint}"
+def _ga4_post(endpoint: str, body: dict, token: str, property_id: Optional[str] = None) -> dict:
+    prop_id = (property_id or GA4_PROPERTY_ID).strip()
+    url = f"https://analyticsdata.googleapis.com/v1beta/properties/{prop_id}:{endpoint}"
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -482,9 +503,161 @@ def _ga4_post(endpoint: str, body: dict, token: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _fetch_ga4_theyownwhat_summary(minutes: int) -> Optional[Dict[str, Any]]:
+    if not THEYOWNWHAT_GA4_PROPERTY_ID:
+        return None
+    cache_key = (THEYOWNWHAT_GA4_PROPERTY_ID, minutes)
+    now_ts = time.time()
+    cached = _GA4_CACHE.get(cache_key)
+    if cached and (now_ts - cached[0]) < _GA4_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    token = _get_ga4_token()
+    if not token:
+        return None
+
+    try:
+        pid = THEYOWNWHAT_GA4_PROPERTY_ID
+        rt_5m = _ga4_post("runRealtimeReport", {
+            "minuteRanges": [{"name": "5m", "startMinutesAgo": 4, "endMinutesAgo": 0}],
+            "metrics": [{"name": "activeUsers"}, {"name": "eventCount"}],
+        }, token, pid)
+        rt_30m = _ga4_post("runRealtimeReport", {
+            "minuteRanges": [{"name": "30m", "startMinutesAgo": 29, "endMinutesAgo": 0}],
+            "metrics": [{"name": "activeUsers"}],
+        }, token, pid)
+        rt_5m_vals = (rt_5m.get("rows") or [{}])[0].get("metricValues", [])
+        rt_30m_vals = (rt_30m.get("rows") or [{}])[0].get("metricValues", [])
+        active_now = int(rt_5m_vals[0]["value"]) if len(rt_5m_vals) > 0 else 0
+        requests_now = int(rt_5m_vals[1]["value"]) if len(rt_5m_vals) > 1 else 0
+        active_30m = int(rt_30m_vals[0]["value"]) if len(rt_30m_vals) > 0 else 0
+
+        if minutes <= 30:
+            start_min = max(1, min(29, minutes - 1))
+            window_label = f"Last {minutes}m (GA4 Realtime)"
+            rt_sum = _ga4_post("runRealtimeReport", {
+                "minuteRanges": [{"name": "win", "startMinutesAgo": start_min, "endMinutesAgo": 0}],
+                "metrics": [{"name": "activeUsers"}, {"name": "screenPageViews"}],
+            }, token, pid)
+            svals = (rt_sum.get("rows") or [{}])[0].get("metricValues", [])
+            result = {
+                "window_label": window_label,
+                "active_now": active_now,
+                "requests_now": requests_now,
+                "active_30m": active_30m,
+                "total_users": int(svals[0]["value"]) if len(svals) > 0 else 0,
+                "sessions": int(svals[0]["value"]) if len(svals) > 0 else 0,
+                "pageviews": int(svals[1]["value"]) if len(svals) > 1 else 0,
+                "top_pages": [],
+                "geo_locations": [],
+                "referral_sources": [],
+            }
+            _GA4_CACHE[cache_key] = (now_ts, result)
+            return result
+
+        if minutes <= 360:
+            start_date, end_date, window_label = "today", "today", "Today (GA4 daily)"
+        elif minutes <= 1440:
+            start_date, end_date, window_label = "yesterday", "today", "Last 24–48h (GA4)"
+        elif minutes <= 10080:
+            start_date, end_date, window_label = "7daysAgo", "today", "Last 7 days (GA4)"
+        elif minutes <= 43200:
+            start_date, end_date, window_label = "30daysAgo", "today", "Last 30 days (GA4)"
+        else:
+            start_date, end_date, window_label = "2024-01-01", "today", "All Time (GA4)"
+
+        date_ranges = [{"startDate": start_date, "endDate": end_date}]
+        batch = _ga4_post("batchRunReports", {
+            "requests": [
+                {
+                    "dateRanges": date_ranges,
+                    "metrics": [
+                        {"name": "totalUsers"},
+                        {"name": "sessions"},
+                        {"name": "screenPageViews"},
+                    ],
+                },
+                {
+                    "dateRanges": date_ranges,
+                    "dimensions": [{"name": "pagePath"}],
+                    "metrics": [{"name": "totalUsers"}, {"name": "screenPageViews"}],
+                    "orderBys": [{"metric": {"metricName": "totalUsers"}, "desc": True}],
+                    "limit": 20,
+                },
+                {
+                    "dateRanges": date_ranges,
+                    "dimensions": [{"name": "city"}, {"name": "region"}, {"name": "country"}],
+                    "metrics": [{"name": "totalUsers"}, {"name": "screenPageViews"}],
+                    "orderBys": [{"metric": {"metricName": "totalUsers"}, "desc": True}],
+                    "limit": 20,
+                },
+                {
+                    "dateRanges": date_ranges,
+                    "dimensions": [{"name": "sessionDefaultChannelGroup"}, {"name": "sessionSource"}],
+                    "metrics": [{"name": "sessions"}, {"name": "totalUsers"}],
+                    "orderBys": [{"metric": {"metricName": "sessions"}, "desc": True}],
+                    "limit": 15,
+                },
+            ]
+        }, token, pid)
+
+        reports = batch.get("reports", [])
+        svals = ((reports[0].get("rows") if len(reports) > 0 else []) or [{}])[0].get("metricValues", [])
+        top_pages = [
+            {
+                "path": r["dimensionValues"][0]["value"],
+                "unique_sessions": int(r["metricValues"][0]["value"]),
+                "hits": int(r["metricValues"][1]["value"]),
+            }
+            for r in (reports[1].get("rows", []) if len(reports) > 1 else [])
+            if r["dimensionValues"][0]["value"] not in ("(not set)", "")
+        ]
+        geo_locations = [
+            {
+                "city": "(Unknown)" if r["dimensionValues"][0]["value"] == "(not set)" else r["dimensionValues"][0]["value"],
+                "region": "" if r["dimensionValues"][1]["value"] == "(not set)" else r["dimensionValues"][1]["value"],
+                "country": "" if r["dimensionValues"][2]["value"] == "(not set)" else r["dimensionValues"][2]["value"],
+                "unique_sessions": int(r["metricValues"][0]["value"]),
+                "total_requests": int(r["metricValues"][1]["value"]),
+            }
+            for r in (reports[2].get("rows", []) if len(reports) > 2 else [])
+        ]
+        ref_rows = reports[3].get("rows", []) if len(reports) > 3 else []
+        total_ref_sess = sum(int(r["metricValues"][0]["value"]) for r in ref_rows)
+        referral_sources = [
+            {
+                "source": "(Direct)" if r["dimensionValues"][1]["value"] in ("(direct)", "") else r["dimensionValues"][1]["value"],
+                "visits": int(r["metricValues"][0]["value"]),
+                "unique_sessions": int(r["metricValues"][1]["value"]),
+                "pct": f"{round((int(r['metricValues'][0]['value']) / total_ref_sess) * 100, 1)}%" if total_ref_sess else "0%",
+                "badge": r["dimensionValues"][0]["value"],
+            }
+            for r in ref_rows
+        ]
+
+        result = {
+            "window_label": window_label,
+            "active_now": active_now,
+            "requests_now": requests_now,
+            "active_30m": active_30m,
+            "total_users": int(svals[0]["value"]) if len(svals) > 0 else 0,
+            "sessions": int(svals[1]["value"]) if len(svals) > 1 else 0,
+            "pageviews": int(svals[2]["value"]) if len(svals) > 2 else 0,
+            "top_pages": top_pages,
+            "geo_locations": geo_locations,
+            "referral_sources": referral_sources,
+        }
+        _GA4_CACHE[cache_key] = (now_ts, result)
+        return result
+    except Exception as e:
+        logger.warning(f"GA4 theyownwhat Data API error: {e}")
+        return None
+
+
 def _fetch_ga4_renter_help_analytics(minutes: int) -> Optional[Dict[str, Any]]:
     now_ts = time.time()
-    cached = _GA4_CACHE.get(minutes)
+    cache_key = (GA4_PROPERTY_ID, minutes)
+    cached = _GA4_CACHE.get(cache_key)
     if cached and (now_ts - cached[0]) < _GA4_CACHE_TTL_SECONDS:
         return cached[1]
 
@@ -618,7 +791,7 @@ def _fetch_ga4_renter_help_analytics(minutes: int) -> Optional[Dict[str, Any]]:
                 "devices": devices,
                 "top_pages": top_pages,
             }
-            _GA4_CACHE[minutes] = (now_ts, result)
+            _GA4_CACHE[cache_key] = (now_ts, result)
             return result
 
         # Standard GA4 Data API date ranges
@@ -873,7 +1046,7 @@ def _fetch_ga4_renter_help_analytics(minutes: int) -> Optional[Dict[str, Any]]:
             "devices": devices,
             "top_pages": top_pages[:25],
         }
-        _GA4_CACHE[minutes] = (now_ts, result)
+        _GA4_CACHE[cache_key] = (now_ts, result)
         return result
     except Exception as e:
         logger.warning(f"GA4 Data API error: {e}")

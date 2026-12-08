@@ -464,16 +464,18 @@ def harvest_federal_subsidies() -> str:
 
 def harvest_oh_summit() -> str:
     out_path = os.path.join(WORK_DIR, "oh_summit_v5_parcels.csv.gz")
-    url = "https://services3.arcgis.com/3Ukh5HzAdI6WZ3KP/arcgis/rest/services/TaxParcels_dashboard/FeatureServer/0"
+    # Upgraded from frozen `TaxParcels_dashboard` (2025-03-25, no sale dates) to live
+    # `Parcels_SCFO` (Summit County Fiscal Office live roll, 2026+ edits + SaleDate/Sale_Price).
+    url = "https://services3.arcgis.com/3Ukh5HzAdI6WZ3KP/arcgis/rest/services/Parcels_SCFO/FeatureServer/0"
     fields = (
-        "OBJECTID,PARCELID,CVTTXDSCRP,USECD,USEDSCRP,CLASSCD,SITEADDRESS,"
-        "OWNERNME1,OWNERNME2,PSTLADDRESS,PSTLCITY,PSTLSTATE,PSTLZIP5,"
-        "FLOORCOUNT,RESYRBLT,LNDVALUE,CNTASSDVAL"
+        "OBJECTID,parcelid,cvttxdscrp,usecd,usedscrp,classcd,siteaddress,"
+        "ownernme1,ownernme2,pstladdress,pstlcity,pstlstate,pstlzip5,"
+        "floorcount,resyrblt,lndvalue,cntassdval,SaleDate,Sale_Price"
     )
     feats = fetch_arcgis_parallel(
         "OH_SUMMIT",
         url,
-        "CNTASSDVAL > LNDVALUE AND OWNERNME1 IS NOT NULL",
+        "cntassdval > lndvalue AND ownernme1 IS NOT NULL",
         fields,
         page_size=2000,
         workers=10,
@@ -483,38 +485,40 @@ def harvest_oh_summit() -> str:
     rows: List[List[Any]] = []
     for ft in feats:
         a = ft.get("attributes") or {}
-        pid = s_txt(a.get("PARCELID"))
-        owner = s_txt(a.get("OWNERNME1"))
+        a_ci = {str(k).upper(): v for k, v in a.items()}
+        pid = s_txt(a_ci.get("PARCELID"))
+        owner = s_txt(a_ci.get("OWNERNME1"))
         if not pid or not owner:
             continue
         bbl = f"OH-SUM-{pid}"
         if bbl in seen:
             continue
         seen.add(bbl)
-        addr = s_txt(a.get("SITEADDRESS"))
-        city = s_txt(a.get("CVTTXDSCRP")) or "SUMMIT COUNTY"
-        m_parts = [s_txt(a.get("PSTLADDRESS")), s_txt(a.get("PSTLCITY")), s_txt(a.get("PSTLSTATE")), clean_zip(a.get("PSTLZIP5"))]
+        addr = s_txt(a_ci.get("SITEADDRESS"))
+        city = s_txt(a_ci.get("CVTTXDSCRP")) or "SUMMIT COUNTY"
+        m_parts = [s_txt(a_ci.get("PSTLADDRESS")), s_txt(a_ci.get("PSTLCITY")), s_txt(a_ci.get("PSTLSTATE")), clean_zip(a_ci.get("PSTLZIP5"))]
         mail = " ".join(p for p in m_parts if p)
         lat, lng = _geom_centroid(ft.get("geometry"))
         cama = f"https://fiscaloffice.summitoh.net/index.php/property-tax-search?parcel={pid}"
+        sp = s_flt(a_ci.get("SALE_PRICE"))
         rows.append([
             bbl,
             addr,
             f"{city} (SUMMIT)",
-            clean_zip(a.get("PSTLZIP5")),
+            clean_zip(a_ci.get("PSTLZIP5")),
             owner,
-            s_txt(a.get("OWNERNME2")),
+            s_txt(a_ci.get("OWNERNME2")),
             "",
             mail,
-            s_txt(a.get("PSTLSTATE"))[:2].upper(),
-            s_txt(a.get("USEDSCRP")) or s_txt(a.get("USECD")),
-            s_txt(a.get("CLASSCD")),
-            s_int(a.get("FLOORCOUNT")) or "",
+            s_txt(a_ci.get("PSTLSTATE"))[:2].upper(),
+            s_txt(a_ci.get("USEDSCRP")) or s_txt(a_ci.get("USECD")),
+            s_txt(a_ci.get("CLASSCD")),
+            s_int(a_ci.get("FLOORCOUNT")) or "",
             "",
-            s_int(a.get("RESYRBLT")) or "",
-            s_flt(a.get("CNTASSDVAL")) or "",
-            "",
-            "",
+            s_int(a_ci.get("RESYRBLT")) or "",
+            s_flt(a_ci.get("CNTASSDVAL")) or "",
+            fmt_date(a_ci.get("SALEDATE")),
+            sp if (sp and sp > 0) else "",
             lat,
             lng,
             cama,

@@ -141,11 +141,11 @@ MA_MUNICIPAL_DATA_SOURCES = {
         "vgsi_listed_date": "11/20/2025"
     },
     "CLINTON": {
-        "frequency": "Nightly",
-        "portal_url": "https://gis.vgsi.com/clintonma/",
-        "type": "vision_appraisal",
-        "url": "https://gis.vgsi.com/clintonma/",
-        "vgsi_listed_date": "Nightly"
+        "frequency": "Annual (MA DOR Certified)",
+        "portal_url": "https://maps.massgis.digital.mass.gov/MassMapper/MassMapper.html",
+        "type": "actdatascout",
+        "url": "https://www.actdatascout.com/RealProperty/Massachusetts/Clinton",
+        "vgsi_listed_date": "05/13/2026"
     },
     "CONCORD": {
         "frequency": "Vision CAMA",

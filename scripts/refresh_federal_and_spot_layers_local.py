@@ -129,7 +129,7 @@ COUNTY_PARCEL_PROBES: Dict[str, Dict[str, Tuple[str, str]]] = {
             "1=1",
         ),
         "OH_LUCAS": (
-            "https://lcaudgis.co.lucas.oh.us/gisaudserver/rest/services/Hosted/Parcel_General_Land_Use_Classification_2025/FeatureServer/0",
+            "https://lcaudgis.co.lucas.oh.us/gisaudserver/rest/services/Hosted/Parcels_General_Land_Use_Classification/FeatureServer/0",
             "1=1",
         ),
     },
@@ -139,7 +139,7 @@ COUNTY_PARCEL_PROBES: Dict[str, Dict[str, Tuple[str, str]]] = {
             "APPRAISED_BUILDING_VALUE > 0",
         ),
         "OH_LAKE": (
-            "https://gis.lakecountyohio.gov/arcgis/rest/services/Sharing/LCGIS_SHARE_2023/FeatureServer/0",
+            "https://gis.lakecountyohio.gov/arcgis/rest/services/Auditor/Parcels_AppraisedValues_Publish/FeatureServer/0",
             "A_VAL_BLDG > 0",
         ),
         "OH_DELAWARE": (
@@ -149,8 +149,8 @@ COUNTY_PARCEL_PROBES: Dict[str, Dict[str, Tuple[str, str]]] = {
     },
     "oh_summit": {
         "OH_SUMMIT": (
-            "https://services3.arcgis.com/3Ukh5HzAdI6WZ3KP/arcgis/rest/services/TaxParcels_dashboard/FeatureServer/0",
-            "CNTASSDVAL > LNDVALUE AND OWNERNME1 IS NOT NULL",
+            "https://services3.arcgis.com/3Ukh5HzAdI6WZ3KP/arcgis/rest/services/Parcels_SCFO/FeatureServer/0",
+            "cntassdval > lndvalue AND ownernme1 IS NOT NULL",
         ),
     },
     "mn_metro": {
@@ -515,6 +515,7 @@ def refresh_county_parcels_local(
     probe_only: bool,
     work_dir: str,
     rebuild_changed: bool,
+    groups: Optional[List[str]] = None,
 ) -> List[str]:
     changed_states: List[str] = []
     for mod in (v2w, v3w, v4w, v5w):
@@ -525,15 +526,19 @@ def refresh_county_parcels_local(
     group_specs = [
         ("oh_cuyahoga", "oh", "COUNTY_ROLL_OH_CUYAHOGA", "oh_parcels.csv.gz", lambda: v2w.crunch_ohio_cuyahoga()),
         ("oh_v3", "oh", "COUNTY_ROLL_OH_V3", "oh_expansion_parcels.csv.gz", lambda: v3w.crunch_ohio_expansion()),
-        ("oh_v4", "oh", "COUNTY_ROLL_OH_V4", "oh_v4_parcels.csv.gz", lambda: v4w.crunch_oh_v4()),
+        ("oh_v4", "oh", "COUNTY_ROLL_OH_V4", "oh_v4_parcels.csv.gz", lambda: v4w.crunch_ohio_v4()),
         ("oh_summit", "oh", "COUNTY_ROLL_OH_SUMMIT", "oh_summit_v5_parcels.csv.gz", lambda: v5w.harvest_oh_summit()),
         ("mn_metro", "mn", "COUNTY_ROLL_MN_METRO", "mn_parcels.csv.gz", lambda: v2w.crunch_minnesota_metro()),
         ("mn_v3", "mn", "COUNTY_ROLL_MN_V3", "mn_expansion_parcels.csv.gz", lambda: v3w.crunch_minnesota_expansion()),
-        ("mn_v4", "mn", "COUNTY_ROLL_MN_V4", "mn_v4_parcels.csv.gz", lambda: v4w.crunch_mn_v4()),
+        ("mn_v4", "mn", "COUNTY_ROLL_MN_V4", "mn_v4_parcels.csv.gz", lambda: v4w.crunch_minnesota_v4()),
         ("il_lake", "il", "COUNTY_ROLL_IL_LAKE", "il_lake_parcels.csv.gz", lambda: v3w.crunch_il_lake()),
-        ("il_v4", "il", "COUNTY_ROLL_IL_V4", "il_v4_parcels.csv.gz", lambda: v4w.crunch_il_v4()),
+        ("il_v4", "il", "COUNTY_ROLL_IL_V4", "il_v4_parcels.csv.gz", lambda: v4w.crunch_illinois_v4()),
         ("ny_rochester", "ny", "COUNTY_ROLL_NY_ROCHESTER", "ny_rochester_parcels.csv.gz", lambda: v3w.crunch_ny_rochester()),
     ]
+
+    if groups:
+        wanted = {g.strip().lower() for g in groups if g and g.strip()}
+        group_specs = [spec for spec in group_specs if spec[0] in wanted]
 
     for grp_key, jur, status_key, gz_name, runner in group_specs:
         t0 = time.time()
@@ -541,6 +546,16 @@ def refresh_county_parcels_local(
         fps, max_ext_date = probe_group_watermarks(COUNTY_PARCEL_PROBES[grp_key])
         for k, fp in fps.items():
             log(f"    {k:18s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
+        # A watermark on a frozen annual layer never changes, so also look for a newer
+        # sibling layer (e.g. Lucas `..._2025` vs live `Parcels_...`; feedback #5).
+        try:
+            from api.source_freshness import find_superseding_layers
+
+            for k, (layer_url, _where) in COUNTY_PARCEL_PROBES[grp_key].items():
+                for sup in find_superseding_layers(layer_url, fps.get(k, {}).get("last_edit_ms")):
+                    log(f"  ⚠ {k}: ingest layer looks SUPERSEDED by {sup['name']} (edited {sup['last_edit_date']}) — update the ingest URL.")
+        except Exception as exc:
+            log(f"  (superseded-layer check skipped: {exc})")
 
         prev = get_saved_watermarks(conn, status_key)
         changed, reasons = watermarks_changed(prev, fps)
@@ -579,6 +594,24 @@ def refresh_county_parcels_local(
             st_code, src_tag = tags[jur]
             log(f"▶ Rebuilding {st_code} networks after county roll update...")
             p_cnt, n_cnt = build_and_save_state_networks(conn, jur, st_code, src_tag)
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE data_source_status
+                    SET external_last_updated = GREATEST(
+                        COALESCE(data_source_status.external_last_updated, sub.max_ext),
+                        COALESCE(sub.max_ext, data_source_status.external_last_updated)
+                    )
+                    FROM (
+                        SELECT MAX(external_last_updated) AS max_ext
+                        FROM data_source_status
+                        WHERE source_name LIKE %s
+                    ) sub
+                    WHERE data_source_status.source_name = %s AND sub.max_ext IS NOT NULL
+                    """,
+                    (f"COUNTY_ROLL_{st_code}_%", st_code),
+                )
+            conn.commit()
             log(f"  ✓ [{st_code}] {p_cnt:,} parcels -> {n_cnt:,} networks.")
     return changed_states
 
@@ -728,6 +761,7 @@ def main() -> int:
     parser.add_argument("--probe-only", action="store_true", help="Only probe upstream watermarks and report whether each layer changed; zero downloads or DB writes.")
     parser.add_argument("--seed-watermarks", action="store_true", help="Record current upstream watermarks in data_source_status for already-imported data.")
     parser.add_argument("--rebuild-changed", action="store_true", help="Rebuild state networks for any county/state roll that updated.")
+    parser.add_argument("--groups", nargs="+", default=None, help="Restrict county_parcels to specific groups (e.g. oh_v3 mn_metro).")
     parser.add_argument("--min-missing-geo", type=int, default=500, help="Minimum un-geocoded parcels required to trigger geocode_backfill.")
     args = parser.parse_args()
 
@@ -759,6 +793,7 @@ def main() -> int:
                     probe_only=args.probe_only,
                     work_dir=work_dir,
                     rebuild_changed=args.rebuild_changed,
+                    groups=args.groups,
                 )
             if "mt_statewide" in args.layers:
                 refresh_mt_statewide_local(

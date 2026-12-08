@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /analytics
+Disallow: /m/
 Disallow: /review
 Disallow: /review/
 Sitemap: https://theyownwhat.net/sitemap.xml

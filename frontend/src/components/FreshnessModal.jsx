@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertCircle,
     ArrowDown,
+    ArrowLeft,
+    ArrowRight,
     ArrowUp,
     Building2,
-    Camera,
+    Check,
     CheckCircle,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     Clock,
     Database,
     ExternalLink,
-    FileText,
     Layers,
+    LayoutGrid,
     MapPin,
+    Minus,
     RefreshCw,
     Search,
     ShieldAlert,
@@ -19,129 +25,79 @@ import {
 } from 'lucide-react';
 
 const DATASET_ORDER = [
-    'CT', 'NY', 'CA', 'FL', 'IL', 'MA', 'NJ', 'PHILADELPHIA', 'DC', 'BALTIMORE',
-    'MN', 'OH', 'CO', 'NC', 'VA', 'AR', 'WI', 'MT', 'VT', 'DETROIT',
+    'CT', 'NY', 'MA', 'FL', 'IL', 'VA', 'NC', 'MN', 'OH', 'MT',
+    'AR', 'WI', 'CO', 'VT', 'NJ', 'PHILADELPHIA', 'DC', 'BALTIMORE',
+    'DETROIT', 'CA', 'ATLANTA',
 ];
 
 const DATASET_META = {
-    CT: { label: 'Connecticut (All 169 Towns)', short: 'CT', accent: 'blue' },
-    NY: { label: 'New York (All 62 Counties incl. NYC)', short: 'NY', accent: 'indigo' },
-    CA: { label: 'LA & San Francisco (Partial · Registered Lessors Only)', short: 'LA/SF', accent: 'amber' },
-    FL: { label: 'Florida (All 67 Counties incl. Miami-Dade)', short: 'FL', accent: 'teal' },
-    IL: { label: 'Illinois (All 102 Counties incl. Chicago)', short: 'IL', accent: 'sky' },
-    MA: { label: 'Massachusetts (All 351 Cities & Towns)', short: 'MA', accent: 'emerald' },
-    DC: { label: 'Washington, D.C.', short: 'D.C.', accent: 'cyan' },
-    BALTIMORE: { label: 'Baltimore', short: 'Baltimore', accent: 'amber' },
-    DETROIT: { label: 'Detroit', short: 'Detroit', accent: 'rose' },
-    PHILADELPHIA: { label: 'Philadelphia', short: 'Philadelphia', accent: 'violet' },
-    MN: { label: 'Minnesota (Twin Cities & Statewide)', short: 'MN', accent: 'blue' },
-    OH: { label: 'Ohio (County Auditor CAMA)', short: 'OH', accent: 'rose' },
-    MT: { label: 'Montana (All 56 Counties)', short: 'MT', accent: 'cyan' },
-    NJ: { label: 'New Jersey', short: 'NJ', accent: 'cyan' },
-    CO: { label: 'Colorado', short: 'CO', accent: 'amber' },
-    NC: { label: 'North Carolina', short: 'NC', accent: 'cyan' },
-    VA: { label: 'Virginia', short: 'VA', accent: 'indigo' },
-    AR: { label: 'Arkansas', short: 'AR', accent: 'amber' },
-    WI: { label: 'Wisconsin', short: 'WI', accent: 'rose' },
-    VT: { label: 'Vermont', short: 'VT', accent: 'violet' },
-    OTHER: { label: 'Other Sources', short: 'Other', accent: 'slate' },
+    CT: { label: 'Connecticut', subtitle: 'All 169 towns', short: 'CT' },
+    NY: { label: 'New York', subtitle: 'NYC & statewide counties', short: 'NY' },
+    MA: { label: 'Massachusetts', subtitle: 'All 351 cities & towns', short: 'MA' },
+    FL: { label: 'Florida', subtitle: 'All 67 counties', short: 'FL' },
+    IL: { label: 'Illinois', subtitle: 'Chicagoland & 102 counties', short: 'IL' },
+    VA: { label: 'Virginia', subtitle: 'Statewide counties & cities', short: 'VA' },
+    NC: { label: 'North Carolina', subtitle: 'All 100 counties', short: 'NC' },
+    MN: { label: 'Minnesota', subtitle: 'Twin Cities & Olmsted', short: 'MN' },
+    OH: { label: 'Ohio', subtitle: '8 major county auditors', short: 'OH' },
+    MT: { label: 'Montana', subtitle: 'All 56 counties', short: 'MT' },
+    AR: { label: 'Arkansas', subtitle: 'All 75 counties', short: 'AR' },
+    WI: { label: 'Wisconsin', subtitle: 'All 72 counties', short: 'WI' },
+    CO: { label: 'Colorado', subtitle: 'Statewide parcels & SOS', short: 'CO' },
+    VT: { label: 'Vermont', subtitle: '250+ municipalities', short: 'VT' },
+    NJ: { label: 'New Jersey', subtitle: 'Multi-family BHI', short: 'NJ' },
+    PHILADELPHIA: { label: 'Philadelphia', subtitle: 'City of Philadelphia', short: 'Philly' },
+    DC: { label: 'Washington, D.C.', subtitle: 'District of Columbia', short: 'D.C.' },
+    BALTIMORE: { label: 'Baltimore', subtitle: 'City of Baltimore', short: 'Balt' },
+    DETROIT: { label: 'Detroit', subtitle: 'City of Detroit', short: 'Detroit' },
+    CA: { label: 'LA & San Francisco', subtitle: 'Registered lessors (partial)', short: 'LA/SF' },
+    ATLANTA: { label: 'Metro Atlanta', subtitle: '6-county GIS spine', short: 'ATL' },
+    OTHER: { label: 'Other Sources', subtitle: 'Additional feeds', short: 'Other' },
 };
 
-const ACCENT_CLASSES = {
-    blue: 'bg-blue-50 text-blue-700 border-blue-100',
-    indigo: 'bg-indigo-50 text-indigo-700 border-indigo-100',
-    cyan: 'bg-cyan-50 text-cyan-700 border-cyan-100',
-    amber: 'bg-amber-50 text-amber-800 border-amber-100',
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    rose: 'bg-rose-50 text-rose-700 border-rose-100',
-    violet: 'bg-violet-50 text-violet-700 border-violet-100',
-    sky: 'bg-sky-50 text-sky-700 border-sky-100',
-    teal: 'bg-teal-50 text-teal-700 border-teal-100',
-    slate: 'bg-slate-50 text-slate-700 border-slate-100',
+const DATASET_ALIASES = {
+    NYC: 'NY',
+    NYS: 'NY',
+    BOSTON: 'MA',
+    CHICAGO: 'IL',
+    MIAMI: 'FL',
+    MINNEAPOLIS: 'MN',
+    PHILLY: 'PHILADELPHIA',
+    ATL: 'ATLANTA',
 };
 
-const SORT_OPTIONS = [
-    { value: 'total_properties', label: 'Property rows' },
-    { value: 'municipality', label: 'Name' },
-    { value: 'last_updated', label: 'Last refresh' },
-    { value: 'source_date', label: 'Source date' },
-    { value: 'coords', label: 'Map coverage' },
-    { value: 'details', label: 'Attribute coverage' },
-    { value: 'photos', label: 'Photo coverage' },
-    { value: 'cama_links', label: 'Record-card links' },
-];
+const PAGE_SIZE = 20;
 
-function getDatasetKey(row) {
-    const state = String(row?.state || '').toUpperCase();
-    const municipality = String(row?.municipality || '').toUpperCase();
-    if (state === 'CT' || row?.type === 'state') return 'CT';
-    if (state === 'MA' || row?.type === 'ma_town' || municipality === 'MA' || municipality.includes('MASSACHUSETTS')) return 'MA';
-    if (state === 'NY' || municipality === 'NY' || municipality === 'NYS' || municipality.includes('NEW YORK') || municipality.includes('NYC')) return 'NY';
-    if (state === 'CA' || municipality === 'CA' || municipality.includes('CALIFORNIA')) return 'CA';
-    if (state === 'FL' || municipality === 'FL' || municipality.includes('FLORIDA') || municipality.includes('MIAMI')) return 'FL';
-    if (state === 'IL' || municipality === 'IL' || municipality.includes('ILLINOIS') || municipality.includes('CHICAGO')) return 'IL';
-    if (state === 'MN' || municipality === 'MN' || municipality.includes('MINNESOTA') || municipality.includes('MINNEAPOLIS')) return 'MN';
-    if (state === 'MT' || municipality === 'MT' || municipality.includes('MONTANA')) return 'MT';
-    if (state === 'OH' || municipality === 'OH' || municipality.includes('OHIO')) return 'OH';
-    if (municipality === 'DC' || municipality.includes('WASHINGTON')) return 'DC';
-    if (municipality.includes('BALTIMORE')) return 'BALTIMORE';
-    if (municipality.includes('DETROIT')) return 'DETROIT';
-    if (municipality.includes('PHILADELPHIA')) return 'PHILADELPHIA';
-    if (state === 'NJ' || municipality.includes('NEW JERSEY') || municipality === 'NJ') return 'NJ';
-    if (municipality === 'CO' || municipality.includes('COLORADO')) return 'CO';
-    if (municipality === 'NC' || municipality.includes('NORTH CAROLINA')) return 'NC';
-    if (municipality === 'VA' || municipality.includes('VIRGINIA')) return 'VA';
-    if (municipality === 'AR' || municipality.includes('ARKANSAS')) return 'AR';
-    if (municipality === 'WI' || municipality.includes('WISCONSIN')) return 'WI';
-    if (municipality === 'VT' || municipality.includes('VERMONT')) return 'VT';
-    return 'OTHER';
+function normalizeDatasetKey(raw) {
+    if (!raw) return null;
+    const upper = String(raw).toUpperCase().trim();
+    const mapped = DATASET_ALIASES[upper] || upper;
+    return DATASET_META[mapped] ? mapped : null;
 }
 
-function getDisplayName(row) {
-    const key = getDatasetKey(row);
-    if (key === 'CT' || row?.type === 'ma_town' || row?.type === 'locality_row') return row.municipality || 'Unknown locality';
-    return DATASET_META[key]?.label || row.municipality || 'Unknown source';
-}
-
-function formatDateTime(dateStr) {
-    if (!dateStr) return '-';
+function formatDateTime(dateStr, includeTime = false) {
+    if (!dateStr) return '—';
     const raw = String(dateStr).trim();
-    // Parse bare ISO calendar dates (YYYY-MM-DD) in local calendar space so EST/PST browsers
-    // do not shift midnight UTC backward to the prior evening at 7:00 PM.
     const dateOnlyMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (dateOnlyMatch) {
         const [, y, m, d] = dateOnlyMatch;
-        const localDate = new Date(Number(y), Number(m) - 1, Number(d));
-        return localDate.toLocaleDateString([], {
+        return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString([], {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
         });
     }
     try {
-        return new Date(raw).toLocaleDateString([], {
+        const dt = new Date(raw);
+        if (Number.isNaN(dt.getTime())) return raw;
+        return dt.toLocaleDateString([], {
             month: 'short',
             day: 'numeric',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
+            ...(includeTime ? { year: 'numeric', hour: 'numeric', minute: '2-digit' } : {}),
         });
     } catch {
         return raw;
     }
-}
-
-function formatDatasetDate(dataset) {
-    const ext = dataset?.external_last_updated;
-    const ref = dataset?.last_refreshed_at;
-    const checked = dataset?.details?.last_checked_at;
-    const parts = [];
-    if (ext) parts.push(`Source: ${formatDateTime(ext)}`);
-    if (ref) parts.push(`Refreshed: ${formatDateTime(ref)}`);
-    if (checked && (!ref || new Date(checked).getTime() > new Date(ref).getTime() + 3600_000)) {
-        parts.push(`Checked: ${formatDateTime(checked)}`);
-    }
-    return parts.length ? parts.join(' · ') : '-';
 }
 
 function formatCount(value) {
@@ -152,7 +108,7 @@ function formatCount(value) {
 
 function compactCount(value) {
     const num = Number(value);
-    if (!Number.isFinite(num)) return '-';
+    if (!Number.isFinite(num) || num <= 0) return '—';
     if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(num >= 10_000_000 ? 0 : 1)}M`;
     if (num >= 1_000) return `${(num / 1_000).toFixed(num >= 100_000 ? 0 : 1)}K`;
     return num.toLocaleString();
@@ -163,24 +119,20 @@ function getPercent(num, denom) {
     return Math.round((Number(num || 0) / Number(denom || 0)) * 100);
 }
 
-function getCoverage(row, field) {
-    if (['photos', 'cama_links', 'coords', 'details'].includes(field)) {
-        return Number(row.percentages?.[field] ?? 0);
-    }
-    return 0;
-}
-
-function getStatusClasses(status) {
-    const value = String(status || '').toLowerCase();
-    if (value === 'success') return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-    if (value === 'running') return 'bg-blue-50 text-blue-700 border-blue-100';
-    if (value === 'partial_live') return 'bg-sky-50 text-sky-800 border-sky-200';
-    if (value === 'snapshot_frozen') return 'bg-amber-50 text-amber-900 border-amber-200';
-    if (value === 'cama_queued' || value === 'cpra_roll_ready') return 'bg-sky-50 text-sky-700 border-sky-200';
-    if (value === 'massgis_l3' || value === 'fdor_nal' || value === 'orpts_gis') return 'bg-slate-100 text-slate-700 border-slate-200';
-    if (value === 'unavailable') return 'bg-slate-100 text-slate-500 border-slate-200';
-    if (value === 'failed' || value === 'failure' || value === 'error') return 'bg-rose-50 text-rose-700 border-rose-100';
-    return 'bg-amber-50 text-amber-700 border-amber-100';
+function humanizeSourceName(name) {
+    if (!name) return 'Unnamed Source';
+    const raw = String(name).trim();
+    if (!raw.includes('_') || /[a-z]/.test(raw)) return raw;
+    const acronyms = new Set([
+        'CT', 'NY', 'NYC', 'NYS', 'MA', 'FL', 'IL', 'VA', 'NC', 'MN', 'OH', 'MT', 'AR', 'WI', 'CO', 'VT', 'NJ', 'PA', 'DC', 'MD', 'MI', 'CA', 'GA',
+        'SOS', 'SOTS', 'DOS', 'HPD', 'PLUTO', 'DOI', 'BHI', 'DCA', 'DBPR', 'OPA', 'LI', 'DLCP', 'DOB', 'DHCD', 'GIS', 'CAMA', 'NHPD', 'HUD', 'USDA',
+        'OC', 'LLC', 'FDOR', 'NAL', 'VGIN', 'VCGI', 'MSDI', 'ORPTS', 'BSEED', 'DAH', 'ISD', 'SAM', 'DFI', 'SCC', 'LARA', 'IRS', 'REAC',
+    ]);
+    return raw
+        .split('_')
+        .filter(Boolean)
+        .map((part) => (acronyms.has(part.toUpperCase()) ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()))
+        .join(' ');
 }
 
 function getLatestDate(rows) {
@@ -188,223 +140,346 @@ function getLatestDate(rows) {
     rows.forEach((row) => {
         const candidates = [
             row.last_updated,
-            ...(row.datasets || []).flatMap((dataset) => [
-                dataset.external_last_updated,
-                dataset.last_refreshed_at,
-            ]),
+            ...(row.datasets || []).flatMap((d) => [d.last_refreshed_at, d.external_last_updated]),
         ];
-        candidates.forEach((value) => {
-            if (!value) return;
-            const date = new Date(value);
-            if (!Number.isNaN(date.getTime()) && (!latest || date > latest)) latest = date;
+        candidates.forEach((val) => {
+            if (!val) return;
+            const dt = new Date(val);
+            if (!Number.isNaN(dt.getTime()) && (!latest || dt > latest)) latest = dt;
         });
     });
     return latest ? latest.toISOString() : null;
 }
 
-function normalizeRows(data) {
-    const sourceList = data?.sources || (Array.isArray(data) ? data : []);
-    if (!Array.isArray(sourceList)) return [];
-    return sourceList.map((row) => {
-        const datasetKey = getDatasetKey(row);
-        return {
-            ...row,
-            datasetKey,
-            displayName: getDisplayName(row),
-            datasets: Array.isArray(row.datasets) ? row.datasets : [],
-            total_properties: Number(row.total_properties || 0),
-        };
-    });
-}
+const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
+    const currentAppDataset = useMemo(() => normalizeDatasetKey(activeDataset), [activeDataset]);
 
-function matchesSearch(row, term) {
-    if (!term) return true;
-    const haystack = [
-        row.displayName,
-        row.municipality,
-        row.state,
-        row.status,
-        row.source_date,
-        ...(row.datasets || []).flatMap((dataset) => [
-            dataset.source_name,
-            dataset.source_type,
-            dataset.status,
-            dataset.message,
-            ...(dataset.sources || []).flatMap((source) => [
-                source.source,
-                source.resource_id,
-                source.url,
-            ]),
-        ]),
-    ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-    return haystack.includes(term.toLowerCase());
-}
-
-const FreshnessModal = ({ isOpen, onClose }) => {
-    const [data, setData] = useState({});
-    const [loading, setLoading] = useState(true);
+    // null = Overview Matrix; string key (e.g. 'CT', 'NY') = drilled-down jurisdiction detail
+    const [selectedDataset, setSelectedDataset] = useState(null);
+    const [matrixPayload, setMatrixPayload] = useState(null);
+    const [detailPayload, setDetailPayload] = useState(null);
+    const [loadingMatrix, setLoadingMatrix] = useState(true);
+    const [loadingDetail, setLoadingDetail] = useState(false);
     const [error, setError] = useState(null);
+
+    // Matrix filter & sort
+    const [matrixSearch, setMatrixSearch] = useState('');
+    const [matrixSortField, setMatrixSortField] = useState('default');
+    const [matrixSortAsc, setMatrixSortAsc] = useState(true);
+
+    // Detail filter, sort & pagination
+    const [searchTerm, setSearchTerm] = useState('');
     const [sortField, setSortField] = useState('total_properties');
     const [sortAsc, setSortAsc] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [datasetFilter, setDatasetFilter] = useState('ALL');
+    const [page, setPage] = useState(1);
+    const [showPolicyDetails, setShowPolicyDetails] = useState(false);
 
+    const detailCacheRef = useRef({});
+
+    // Start on the Overview Matrix every time the modal opens
     useEffect(() => {
-        if (!isOpen) return;
-        setLoading(true);
+        if (isOpen) {
+            setSelectedDataset(null);
+            setMatrixSearch('');
+            setSearchTerm('');
+            setPage(1);
+        }
+    }, [isOpen]);
+
+    // Escape key closes modal
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose?.();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
+
+    // 1. Fetch lightweight Jurisdiction x Feature Matrix immediately on open
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        if (matrixPayload?.available_datasets?.length) {
+            setLoadingMatrix(false);
+            return undefined;
+        }
+        const controller = new AbortController();
+        setLoadingMatrix(true);
         setError(null);
-        fetch('/api/completeness')
+
+        fetch('/api/completeness?summary_only=true', { signal: controller.signal })
             .then((res) => {
-                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.json();
             })
             .then((resData) => {
-                if (resData && (Array.isArray(resData) || Array.isArray(resData.sources))) {
-                    setData(resData);
-                    setError(null);
-                } else {
-                    console.error('API returned invalid format:', resData);
-                    setData({});
-                    setError('Invalid data format');
-                }
+                setMatrixPayload(resData);
+                setError(null);
             })
             .catch((err) => {
-                console.error('Failed to fetch stats:', err);
-                setError('Failed to load report');
-                setData({});
+                if (err?.name === 'AbortError') return;
+                console.error('Failed to load completeness matrix:', err);
+                setError('Failed to load data completeness overview.');
             })
-            .finally(() => setLoading(false));
-    }, [isOpen]);
+            .finally(() => {
+                if (!controller.signal.aborted) setLoadingMatrix(false);
+            });
 
-    const allRows = useMemo(() => normalizeRows(data), [data]);
+        return () => controller.abort();
+    }, [isOpen, matrixPayload]);
 
-    const filteredRows = useMemo(() => {
-        const rows = allRows
-            .filter((row) => datasetFilter === 'ALL' || row.datasetKey === datasetFilter)
-            .filter((row) => matchesSearch(row, searchTerm));
+    // 2. Fetch ONE jurisdiction's detail only when drilled into (cached in memory)
+    useEffect(() => {
+        if (!isOpen || !selectedDataset) return undefined;
+        setPage(1);
+        setSearchTerm('');
+        setShowPolicyDetails(false);
 
-        rows.sort((a, b) => {
-            let valA;
-            let valB;
-            if (['photos', 'cama_links', 'coords', 'details'].includes(sortField)) {
-                valA = getCoverage(a, sortField);
-                valB = getCoverage(b, sortField);
+        const cached = detailCacheRef.current[selectedDataset];
+        if (cached) {
+            setDetailPayload(cached);
+            setLoadingDetail(false);
+            setError(null);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        setLoadingDetail(true);
+        setError(null);
+
+        fetch(`/api/completeness?dataset=${encodeURIComponent(selectedDataset)}`, { signal: controller.signal })
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json();
+            })
+            .then((resData) => {
+                detailCacheRef.current[selectedDataset] = resData;
+                setDetailPayload(resData);
+                if (Array.isArray(resData.available_datasets) && resData.available_datasets.length > 0 && !matrixPayload) {
+                    setMatrixPayload(resData);
+                }
+                setError(null);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError') return;
+                console.error('Failed to fetch jurisdiction completeness:', err);
+                setError('Failed to load completeness details for this jurisdiction.');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoadingDetail(false);
+            });
+
+        return () => controller.abort();
+    }, [isOpen, selectedDataset, matrixPayload]);
+
+    const availableDatasets = useMemo(
+        () => matrixPayload?.available_datasets || detailPayload?.available_datasets || [],
+        [matrixPayload, detailPayload]
+    );
+
+    const matrixRows = useMemo(() => {
+        const byKey = new Map(availableDatasets.map((d) => [d.key, d]));
+        const ordered = DATASET_ORDER.filter((k) => byKey.has(k));
+        availableDatasets.forEach((d) => {
+            if (!ordered.includes(d.key) && DATASET_META[d.key]) ordered.push(d.key);
+        });
+        const rows = ordered.map((key, idx) => {
+            const d = byKey.get(key) || {};
+            const meta = DATASET_META[key] || { label: key, subtitle: '', short: key };
+            const features = d.features || {};
+            return {
+                key,
+                orderIndex: idx,
+                meta,
+                total_properties: Number(d.total_properties || 0),
+                locality_count: Number(d.locality_count || 0),
+                feed_count: Number(d.feed_count || 0),
+                latest_refresh: d.latest_refresh || null,
+                features,
+            };
+        });
+
+        const q = matrixSearch.trim().toLowerCase();
+        const filtered = q
+            ? rows.filter(
+                  (r) =>
+                      r.meta.label.toLowerCase().includes(q) ||
+                      r.meta.subtitle.toLowerCase().includes(q) ||
+                      r.key.toLowerCase().includes(q)
+              )
+            : rows;
+
+        const corpRank = (mode) => (mode === 'live_auto' ? 3 : mode === 'partial_live' ? 2 : mode ? 1 : 0);
+
+        filtered.sort((a, b) => {
+            let va;
+            let vb;
+            if (matrixSortField === 'label') {
+                va = a.meta.label.toLowerCase();
+                vb = b.meta.label.toLowerCase();
+            } else if (matrixSortField === 'total_properties') {
+                va = a.total_properties;
+                vb = b.total_properties;
+            } else if (matrixSortField === 'corporate_mode') {
+                va = corpRank(a.features.corporate_mode);
+                vb = corpRank(b.features.corporate_mode);
+            } else if (['rentals', 'code_enforcement', 'evictions', 'subsidies', 'tax_delinquency'].includes(matrixSortField)) {
+                va = a.features[matrixSortField] ? 1 : 0;
+                vb = b.features[matrixSortField] ? 1 : 0;
+            } else if (matrixSortField === 'latest_refresh') {
+                va = a.latest_refresh ? new Date(a.latest_refresh).getTime() : 0;
+                vb = b.latest_refresh ? new Date(b.latest_refresh).getTime() : 0;
             } else {
-                valA = a[sortField] ?? '';
-                valB = b[sortField] ?? '';
+                va = a.orderIndex;
+                vb = b.orderIndex;
             }
-            if (typeof valA === 'string') valA = valA.toLowerCase();
-            if (typeof valB === 'string') valB = valB.toLowerCase();
-            if (valA < valB) return sortAsc ? -1 : 1;
-            if (valA > valB) return sortAsc ? 1 : -1;
+            if (va < vb) return matrixSortAsc ? -1 : 1;
+            if (va > vb) return matrixSortAsc ? 1 : -1;
+            return a.orderIndex - b.orderIndex;
+        });
+
+        return filtered;
+    }, [availableDatasets, matrixSearch, matrixSortField, matrixSortAsc]);
+
+    const handleMatrixSort = (field) => {
+        if (matrixSortField === field) {
+            setMatrixSortAsc((v) => !v);
+        } else {
+            setMatrixSortField(field);
+            setMatrixSortAsc(field === 'label');
+        }
+    };
+
+    // Detail pane computed state
+    const rawSources = useMemo(() => (Array.isArray(detailPayload?.sources) ? detailPayload.sources : []), [detailPayload]);
+
+    const { localityRows, summaryRows, allFeeds } = useMemo(() => {
+        const localities = [];
+        const summaries = [];
+        const feeds = [];
+        rawSources.forEach((row) => {
+            const isLocality = selectedDataset === 'CT' || row?.type === 'ma_town' || row?.type === 'locality_row';
+            if (isLocality) {
+                localities.push({
+                    ...row,
+                    displayName: row.municipality || 'Unknown locality',
+                    total_properties: Number(row.total_properties || 0),
+                    owner_pct: getPercent(row.metrics?.owner, row.total_properties),
+                    coords_pct: Number(row.percentages?.coords ?? 0),
+                    photos_pct: Number(row.percentages?.photos ?? 0),
+                    details_pct: Number(row.percentages?.details ?? 0),
+                    cards_pct: Number(row.percentages?.cama_links ?? 0),
+                });
+            } else {
+                summaries.push({
+                    ...row,
+                    total_properties: Number(row.total_properties || 0),
+                });
+                if (Array.isArray(row.datasets)) {
+                    row.datasets.forEach((ds) => feeds.push(ds));
+                }
+            }
+        });
+        return { localityRows: localities, summaryRows: summaries, allFeeds: feeds };
+    }, [rawSources, selectedDataset]);
+
+    const filteredLocalities = useMemo(() => {
+        const q = searchTerm.trim().toLowerCase();
+        const list = q
+            ? localityRows.filter(
+                  (r) =>
+                      String(r.displayName || '').toLowerCase().includes(q) ||
+                      String(r.status || '').toLowerCase().includes(q) ||
+                      String(r.source_date || '').toLowerCase().includes(q)
+              )
+            : [...localityRows];
+
+        list.sort((a, b) => {
+            let va;
+            let vb;
+            if (sortField === 'municipality') {
+                va = a.displayName.toLowerCase();
+                vb = b.displayName.toLowerCase();
+            } else if (sortField === 'last_updated') {
+                va = a.last_updated ? new Date(a.last_updated).getTime() : 0;
+                vb = b.last_updated ? new Date(b.last_updated).getTime() : 0;
+            } else if (sortField === 'owner_pct') {
+                va = a.owner_pct;
+                vb = b.owner_pct;
+            } else if (sortField === 'coords_pct') {
+                va = a.coords_pct;
+                vb = b.coords_pct;
+            } else if (sortField === 'photos_pct') {
+                va = a.photos_pct;
+                vb = b.photos_pct;
+            } else if (sortField === 'details_pct') {
+                va = a.details_pct;
+                vb = b.details_pct;
+            } else if (sortField === 'cards_pct') {
+                va = a.cards_pct;
+                vb = b.cards_pct;
+            } else {
+                va = a.total_properties;
+                vb = b.total_properties;
+            }
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ? 1 : -1;
             return 0;
         });
+        return list;
+    }, [localityRows, searchTerm, sortField, sortAsc]);
 
-        return rows;
-    }, [allRows, datasetFilter, searchTerm, sortAsc, sortField]);
-
-    const groupedRows = useMemo(() => {
-        const groups = filteredRows.reduce((acc, row) => {
-            const key = row.datasetKey || 'OTHER';
-            if (!acc[key]) acc[key] = [];
-            acc[key].push(row);
-            return acc;
-        }, {});
-
-        const presentKeys = Object.keys(groups);
-        const orderedKeys = [
-            ...DATASET_ORDER.filter((key) => groups[key]?.length),
-            ...presentKeys.filter((key) => !DATASET_ORDER.includes(key) && key !== 'OTHER' && groups[key]?.length),
-            ...(groups.OTHER?.length ? ['OTHER'] : [])
-        ];
-
-        return orderedKeys.map((key) => ({
-            key,
-            rows: groups[key] || [],
-            meta: DATASET_META[key] || { label: key, short: key, accent: 'slate' }
-        }));
-    }, [filteredRows]);
-
-    const datasetOptions = useMemo(() => {
-        const present = new Set(allRows.map((row) => row.datasetKey || 'OTHER'));
-        const ordered = ['ALL', ...DATASET_ORDER.filter((key) => present.has(key))];
-        Array.from(present).forEach(k => {
-            if (!ordered.includes(k)) ordered.push(k);
+    const filteredFeeds = useMemo(() => {
+        const q = searchTerm.trim().toLowerCase();
+        if (!q) return allFeeds;
+        return allFeeds.filter((d) => {
+            const hay = [d.source_name, d.source_type, d.status, d.message].filter(Boolean).join(' ').toLowerCase();
+            return hay.includes(q);
         });
-        return ordered;
-    }, [allRows]);
+    }, [allFeeds, searchTerm]);
 
-    const summary = useMemo(() => {
-        const totalProperties = allRows.reduce(
-            (sum, row) => sum + (row.is_state_overview ? 0 : Number(row.total_properties || 0)),
-            0
-        );
-        const cityRows = allRows.filter((row) => row.type === 'city').length;
-        const townRows = allRows.filter((row) => row.datasetKey === 'CT' || row.type === 'ma_town' || row.type === 'locality_row').length;
-        const datasetRows = allRows.reduce((sum, row) => sum + (Array.isArray(row.datasets) ? row.datasets.length : 0), 0);
-        const attentionRows = allRows.filter((row) => {
-            const status = String(row.status || '').toLowerCase();
-            return status && !['success', 'massgis_l3', 'cama_queued', 'fdor_nal', 'orpts_gis', 'cpra_roll_ready'].includes(status);
-        }).length;
-        return {
-            sourceRows: allRows.filter((row) => !row.is_state_overview).length,
-            totalProperties,
-            townRows,
-            cityRows,
-            datasetRows,
-            attentionRows,
-            latest: getLatestDate(allRows),
-        };
-    }, [allRows]);
+    const totalPages = Math.max(1, Math.ceil(filteredLocalities.length / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const pagedLocalities = useMemo(
+        () => filteredLocalities.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+        [filteredLocalities, safePage]
+    );
 
-    const systemFreshness = data?.system_freshness || {};
-    const corporateRegistrySummary = data?.corporate_registry_summary || null;
+    const detailKpis = useMemo(() => {
+        const totalProps = summaryRows.length
+            ? summaryRows.reduce((acc, r) => acc + r.total_properties, 0)
+            : localityRows.reduce((acc, r) => acc + r.total_properties, 0);
+        const latest = getLatestDate(rawSources);
+        return { totalProps, latest };
+    }, [summaryRows, localityRows, rawSources]);
 
-    const handleSort = (field) => {
+    const handleDetailSort = (field) => {
         if (sortField === field) {
-            setSortAsc((value) => !value);
+            setSortAsc((v) => !v);
         } else {
             setSortField(field);
-            setSortAsc(field === 'municipality' || field === 'last_updated');
+            setSortAsc(field === 'municipality');
         }
+        setPage(1);
     };
 
-    const getSortIcon = (field) => {
-        if (sortField !== field) return null;
-        return sortAsc ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />;
-    };
+    const currentMeta = selectedDataset
+        ? DATASET_META[selectedDataset] || { label: selectedDataset, subtitle: '', short: selectedDataset }
+        : null;
+    const systemFreshness = detailPayload?.system_freshness || matrixPayload?.system_freshness || {};
+    const corpSummary = detailPayload?.corporate_registry_summary || matrixPayload?.corporate_registry_summary || null;
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = prevOverflow;
-        };
-    }, [isOpen]);
+    const currentCorpPolicy = useMemo(() => {
+        if (!selectedDataset || !corpSummary?.registries) return null;
+        const mapState = { PHILADELPHIA: 'PA', BALTIMORE: 'MD', DETROIT: 'MI', ATLANTA: 'GA' };
+        const code = mapState[selectedDataset] || selectedDataset;
+        return corpSummary.registries.find((r) => String(r.state || '').toUpperCase() === code) || null;
+    }, [corpSummary, selectedDataset]);
 
-    const jumpToDataset = (key) => {
-        setDatasetFilter(key);
-        setTimeout(() => {
-            const el = document.getElementById(`freshness-section-${key}`);
-            if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }, 50);
-    };
-
-    const scrollToSection = (datasetKey) => {
-        const el = document.getElementById(`freshness-section-${datasetKey}`);
-        if (el) {
-            el.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-            });
-        }
-    };
+    const totalPlatformProperties = useMemo(
+        () => availableDatasets.reduce((acc, d) => acc + Number(d.total_properties || 0), 0),
+        [availableDatasets]
+    );
 
     if (!isOpen) return null;
 
@@ -413,749 +488,721 @@ const FreshnessModal = ({ isOpen, onClose }) => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="freshness-modal-title"
-            className="fixed inset-0 z-[200] overflow-y-auto bg-slate-950/60 px-3 pt-16 pb-3 backdrop-blur-sm md:p-5 flex justify-center items-start md:items-center"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-2 sm:p-4 backdrop-blur-xs"
             onClick={onClose}
         >
             <div
-                className="flex w-full max-w-7xl flex-col rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl my-auto max-h-[90vh] overflow-hidden"
-                onClick={(event) => event.stopPropagation()}
+                className="flex w-full max-w-6xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl h-[min(88vh,860px)] overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
             >
-                {/* Header: Compact, Title + Search + Close */}
-                <div className="border-b border-slate-200 bg-white px-4 py-4 md:px-6">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex items-start gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
-                                <Database className="h-5 w-5" aria-hidden="true" />
-                            </div>
-                            <div>
-                                <h2 id="freshness-modal-title" className="text-2xl font-black tracking-tight text-slate-950">Data Completeness</h2>
-                                <p className="mt-1 text-sm font-medium text-slate-500">
-                                    Source inventory, refresh dates, and field coverage from the live cache.
-                                </p>
-                            </div>
+                {/* Header */}
+                <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 py-3.5 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                            <Database className="h-4.5 w-4.5" aria-hidden="true" />
                         </div>
-
-                        <div className="flex items-center gap-2">
-                            <search className="relative w-full sm:w-80">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                                <input
-                                    type="search"
-                                    aria-label="Search sources, towns, and layers"
-                                    placeholder="Search sources, towns, layers..."
-                                    autoCorrect="off"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    value={searchTerm}
-                                    onChange={(event) => setSearchTerm(event.target.value)}
-                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm font-medium text-slate-800 outline-none transition focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-50"
-                                />
-                            </search>
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                aria-label="Close Data Completeness dialog"
-                                className="rounded-xl p-2.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                            >
-                                <X className="h-5 w-5" aria-hidden="true" />
-                            </button>
+                        <div className="min-w-0">
+                            <h2 id="freshness-modal-title" className="text-lg sm:text-xl font-black tracking-tight text-slate-950 truncate">
+                                Data Completeness
+                            </h2>
+                            <p className="text-xs font-medium text-slate-500 truncate">
+                                {selectedDataset
+                                    ? `${currentMeta.label} — source feeds, locality coverage & refresh dates`
+                                    : `${availableDatasets.length || 21} jurisdictions · ${compactCount(totalPlatformProperties)} property rows · click any row to inspect`}
+                            </p>
                         </div>
                     </div>
+
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close Data Completeness dialog"
+                        className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
+                    >
+                        <X className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                </header>
+
+                {/* Mobile Jurisdiction Picker (Overview Matrix or specific jurisdiction) */}
+                <div className="md:hidden border-b border-slate-200 bg-slate-50 px-4 py-2.5 shrink-0">
+                    <label htmlFor="mobile-completeness-jdx" className="sr-only">
+                        Select view
+                    </label>
+                    <select
+                        id="mobile-completeness-jdx"
+                        value={selectedDataset || '__MATRIX__'}
+                        onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedDataset(val === '__MATRIX__' ? null : val);
+                        }}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800 focus:border-blue-500 focus:outline-none"
+                    >
+                        <option value="__MATRIX__">All Jurisdictions (Coverage Matrix)</option>
+                        {matrixRows.map((r) => (
+                            <option key={r.key} value={r.key}>
+                                {r.meta.label} {r.total_properties > 0 ? `(${compactCount(r.total_properties)})` : ''}
+                            </option>
+                        ))}
+                    </select>
                 </div>
 
-                {/* Scrollable Body */}
-                <div className="flex-1 overflow-y-auto p-4 md:p-5">
-                    {/* Dashboard controls and stats (moved here from header for mobile friendliness) */}
-                    <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                        <SummaryCard label="Source rows" value={formatCount(summary.sourceRows) || '0'} icon={Layers} />
-                        <SummaryCard label="Property rows" value={compactCount(summary.totalProperties)} icon={Building2} />
-                        <SummaryCard label="Dataset records" value={formatCount(summary.datasetRows) || '0'} icon={Database} />
-                        <SummaryCard label="Latest refresh" value={summary.latest ? formatDateTime(summary.latest) : 'Unknown'} icon={Clock} />
-                    </div>
+                {/* Main Split Pane */}
+                <div className="flex flex-1 min-h-0 overflow-hidden">
+                    {/* Desktop Left Sidebar */}
+                    <aside
+                        aria-label="Jurisdictions"
+                        className="hidden md:flex w-56 shrink-0 flex-col border-r border-slate-200 bg-slate-50/70 overflow-y-auto p-2.5 gap-0.5"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setSelectedDataset(null)}
+                            className={`mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
+                                !selectedDataset
+                                    ? 'bg-slate-900 text-white shadow-xs'
+                                    : 'text-slate-700 hover:bg-slate-200/60'
+                            }`}
+                        >
+                            <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Coverage Matrix</span>
+                        </button>
 
-                    <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                            <label className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-slate-400">
-                                Dataset
-                                <select
-                                    value={datasetFilter}
-                                    onChange={(event) => setDatasetFilter(event.target.value)}
-                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold normal-case tracking-normal text-slate-800 outline-none focus:border-blue-300 focus:ring-4 focus:ring-blue-50"
+                        <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                            Drill Down ({availableDatasets.length || 21})
+                        </div>
+                        {DATASET_ORDER.filter((k) => availableDatasets.length === 0 || availableDatasets.some((d) => d.key === k)).map((key) => {
+                            const meta = DATASET_META[key] || { label: key };
+                            const ds = availableDatasets.find((d) => d.key === key);
+                            const active = selectedDataset === key;
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setSelectedDataset(key)}
+                                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left transition-colors cursor-pointer ${
+                                        active
+                                            ? 'bg-blue-600 text-white shadow-xs'
+                                            : 'text-slate-700 hover:bg-slate-200/60'
+                                    }`}
                                 >
-                                    {datasetOptions.map((key) => (
-                                        <option key={key} value={key}>
-                                            {key === 'ALL' ? 'All datasets' : DATASET_META[key]?.label || key}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                                    <span className={`text-xs truncate ${active ? 'font-bold text-white' : 'font-semibold text-slate-800'}`}>
+                                        {meta.label}
+                                    </span>
+                                    {ds?.total_properties > 0 && (
+                                        <span className={`shrink-0 text-[10.5px] font-bold tabular-nums ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                                            {compactCount(ds.total_properties)}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </aside>
 
-                            <label className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-slate-400">
-                                Sort
-                                <select
-                                    value={sortField}
-                                    onChange={(event) => {
-                                        setSortField(event.target.value);
-                                        setSortAsc(false);
-                                    }}
-                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold normal-case tracking-normal text-slate-800 outline-none focus:border-blue-300 focus:ring-4 focus:ring-blue-50"
+                    {/* Right Pane: Either Overview Matrix OR Drilled-Down Jurisdiction Detail */}
+                    <div className="flex-1 overflow-y-auto bg-slate-50/40 p-4 sm:p-5">
+                        {!selectedDataset ? (
+                            /* ========== OVERVIEW MATRIX VIEW ========== */
+                            loadingMatrix ? (
+                                <div
+                                    role="status"
+                                    aria-live="polite"
+                                    className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center"
                                 >
-                                    {SORT_OPTIONS.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                                    <RefreshCw className="h-8 w-8 animate-spin text-blue-600" aria-hidden="true" />
+                                    <p className="text-sm font-black text-slate-900">Loading coverage matrix&hellip;</p>
+                                </div>
+                            ) : error ? (
+                                <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center text-rose-600">
+                                    <AlertCircle className="mx-auto mb-3 h-10 w-10" aria-hidden="true" />
+                                    <p className="text-sm font-bold">{error}</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {/* Top bar: Search + Legend */}
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="relative w-full sm:w-72">
+                                            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+                                            <input
+                                                type="search"
+                                                value={matrixSearch}
+                                                onChange={(e) => setMatrixSearch(e.target.value)}
+                                                placeholder="Filter jurisdictions..."
+                                                aria-label="Filter jurisdictions in matrix"
+                                                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 [&::-webkit-search-cancel-button]:hidden"
+                                            />
+                                        </div>
 
-                            <button
-                                onClick={() => setSortAsc((value) => !value)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-black text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500">
+                                            <span className="inline-flex items-center gap-1">
+                                                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Live Auto
+                                            </span>
+                                            <span className="inline-flex items-center gap-1">
+                                                <span className="h-2 w-2 rounded-full bg-sky-500" /> Partial Live
+                                            </span>
+                                            <span className="inline-flex items-center gap-1">
+                                                <span className="h-2 w-2 rounded-full bg-amber-500" /> Snapshot ({corpSummary?.snapshot_date || '2026-11-17'})
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Clean Jurisdiction x Feature Availability Matrix */}
+                                    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                                                        <SortableTh label="Jurisdiction" field="label" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} />
+                                                        <SortableTh label="Properties" field="total_properties" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="right" />
+                                                        <SortableTh label="Corp. Registry" field="corporate_mode" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Rentals" field="rentals" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Code" field="code_enforcement" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Evictions" field="evictions" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Subsidies" field="subsidies" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Tax Delinq." field="tax_delinquency" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="center" />
+                                                        <SortableTh label="Updated" field="latest_refresh" sortField={matrixSortField} sortAsc={matrixSortAsc} onSort={handleMatrixSort} align="right" />
+                                                        <th className="w-8 px-2 py-2.5" aria-label="Inspect" />
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 text-xs">
+                                                    {matrixRows.map((row) => {
+                                                        const isCurrent = currentAppDataset === row.key;
+                                                        return (
+                                                            <tr
+                                                                key={row.key}
+                                                                onClick={() => setSelectedDataset(row.key)}
+                                                                className={`group cursor-pointer transition-colors ${
+                                                                    isCurrent
+                                                                        ? 'bg-blue-50/50 hover:bg-blue-50'
+                                                                        : 'hover:bg-slate-50'
+                                                                }`}
+                                                            >
+                                                                <td className="px-3 py-2.5 whitespace-nowrap">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="font-bold text-slate-900 group-hover:text-blue-700">
+                                                                            {row.meta.label}
+                                                                        </span>
+                                                                        {isCurrent && (
+                                                                            <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-blue-700">
+                                                                                Current
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="text-[10.5px] font-medium text-slate-400">
+                                                                        {row.meta.subtitle}
+                                                                    </div>
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                                    {compactCount(row.total_properties)}
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                                                                    <CorpModeDot mode={row.features.corporate_mode} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center">
+                                                                    <FeatureCheck available={row.features.rentals} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center">
+                                                                    <FeatureCheck available={row.features.code_enforcement} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center">
+                                                                    <FeatureCheck available={row.features.evictions} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center">
+                                                                    <FeatureCheck available={row.features.subsidies} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-center">
+                                                                    <FeatureCheck available={row.features.tax_delinquency} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right text-[11px] font-medium text-slate-500 whitespace-nowrap tabular-nums">
+                                                                    {row.latest_refresh ? formatDateTime(row.latest_refresh) : '—'}
+                                                                </td>
+                                                                <td className="px-2 py-2.5 text-right">
+                                                                    <ArrowRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-blue-600 transition-colors" aria-hidden="true" />
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            )
+                        ) : loadingDetail ? (
+                            <div
+                                role="status"
+                                aria-live="polite"
+                                className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center"
                             >
-                                {sortAsc ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
-                                {sortAsc ? 'Ascending' : 'Descending'}
-                            </button>
-                        </div>
+                                <RefreshCw className="h-8 w-8 animate-spin text-blue-600" aria-hidden="true" />
+                                <div>
+                                    <p className="text-sm font-black text-slate-900">
+                                        Loading {currentMeta.label} details&hellip;
+                                    </p>
+                                    <p className="mt-1 text-xs font-medium text-slate-500">
+                                        Fetching source feeds and locality coverage.
+                                    </p>
+                                </div>
+                            </div>
+                        ) : error ? (
+                            <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center text-rose-600">
+                                <AlertCircle className="mx-auto mb-3 h-10 w-10" aria-hidden="true" />
+                                <p className="text-sm font-bold">{error}</p>
+                            </div>
+                        ) : (
+                            /* ========== DRILLED-DOWN JURISDICTION DETAIL VIEW ========== */
+                            <div className="space-y-5">
+                                {/* Back to Matrix + Jurisdiction Title + Search */}
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedDataset(null)}
+                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                                        >
+                                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                            <span>Matrix</span>
+                                        </button>
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <MapPin className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
+                                            <h3 className="text-lg font-black text-slate-950 tracking-tight truncate">
+                                                {currentMeta.label}
+                                            </h3>
+                                            {currentMeta.subtitle && (
+                                                <span className="hidden sm:inline text-xs font-semibold text-slate-400 truncate">
+                                                    &middot; {currentMeta.subtitle}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
 
-                        <div className="flex flex-wrap gap-2">
-                            {DATASET_ORDER.filter((key) => allRows.some((row) => row.datasetKey === key)).map((key) => {
-                                const meta = DATASET_META[key];
-                                return (
-                                    <button
-                                        key={key}
-                                        onClick={() => jumpToDataset(key)}
-                                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-black transition hover:-translate-y-0.5 ${ACCENT_CLASSES[meta.accent]}`}
-                                    >
-                                        {meta.short}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
+                                    {(localityRows.length > 0 || allFeeds.length > 4) && (
+                                        <div className="relative w-full sm:w-64">
+                                            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+                                            <input
+                                                type="search"
+                                                value={searchTerm}
+                                                onChange={(e) => {
+                                                    setSearchTerm(e.target.value);
+                                                    setPage(1);
+                                                }}
+                                                placeholder={localityRows.length ? 'Filter towns / counties...' : 'Filter data feeds...'}
+                                                aria-label="Filter sources in this jurisdiction"
+                                                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 [&::-webkit-search-cancel-button]:hidden"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
 
-                    <div className="mb-4 grid gap-2 text-xs sm:grid-cols-3">
-                        <SystemFreshnessCard label="CT Principals DB" value={systemFreshness.principals_last_updated} />
-                        <SystemFreshnessCard label="CT Business DB" value={systemFreshness.businesses_last_updated} />
-                        <SystemFreshnessCard label="Hartford code" value={systemFreshness.hartford_ce_last_updated} />
+                                {/* 3 Clean KPI Cards */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <KpiCard icon={Building2} label="Property Rows" value={formatCount(detailKpis.totalProps) || '0'} />
+                                    <KpiCard
+                                        icon={Layers}
+                                        label={localityRows.length ? 'Localities Loaded' : 'Source Feeds'}
+                                        value={
+                                            localityRows.length
+                                                ? `${localityRows.length.toLocaleString()}${allFeeds.length ? ` · ${allFeeds.length} feeds` : ''}`
+                                                : String(allFeeds.length || rawSources.length)
+                                        }
+                                    />
+                                    <KpiCard
+                                        icon={Clock}
+                                        label="Latest Refresh"
+                                        value={detailKpis.latest ? formatDateTime(detailKpis.latest, true) : '—'}
+                                    />
+                                </div>
+
+                                {/* Compact Corporate Registry Policy Strip */}
+                                {currentCorpPolicy && (
+                                    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                <span className="font-bold text-slate-700">Corporate Registry:</span>
+                                                <PolicyBadge mode={currentCorpPolicy.mode} snapshotDate={corpSummary?.snapshot_date} />
+                                                <span className="text-slate-500">{currentCorpPolicy.source}</span>
+                                            </div>
+                                            {corpSummary?.registries?.length > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPolicyDetails((v) => !v)}
+                                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                                                >
+                                                    <span>{showPolicyDetails ? 'Hide all states' : 'All 24 registries'}</span>
+                                                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showPolicyDetails ? 'rotate-180' : ''}`} />
+                                                </button>
+                                            )}
+                                        </div>
+                                        {showPolicyDetails && corpSummary?.registries && (
+                                            <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                                                {corpSummary.registries.map((r) => (
+                                                    <div key={r.state} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
+                                                        <span className="font-bold text-slate-800">{r.state}</span>
+                                                        <PolicyBadge mode={r.mode} snapshotDate={corpSummary.snapshot_date} />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* CT-Only System DB Freshness */}
+                                {selectedDataset === 'CT' && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                        <MiniDatePill label="CT Principals DB" value={systemFreshness.principals_last_updated} />
+                                        <MiniDatePill label="CT Business DB" value={systemFreshness.businesses_last_updated} />
+                                        <MiniDatePill label="Hartford Code" value={systemFreshness.hartford_ce_last_updated} />
+                                    </div>
+                                )}
+
+                                {/* Clean 2-Column Source Feeds Grid */}
+                                {filteredFeeds.length > 0 && (
+                                    <section>
+                                        <h4 className="mb-2.5 text-xs font-black uppercase tracking-wider text-slate-500">
+                                            Loaded Data Feeds ({filteredFeeds.length})
+                                        </h4>
+                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                            {filteredFeeds.map((ds, idx) => (
+                                                <FeedCard key={`${ds.source_name || 'feed'}-${idx}`} dataset={ds} />
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {/* Clean Paginated Localities Table */}
+                                {localityRows.length > 0 && (
+                                    <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 bg-slate-50/70">
+                                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                                                Localities ({filteredLocalities.length.toLocaleString()})
+                                            </h4>
+                                            {totalPages > 1 && (
+                                                <span className="text-xs font-semibold text-slate-400">
+                                                    Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredLocalities.length)} of {filteredLocalities.length.toLocaleString()}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {pagedLocalities.length === 0 ? (
+                                            <div className="p-8 text-center text-xs font-medium text-slate-400">
+                                                No matching towns or counties.
+                                            </div>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-left border-collapse">
+                                                    <thead>
+                                                        <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-white">
+                                                            <SortableTh label="Locality" field="municipality" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} />
+                                                            <SortableTh label="Properties" field="total_properties" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Owner" field="owner_pct" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Map" field="coords_pct" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Photos" field="photos_pct" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Details" field="details_pct" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Cards" field="cards_pct" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} align="right" />
+                                                            <SortableTh label="Refreshed" field="last_updated" sortField={sortField} sortAsc={sortAsc} onSort={handleDetailSort} />
+                                                            <th className="px-3 py-2.5 text-right">Status</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-slate-100 text-xs">
+                                                        {pagedLocalities.map((row) => (
+                                                            <tr key={`${selectedDataset}-${row.displayName}`} className="hover:bg-slate-50/80 transition-colors">
+                                                                <td className="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">
+                                                                    {row.portal_url ? (
+                                                                        <a
+                                                                            href={row.portal_url}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                                                                        >
+                                                                            <span>{row.displayName}</span>
+                                                                            <ExternalLink className="h-3 w-3 opacity-45 shrink-0" aria-hidden="true" />
+                                                                        </a>
+                                                                    ) : (
+                                                                        row.displayName
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-700 whitespace-nowrap">
+                                                                    {row.total_properties.toLocaleString()}
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <PctPill value={row.owner_pct} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <PctPill value={row.coords_pct} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <PctPill value={row.photos_pct} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <PctPill value={row.details_pct} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <PctPill value={row.cards_pct} />
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">
+                                                                    {row.last_updated ? formatDateTime(row.last_updated) : '—'}
+                                                                </td>
+                                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                                    <StatusBadge status={row.status || 'unknown'} />
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+
+                                        {totalPages > 1 && (
+                                            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs">
+                                                <button
+                                                    type="button"
+                                                    disabled={safePage <= 1}
+                                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                                >
+                                                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Prev
+                                                </button>
+                                                <span className="font-semibold text-slate-500 tabular-nums">
+                                                    Page {safePage} of {totalPages}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    disabled={safePage >= totalPages}
+                                                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                                >
+                                                    Next
+                                                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                        )}
+                                    </section>
+                                )}
+
+                                {filteredFeeds.length === 0 && localityRows.length === 0 && (
+                                    <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs font-medium text-slate-400">
+                                        No completeness rows recorded for {currentMeta.label}.
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
-                    {corporateRegistrySummary && (
-                        <CorporateRegistryDisclosure summary={corporateRegistrySummary} />
-                    )}
-                    {loading ? (
-                        <div className="flex flex-col items-center justify-center gap-4 py-20 text-slate-500">
-                            <RefreshCw className="h-10 w-10 animate-spin text-blue-500" />
-                            <p className="font-bold">Loading source inventory...</p>
-                        </div>
-                    ) : error ? (
-                        <div className="rounded-2xl border border-rose-100 bg-white p-10 text-center text-rose-600">
-                            <AlertCircle className="mx-auto mb-4 h-12 w-12" />
-                            <p className="font-bold">{error}</p>
-                        </div>
-                    ) : groupedRows.length === 0 ? (
-                        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-                            <Search className="mx-auto mb-4 h-10 w-10 text-slate-300" />
-                            <p className="font-bold">No matching source rows.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-5">
-                            {groupedRows.map((group) => (
-                                <SourceSection
-                                    key={group.key}
-                                    group={group}
-                                    getSortIcon={getSortIcon}
-                                    onSort={handleSort}
-                                />
-                            ))}
-                        </div>
-                    )}
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-400 md:px-6">
-                    <span>Completeness cache refreshes hourly.</span>
-                    <span>{filteredRows.length.toLocaleString()} visible source rows</span>
-                </div>
+                {/* Footer */}
+                <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-4 sm:px-6 py-2.5 text-[11px] font-medium text-slate-400 shrink-0">
+                    <span>Completeness cache refreshes hourly in the background.</span>
+                    <span>{selectedDataset ? `Inspecting ${currentMeta.label}` : 'Click any jurisdiction to drill down'}</span>
+                </footer>
             </div>
         </div>
     );
 };
 
-function SummaryCard({ label, value, icon: Icon }) {
+function FeatureCheck({ available }) {
+    if (available) {
+        return (
+            <span
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"
+                title="Loaded"
+                aria-label="Available"
+            >
+                <Check className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+            </span>
+        );
+    }
     return (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">
-                <Icon className="h-3.5 w-3.5 text-blue-600" />
-                {label}
-            </div>
-            <div className="mt-2 text-xl font-black text-slate-950">{value}</div>
-        </div>
+        <span className="inline-flex h-5 w-5 items-center justify-center text-slate-300" title="Not loaded" aria-label="Not available">
+            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
     );
 }
 
-function SystemFreshnessCard({ label, value }) {
-    return (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <span className="font-black uppercase tracking-[0.12em] text-slate-400">{label}</span>
-            <span className="font-mono font-bold text-slate-700">{value ? formatDateTime(value) : 'Unknown'}</span>
-        </div>
-    );
+function CorpModeDot({ mode }) {
+    if (mode === 'live_auto') {
+        return (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+            </span>
+        );
+    }
+    if (mode === 'partial_live') {
+        return (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10.5px] font-bold text-sky-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                Partial
+            </span>
+        );
+    }
+    if (mode) {
+        return (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Snapshot
+            </span>
+        );
+    }
+    return <span className="text-slate-300">—</span>;
 }
 
-function CorporateRegistryDisclosure({ summary }) {
-    const liveFull = Array.isArray(summary.live_full_states) ? summary.live_full_states : [];
-    const livePartial = Array.isArray(summary.live_partial_states) ? summary.live_partial_states : [];
-    const frozenActive = Array.isArray(summary.snapshot_frozen_states) ? summary.snapshot_frozen_states : [];
-    const frozenHavens = Array.isArray(summary.frozen_holding_haven_states) ? summary.frozen_holding_haven_states : [];
-    const registries = Array.isArray(summary.registries) ? summary.registries : [];
-    const snapDate = summary.snapshot_date || '2026-11-17';
-
+function KpiCard({ icon: Icon, label, value }) {
     return (
-        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-slate-800">
-            <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-                <div className="flex items-start gap-2.5">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                    <div>
-                        <h3 className="text-xs font-black uppercase tracking-[0.12em] text-amber-950">
-                            Corporate Registry Freshness &amp; Point-in-Time Snapshot Notice
-                        </h3>
-                        <p className="mt-1 leading-5 font-medium text-slate-700">
-                            Property tax rolls, rental licenses, and code-enforcement feeds continue auto-refreshing
-                            independently. Corporate/LLC registry auto-refresh is only available where states publish free
-                            official bulk APIs; all other states reflect a frozen OpenCorporates point-in-time snapshot
-                            ({snapDate})—entities formed or officers changed after that date will not appear automatically.
-                        </p>
-                    </div>
-                </div>
+        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-2xs">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                <Icon className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
             </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-900">
-                    Live Auto-Refresh (Entities + Officers, {liveFull.length}): <span className="font-black">{liveFull.join(', ') || 'None'}</span>
-                </span>
-                <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-bold text-sky-900">
-                    Partial Live (Entities Live · Older Officers Frozen, {livePartial.length}): <span className="font-black">{livePartial.join(', ') || 'None'}</span>
-                </span>
-                <span className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-amber-950">
-                    Frozen Snapshot {snapDate} ({frozenActive.length} active{frozenHavens.length ? ` + ${frozenHavens.join('/')} holding` : ''}):{' '}
-                    <span className="font-black">{frozenActive.join(', ')}</span>
-                </span>
-            </div>
-
-            {registries.length > 0 && (
-                <details className="mt-3 rounded-lg border border-amber-200/90 bg-white">
-                    <summary className="cursor-pointer select-none px-3 py-2 text-xs font-black text-slate-700 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600">
-                        View state-by-state corporate registry refresh policy ({registries.length} loaded registries)
-                    </summary>
-                    <div className="overflow-x-auto border-t border-slate-100">
-                        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                            <caption className="sr-only">
-                                Corporate registry live refresh status and frozen snapshot disclosures by state
-                            </caption>
-                            <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
-                                <tr>
-                                    <th scope="col" className="px-3 py-2">State</th>
-                                    <th scope="col" className="px-3 py-2">Status</th>
-                                    <th scope="col" className="px-3 py-2">Entities / Officers</th>
-                                    <th scope="col" className="px-3 py-2">Coverage &amp; Reason</th>
-                                    <th scope="col" className="px-3 py-2">Official Portal</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {registries.map((reg) => (
-                                    <tr key={reg.jurisdiction_code} className="align-top">
-                                        <td className="px-3 py-2 font-black text-slate-900 whitespace-nowrap">
-                                            {reg.state}
-                                            {reg.dataset_key === 'CROSS_STATE' && (
-                                                <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
-                                                    Holding
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="px-3 py-2 whitespace-nowrap">
-                                            <StatusBadge status={reg.status} />
-                                        </td>
-                                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 font-semibold">
-                                            <div>Entities: {reg.entities_live ? 'Live' : `Frozen (${reg.snapshot_date || snapDate})`}</div>
-                                            <div>Officers: {reg.officers_live ? 'Live' : `Frozen (${reg.snapshot_date || snapDate})`}</div>
-                                        </td>
-                                        <td className="px-3 py-2 text-slate-600 leading-5">
-                                            {reg.frozen_reason || reg.coverage_note || reg.cadence}
-                                        </td>
-                                        <td className="px-3 py-2 whitespace-nowrap">
-                                            {reg.source_url ? (
-                                                <a
-                                                    href={reg.source_url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 font-bold text-blue-700 underline decoration-blue-200 underline-offset-2 hover:decoration-blue-600"
-                                                >
-                                                    Registry <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                                </a>
-                                            ) : (
-                                                <span className="text-slate-400">-</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
-            )}
-        </div>
-    );
-}
-
-function SourceSection({ group, onSort, getSortIcon }) {
-    const { key, rows, meta } = group;
-    const isLocalityRow = (row) => key === 'CT' || row.type === 'ma_town' || row.type === 'locality_row';
-    const townRows = rows.filter(isLocalityRow);
-    const overviewCards = rows.filter((row) => !isLocalityRow(row));
-    const [showAllLocalities, setShowAllLocalities] = useState(false);
-    const propertyRows = (overviewCards.length ? overviewCards : townRows).reduce(
-        (sum, row) => sum + Number(row.total_properties || 0),
-        0
-    );
-    const datasets = rows.reduce((sum, row) => sum + (row.datasets?.length || 0), 0);
-    const accentClass = ACCENT_CLASSES[meta.accent] || ACCENT_CLASSES.slate;
-    const hasTownTable = townRows.length > 0;
-    const visibleTownRows = showAllLocalities || townRows.length <= 25 ? townRows : townRows.slice(0, 20);
-    const headingId = `freshness-heading-${key}`;
-
-    return (
-        <section id={`freshness-section-${key}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-4 md:flex-row md:items-center md:justify-between">
-                <div className="flex items-center gap-3">
-                    <span className={`rounded-xl border px-3 py-2 text-sm font-black ${accentClass}`}>{meta.short}</span>
-                    <div>
-                        <h3 id={headingId} className="text-lg font-black text-slate-950">{meta.label}</h3>
-                        <p className="text-xs font-bold text-slate-400">
-                            {hasTownTable ? `${townRows.length.toLocaleString()} localities` : `${rows.length.toLocaleString()} source rows`} · {compactCount(propertyRows)} property rows
-                            {datasets ? ` · ${datasets.toLocaleString()} statewide datasets` : ''}
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                    {SORT_OPTIONS.slice(0, hasTownTable ? 6 : 4).map((option) => (
-                        <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => onSort(option.value)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-black text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                        >
-                            {option.label}
-                            {getSortIcon(option.value)}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {overviewCards.length > 0 && (
-                <div className={`grid gap-4 p-4 ${overviewCards.length === 1 ? 'grid-cols-1' : 'lg:grid-cols-2'} ${hasTownTable ? 'border-b border-slate-200 bg-slate-50/40' : ''}`}>
-                    {overviewCards.map((row) => (
-                        <CitySourceCard key={`${row.datasetKey}-${row.municipality}`} row={row} />
-                    ))}
-                </div>
-            )}
-
-            {hasTownTable && (
-                <>
-                    <div
-                        tabIndex={0}
-                        role="region"
-                        aria-labelledby={headingId}
-                        className="max-h-[540px] overflow-y-auto divide-y divide-slate-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600"
-                    >
-                        {visibleTownRows.map((row) => (
-                            <TownCompletenessRow key={`${row.datasetKey}-${row.municipality}`} row={row} />
-                        ))}
-                    </div>
-                    {townRows.length > 25 && (
-                        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-center">
-                            <button
-                                type="button"
-                                aria-expanded={showAllLocalities}
-                                onClick={() => setShowAllLocalities((prev) => !prev)}
-                                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-black text-blue-700 transition hover:border-blue-300 hover:bg-blue-50"
-                            >
-                                {showAllLocalities
-                                    ? `Collapse to top 20 of ${townRows.length.toLocaleString()} localities`
-                                    : `Show all ${townRows.length.toLocaleString()} counties / municipalities`}
-                            </button>
-                        </div>
-                    )}
-                </>
-            )}
-        </section>
-    );
-}
-
-function TownCompletenessRow({ row }) {
-    const status = row.status === 'running' ? 'running' : row.status || 'unknown';
-
-    return (
-        <div className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(210px,1.1fr)_minmax(190px,0.8fr)_minmax(430px,1.7fr)] lg:items-center">
-            <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                    {row.portal_url ? (
-                        <a
-                            href={row.portal_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-w-0 items-center gap-1 text-sm font-black text-blue-700 underline decoration-blue-200 underline-offset-2 hover:decoration-blue-600"
-                        >
-                            <span className="truncate">{row.displayName}</span>
-                            <ExternalLink className="h-3 w-3 shrink-0 opacity-50" />
-                        </a>
-                    ) : (
-                        <span className="text-sm font-black text-slate-900">{row.displayName}</span>
-                    )}
-                    <StatusBadge status={status} />
-                </div>
-                <div className="mt-1 text-xs font-semibold text-slate-400">
-                    {formatCount(row.total_properties) || '0'} property rows
-                </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-                <DateBlock label="Refresh" value={row.last_updated ? formatDateTime(row.last_updated) : '-'} />
-                <DateBlock label="Source date" value={row.source_date || '-'} />
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-                <CoverageMetric icon={FileText} label="Owner" percent={getPercent(row.metrics?.owner, row.total_properties)} />
-                <CoverageMetric icon={MapPin} label="Map" percent={row.percentages?.coords || 0} />
-                <CoverageMetric icon={Camera} label="Photos" percent={row.percentages?.photos || 0} />
-                <CoverageMetric icon={Database} label="Details" percent={row.percentages?.details || 0} />
-                <CoverageMetric icon={ExternalLink} label="Cards" percent={row.percentages?.cama_links || 0} />
+            <div className="mt-1 text-base sm:text-lg font-black text-slate-950 tabular-nums truncate">
+                {value}
             </div>
         </div>
     );
 }
 
-function CitySourceCard({ row }) {
-    // Find NHPD subsidy count if available across datasets
-    const nhpdDs = row.datasets.find(d => 
-        String(d.source_name || '').toUpperCase().includes('NHPD') || 
-        d.unique_subsidies > 0 || 
-        d.details?.matched_properties > 0
-    );
-    const subsidizedCount = nhpdDs?.matched_properties || nhpdDs?.details?.matched_properties;
-    const nhpdProjects = nhpdDs?.unique_subsidies || nhpdDs?.details?.unique_nhpd_properties_matched;
-
+function MiniDatePill({ label, value }) {
     return (
-        <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-lg font-black text-slate-950">{row.displayName}</h4>
-                        <StatusBadge status={row.status || 'unknown'} />
-                        {subsidizedCount > 0 && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                                {Number(subsidizedCount).toLocaleString()} Subsidies (NHPD)
-                            </span>
-                        )}
-                    </div>
-                    <div className="mt-1 text-xs font-bold text-slate-400">
-                        {formatCount(row.total_properties) || '0'} property rows · {row.datasets.length.toLocaleString()} datasets
-                        {nhpdProjects > 0 && ` · ${Number(nhpdProjects).toLocaleString()} NHPD projects`}
-                    </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs sm:min-w-[260px]">
-                    <CoverageMetric icon={FileText} label="Owners" percent={getPercent(row.metrics?.owner, row.total_properties)} compact />
-                    <CoverageMetric icon={MapPin} label="Map" percent={row.percentages?.coords || 0} compact />
-                    <CoverageMetric icon={Database} label="Attrs" percent={row.percentages?.details || 0} compact />
-                </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-                {row.datasets.length ? row.datasets.map((dataset) => (
-                    <DatasetStatusCard key={`${row.datasetKey}-${dataset.source_name}`} dataset={dataset} />
-                )) : (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm font-semibold text-slate-400">
-                        No dataset status rows found.
-                    </div>
-                )}
-            </div>
-        </article>
-    );
-}
-
-function formatMatchMethods(matchMethods) {
-    if (!matchMethods || typeof matchMethods !== 'object') return null;
-    const labels = {
-        coordinates: 'coordinates',
-        street_zip: 'address + zip',
-        street_city: 'address + city',
-    };
-    return Object.entries(matchMethods)
-        .filter(([_, v]) => Number(v) > 0)
-        .map(([k, v]) => `${Number(v).toLocaleString()} via ${labels[k] || k}`)
-        .join(' · ');
-}
-
-function DatasetStatusCard({ dataset }) {
-    const sourceRows = Array.isArray(dataset.sources) ? dataset.sources : [];
-    const details = dataset.details || {};
-
-    const isNhpd = String(dataset.source_name || '').toUpperCase().includes('NHPD') || Boolean(dataset.unique_subsidies || details.unique_nhpd_properties_matched);
-    const isCorpRegistry = String(dataset.source_type || '').toLowerCase() === 'corporate_registry' || String(dataset.source_name || '').toUpperCase().startsWith('OC_');
-
-    const propsCount = isCorpRegistry ? null : (dataset.properties_count || details.properties_count || details.properties_loaded || details.deduped_buildings);
-    const propsExamined = dataset.properties_examined || details.properties_examined;
-    const matchedSubsidies = dataset.matched_properties || details.matched_properties;
-    const uniqueNhpd = dataset.unique_subsidies || details.unique_nhpd_properties_matched;
-    const stateNhpdRecords = dataset.state_subsidies || details.nhpd_state_records;
-    const matchMethodsText = formatMatchMethods(dataset.match_methods || details.match_methods);
-
-    const evictionsTotal = details.evictions_total;
-    const openViolations = details.open_violations;
-    const registrations = details.registrations || details.active_licenses || details.active_registrations;
-    const contacts = details.contacts;
-    const networks = details.networks || details.networks_count;
-    const municipalitiesLoaded = details.municipalities_loaded;
-    const companiesCount = details.companies_count;
-    const officersCount = details.officers_count;
-    const parcelsEnriched = details.parcels_enriched || details.oc_matched_parcels;
-
-    return (
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <div className="truncate text-xs font-black uppercase tracking-[0.12em] text-slate-900">
-                        {dataset.source_name || 'Unnamed source'}
-                    </div>
-                    <div className="mt-1 text-xs font-semibold text-slate-400">
-                        {dataset.source_type || 'dataset'} · {formatDatasetDate(dataset)}
-                    </div>
-                </div>
-                <StatusBadge status={dataset.status || 'unknown'} />
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {/* Properties Loaded / Examined */}
-                {formatCount(propsCount) && (
-                    <MetricChip label="Properties Loaded" value={formatCount(propsCount)} tone="blue" />
-                )}
-                {formatCount(propsExamined) && !propsCount && (
-                    <MetricChip label="Examined" value={formatCount(propsExamined)} />
-                )}
-
-                {/* NHPD Subsidies */}
-                {isNhpd && formatCount(matchedSubsidies) && (
-                    <MetricChip label="Subsidized Properties" value={formatCount(matchedSubsidies)} tone="emerald" />
-                )}
-                {isNhpd && formatCount(uniqueNhpd) && (
-                    <MetricChip label="NHPD Projects" value={formatCount(uniqueNhpd)} tone="emerald" />
-                )}
-                {isNhpd && formatCount(stateNhpdRecords) && (
-                    <MetricChip label="State NHPD Records" value={formatCount(stateNhpdRecords)} tone="default" />
-                )}
-
-                {/* General / Other Sources */}
-                {!isNhpd && formatCount(dataset.source_records) && !propsCount && (
-                    <MetricChip label="Source Records" value={formatCount(dataset.source_records)} />
-                )}
-                {!isNhpd && formatCount(dataset.matched_records) && (
-                    <MetricChip label="Matched Records" value={formatCount(dataset.matched_records)} tone="indigo" />
-                )}
-                {!isNhpd && formatCount(dataset.matched_parcels) && (
-                    <MetricChip label="Parcels Matched" value={formatCount(dataset.matched_parcels)} tone="indigo" />
-                )}
-
-                {/* Violations / Evictions / Registrations */}
-                {formatCount(evictionsTotal) && (
-                    <MetricChip label="Evictions" value={formatCount(evictionsTotal)} tone="amber" />
-                )}
-                {formatCount(openViolations) && (
-                    <MetricChip label="Open Violations" value={formatCount(openViolations)} tone="rose" />
-                )}
-                {formatCount(registrations) && (
-                    <MetricChip label="Registrations" value={formatCount(registrations)} tone="indigo" />
-                )}
-                {formatCount(contacts) && (
-                    <MetricChip label="Owner Contacts" value={formatCount(contacts)} tone="indigo" />
-                )}
-                {formatCount(municipalitiesLoaded) && (
-                    <MetricChip label="Municipalities" value={formatCount(municipalitiesLoaded)} tone="default" />
-                )}
-                {formatCount(networks) && (
-                    <MetricChip label="Networks" value={formatCount(networks)} tone="blue" />
-                )}
-                {formatCount(companiesCount) && (
-                    <MetricChip label="Registered Entities" value={formatCount(companiesCount)} tone="indigo" />
-                )}
-                {formatCount(officersCount) && (
-                    <MetricChip label="Principals / Officers" value={formatCount(officersCount)} tone="emerald" />
-                )}
-                {formatCount(parcelsEnriched) && (
-                    <MetricChip label="Registry-Matched Parcels" value={formatCount(parcelsEnriched)} tone="indigo" />
-                )}
-                {details.refresh_cadence && (
-                    <MetricChip label="Cadence" value={details.refresh_cadence} tone="default" />
-                )}
-                {isCorpRegistry && details.is_frozen_snapshot && (
-                    <MetricChip label="Snapshot" value={`Frozen (${details.snapshot || '2026-11-17'})`} tone="amber" />
-                )}
-                {isCorpRegistry && details.refresh_mode === 'live_full' && (
-                    <MetricChip label="Registry Sync" value="Live Official API/SFTP" tone="emerald" />
-                )}
-                {isCorpRegistry && details.refresh_mode === 'live_partial' && (
-                    <MetricChip label="Registry Sync" value="Live Entities · Frozen Officers" tone="amber" />
-                )}
-
-                {dataset.source_url && (
-                    <a
-                        href={dataset.source_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50 px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-blue-700 hover:bg-blue-100 transition-colors"
-                    >
-                        Source <ExternalLink className="h-3 w-3" />
-                    </a>
-                )}
-            </div>
-
-            {/* Match breakdown pill for NHPD / Spatial Joins */}
-            {matchMethodsText && (
-                <div className="mt-2.5 flex items-center gap-1.5 text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg">
-                    <span className="text-slate-400 uppercase tracking-wider shrink-0">Match Methods:</span>
-                    <span className="text-slate-700 font-extrabold truncate">{matchMethodsText}</span>
-                </div>
-            )}
-
-            {dataset.message && (
-                <div className="mt-2.5 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium leading-5 text-slate-500">
-                    {dataset.message}
-                    {isCorpRegistry && details.frozen_reason && !String(dataset.message).includes(details.frozen_reason) && (
-                        <div className="mt-1 font-semibold text-amber-900">
-                            Why frozen: {details.frozen_reason}
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {sourceRows.length > 0 && (
-                <details className="mt-3 rounded-lg border border-slate-100 bg-slate-50">
-                    <summary className="cursor-pointer px-3 py-2 text-xs font-black uppercase tracking-[0.12em] text-slate-500">
-                        {sourceRows.length.toLocaleString()} layer/source rows
-                    </summary>
-                    <div className="grid gap-2 border-t border-slate-100 p-3 md:grid-cols-2">
-                        {sourceRows.map((source, index) => (
-                            <div key={`${source.source || source.resource_id || index}-${index}`} className="rounded-lg border border-slate-200 bg-white p-2">
-                                <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0 text-xs font-black text-slate-700">
-                                        {source.source || source.resource_id || `Source ${index + 1}`}
-                                    </div>
-                                    {source.url && (
-                                        <a href={source.url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-600 hover:text-blue-800">
-                                            <ExternalLink className="h-3.5 w-3.5" />
-                                        </a>
-                                    )}
-                                </div>
-                                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-400">
-                                    {formatCount(source.records) && <span>{formatCount(source.records)} records</span>}
-                                    {formatCount(source.matched_records) && <span>{formatCount(source.matched_records)} matched</span>}
-                                    {formatCount(source.records_without_blocklot) && <span>{formatCount(source.records_without_blocklot)} no block/lot</span>}
-                                    {formatCount(source.records_without_local_property) && <span>{formatCount(source.records_without_local_property)} unmatched</span>}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </details>
-            )}
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+            <span className="font-bold text-slate-500">{label}</span>
+            <span className="font-semibold text-slate-800 tabular-nums">
+                {value ? formatDateTime(value, true) : '—'}
+            </span>
         </div>
+    );
+}
+
+function SortableTh({ label, field, sortField, sortAsc, onSort, align = 'left' }) {
+    const active = sortField === field;
+    const justify = align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start';
+    const textAlign = align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left';
+    return (
+        <th className={`px-3 py-2.5 whitespace-nowrap ${textAlign}`}>
+            <button
+                type="button"
+                onClick={() => onSort(field)}
+                className={`inline-flex items-center gap-1 uppercase tracking-wider cursor-pointer transition-colors ${justify} ${
+                    active ? 'text-blue-700 font-black' : 'text-slate-500 hover:text-slate-800 font-bold'
+                }`}
+            >
+                <span>{label}</span>
+                {active && (sortAsc ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+            </button>
+        </th>
+    );
+}
+
+function PctPill({ value }) {
+    const n = Number(value || 0);
+    const tone =
+        n >= 90
+            ? 'text-emerald-700 bg-emerald-50'
+            : n >= 50
+                ? 'text-amber-700 bg-amber-50'
+                : n > 0
+                    ? 'text-rose-700 bg-rose-50'
+                    : 'text-slate-400 bg-slate-50';
+    return (
+        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${tone}`}>
+            {n}%
+        </span>
+    );
+}
+
+function PolicyBadge({ mode, snapshotDate }) {
+    if (mode === 'live_auto') {
+        return (
+            <span className="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                Live Auto-Refresh
+            </span>
+        );
+    }
+    if (mode === 'partial_live') {
+        return (
+            <span className="inline-flex items-center rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10.5px] font-bold text-sky-800">
+                Partial Live (Entities Live)
+            </span>
+        );
+    }
+    return (
+        <span className="inline-flex items-center rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+            Frozen Snapshot ({snapshotDate || '2026-11-17'})
+        </span>
     );
 }
 
 function StatusBadge({ status }) {
-    const value = String(status || 'unknown');
-    const normalized = value.toLowerCase();
-    const Icon =
-        normalized === 'success' ? CheckCircle :
-        normalized === 'running' ? RefreshCw :
-        normalized === 'partial_live' ? RefreshCw :
-        normalized === 'snapshot_frozen' ? Clock :
-        normalized === 'cama_queued' || normalized === 'cpra_roll_ready' ? Clock :
-        normalized === 'massgis_l3' || normalized === 'fdor_nal' || normalized === 'orpts_gis' ? Database :
-        normalized === 'unavailable' ? ShieldAlert : AlertCircle;
-    const label =
-        normalized === 'snapshot_frozen' ? 'SNAPSHOT FROZEN' :
-        normalized === 'partial_live' ? 'PARTIAL LIVE' :
-        normalized === 'cama_queued' ? 'CAMA QUEUED' :
-        normalized === 'cpra_roll_ready' ? 'CPRA ROLL READY' :
-        normalized === 'massgis_l3' ? 'MASSGIS L3' :
-        normalized === 'fdor_nal' ? 'FDOR NAL ROLL' :
-        normalized === 'orpts_gis' ? 'NYS ORPTS GIS' : value;
-
+    const s = String(status || 'unknown').toLowerCase();
+    let cls = 'bg-slate-100 text-slate-600';
+    let label = s.replace(/_/g, ' ');
+    let Icon = null;
+    if (s === 'success' || s === 'complete') {
+        cls = 'bg-emerald-50 text-emerald-700';
+        Icon = CheckCircle;
+    } else if (s === 'running') {
+        cls = 'bg-blue-50 text-blue-700';
+        Icon = RefreshCw;
+    } else if (s === 'failed' || s === 'failure' || s === 'error') {
+        cls = 'bg-rose-50 text-rose-700';
+        Icon = ShieldAlert;
+    } else if (s === 'interrupted' || s === 'snapshot_frozen') {
+        cls = 'bg-amber-50 text-amber-800';
+        Icon = AlertCircle;
+    }
     return (
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${getStatusClasses(value)}`}>
-            <Icon className={`h-3 w-3 ${normalized === 'running' ? 'animate-spin' : ''}`} aria-hidden="true" />
-            {label}
+        <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold capitalize ${cls}`}>
+            {Icon && <Icon className={`h-3 w-3 ${s === 'running' ? 'animate-spin' : ''}`} aria-hidden="true" />}
+            <span>{label}</span>
         </span>
     );
 }
 
-function DateBlock({ label, value }) {
-    return (
-        <div className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2">
-            <div className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</div>
-            <div className="mt-1 font-mono font-semibold text-slate-700">{value}</div>
-        </div>
-    );
-}
+function FeedCard({ dataset }) {
+    const details = dataset.details || {};
+    const stats = [
+        ['Properties', dataset.properties_count || details.properties_count || details.properties_loaded || details.deduped_buildings],
+        ['Companies', details.companies_count],
+        ['Officers', details.officers_count],
+        ['Parcels Linked', details.parcels_enriched || details.oc_matched_parcels],
+        ['Subsidized', dataset.matched_properties || details.matched_properties],
+        ['Violations', details.open_violations],
+        ['Evictions', details.evictions_total],
+        ['Registrations', details.registrations || details.active_licenses || details.active_registrations],
+        ['Networks', details.networks || details.networks_count],
+    ].filter(([, val]) => Number(val) > 0);
 
-function MetricChip({ label, value, tone = 'default' }) {
-    const toneStyles = {
-        default: 'border-slate-200 bg-slate-50 text-slate-500 text-slate-900',
-        emerald: 'border-emerald-200 bg-emerald-50 text-emerald-700 text-emerald-950',
-        blue: 'border-blue-200 bg-blue-50 text-blue-700 text-blue-950',
-        indigo: 'border-indigo-200 bg-indigo-50 text-indigo-700 text-indigo-950',
-        amber: 'border-amber-200 bg-amber-50 text-amber-700 text-amber-950',
-        rose: 'border-rose-200 bg-rose-50 text-rose-700 text-rose-950',
-    };
-    const current = toneStyles[tone] || toneStyles.default;
-    const parts = current.split(' ');
-    const borderBg = `${parts[0]} ${parts[1]}`;
-    const labelColor = parts[2];
-    const valColor = parts[3];
+    const refreshed = dataset.last_refreshed_at ? formatDateTime(dataset.last_refreshed_at) : null;
+    const extDate = dataset.external_last_updated ? formatDateTime(dataset.external_last_updated) : null;
 
     return (
-        <span className={`rounded-lg border ${borderBg} px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${labelColor}`}>
-            {label}: <span className={`font-black ${valColor}`}>{value}</span>
-        </span>
-    );
-}
-
-function CoverageMetric({ percent, label, icon: Icon, compact = false }) {
-    const value = Math.max(0, Math.min(100, Number(percent || 0)));
-    let color = 'bg-rose-500';
-    let text = 'text-rose-700';
-    if (value >= 50) {
-        color = 'bg-amber-400';
-        text = 'text-amber-700';
-    }
-    if (value >= 80) {
-        color = 'bg-emerald-400';
-        text = 'text-emerald-700';
-    }
-    if (value >= 95) {
-        color = 'bg-emerald-500';
-        text = 'text-emerald-700';
-    }
-
-    return (
-        <div className={`rounded-lg border border-slate-100 bg-slate-50 ${compact ? 'p-2' : 'p-2.5'}`}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
-                    <Icon className="h-3 w-3 shrink-0 text-blue-500" />
-                    <span className="truncate">{label}</span>
-                </span>
-                <span className={`text-xs font-black ${text}`}>{Math.round(value)}%</span>
+        <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-col justify-between gap-2.5">
+            <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <h5 className="text-xs font-extrabold text-slate-900 leading-snug break-words">
+                        {humanizeSourceName(dataset.source_name)}
+                    </h5>
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                        {extDate ? `Source ${extDate}` : null}
+                        {extDate && refreshed ? ' · ' : null}
+                        {refreshed ? `Refreshed ${refreshed}` : null}
+                        {!extDate && !refreshed ? (dataset.source_type || 'Public feed') : null}
+                    </p>
+                </div>
+                <StatusBadge status={dataset.status || 'success'} />
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-                <div className={`h-full rounded-full ${color}`} style={{ width: `${value}%` }} />
-            </div>
-        </div>
+
+            {stats.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                    {stats.map(([label, val]) => (
+                        <span
+                            key={label}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200/80 px-2 py-0.5 text-[11px]"
+                        >
+                            <span className="font-medium text-slate-500">{label}:</span>
+                            <span className="font-bold text-slate-800 tabular-nums">{Number(val).toLocaleString()}</span>
+                        </span>
+                    ))}
+                </div>
+            )}
+        </article>
     );
 }
 

@@ -161,6 +161,7 @@ def _async_log_analytic(path: str, query_params: dict, headers: dict, client_ip:
                 "MINNEAPOLIS": "MN", "MN": "MN", "PHILADELPHIA": "PHILADELPHIA", "PHILLY": "PHILADELPHIA",
                 "CHICAGO": "IL", "IL": "IL", "MIAMI": "FL", "FL": "FL", "NJ": "NJ",
                 "CA": "CA", "VA": "VA", "NC": "NC", "CO": "CO", "WI": "WI", "VT": "VT", "AR": "AR", "MT": "MT", "OH": "OH",
+                "ATLANTA": "ATLANTA", "GA": "ATLANTA",
             }
             for part in path_parts:
                 if part in city_map:
@@ -316,6 +317,9 @@ app.include_router(audit_review_router)
 from api.reviewer_feedback_routes import router as reviewer_feedback_router
 app.include_router(reviewer_feedback_router)
 
+from api.maintainer_action_items import router as maintainer_action_items_router
+app.include_router(maintainer_action_items_router)
+
 @app.exception_handler(psycopg2.errors.QueryCanceled)
 @app.exception_handler(psycopg2.errors.LockNotAvailable)
 @app.exception_handler(psycopg2.pool.PoolError)
@@ -332,11 +336,41 @@ from api.db import init_db_pool, get_db_connection
 # Lock file path (same as in build_networks.py)
 LOCK_FILE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'maintenance.lock')
 
+_SYSTEM_LAST_UPDATED_CACHE = {"ts": 0.0, "value": None}
+
+def _get_latest_data_refresh_iso() -> Optional[str]:
+    now_ts = time.time()
+    if now_ts - _SYSTEM_LAST_UPDATED_CACHE["ts"] < 300.0 and _SYSTEM_LAST_UPDATED_CACHE["value"] is not None:
+        return _SYSTEM_LAST_UPDATED_CACHE["value"]
+    conn = None
+    try:
+        db_url = os.environ.get("DATABASE_URL", "postgresql://user:password@ctdata_db:5432/ctdata")
+        conn = psycopg2.connect(db_url)
+        with conn.cursor() as cur:
+            cur.execute("SELECT MAX(last_refreshed_at) FROM data_source_status")
+            row = cur.fetchone()
+            val = row[0].isoformat() if (row and row[0]) else None
+            _SYSTEM_LAST_UPDATED_CACHE["ts"] = now_ts
+            _SYSTEM_LAST_UPDATED_CACHE["value"] = val
+            return val
+    except Exception:
+        return _SYSTEM_LAST_UPDATED_CACHE["value"]
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
 @app.get("/api/system/status")
 def get_system_status():
-    """Checks if the system is in maintenance mode (rebuilding networks)."""
+    """Checks if the system is in maintenance mode and returns latest data refresh timestamp."""
     is_maintenance = os.path.exists(LOCK_FILE_PATH)
-    return {"maintenance": is_maintenance}
+    return {
+        "maintenance": is_maintenance,
+        "last_updated": _get_latest_data_refresh_iso(),
+    }
 
 @app.get("/api/system/network-health")
 def get_network_health():
@@ -3043,26 +3077,16 @@ async def stream_load_network(req: Request, conn=Depends(get_db_connection)):
                 ct_phoenix = []
                 ct_sec_reit = []
                 ct_merge_leads = []
+                ct_has_dossier = False
                 nids = [str(nid) for nid in network_ids]
                 try:
-                    cursor.execute(
-                        """
-                        SELECT network_key, parent_brand, owner_typology, official_website, key_executives, grounding_sources
-                        FROM network_web_enrichment
-                        WHERE jurisdiction = 'ct'
-                          AND network_key = ANY(%s)
-                          AND confident = TRUE
-                          AND parent_brand IS NOT NULL
-                        LIMIT 1
-                        """,
-                        (nids,),
-                    )
-                    wrow = cursor.fetchone()
-                    if wrow:
-                        ct_web_by_nid = dict(wrow)
+                    from api.dossier_service import check_has_grounded_dossier, lookup_ct_web_enrichment
+                    ct_web_by_nid = lookup_ct_web_enrichment(cursor, nids, [header_name, name])
+                    ct_has_dossier = check_has_grounded_dossier(cursor, "ct", nids[0] if nids else "", [header_name, name])
                 except Exception:
                     conn.rollback()
                     ct_web_by_nid = {}
+                    ct_has_dossier = False
 
                 ct_typology = ct_web_by_nid.get("owner_typology")
                 if not ct_typology:
@@ -3204,6 +3228,7 @@ async def stream_load_network(req: Request, conn=Depends(get_db_connection)):
                     "phoenix_predecessors": ct_phoenix,
                     "sec_reit_match": ct_sec_reit,
                     "web_merge_leads": ct_merge_leads,
+                    "has_dossier": ct_has_dossier,
                     "business_count": net_row.get("bc") if net_row else 0,
                     "building_count": insight_row.get("building_count") if insight_row else None,
                     "unit_count": insight_row.get("unit_count") if insight_row else None,
@@ -4478,6 +4503,7 @@ def get_insights(conn=Depends(get_db_connection)):
 
             # Load CT grounded web enrichment (parent_brand, typology, source URL) + batch owner_typology fallback
             ct_web_map = {}
+            ct_web_name_map = {}
             ct_typology_map = {}
             try:
                 cursor.execute("""
@@ -4494,7 +4520,7 @@ def get_insights(conn=Depends(get_db_connection)):
 
             try:
                 cursor.execute("""
-                    SELECT network_key, parent_brand, owner_typology, official_website, grounding_sources
+                    SELECT network_key, display_name, parent_brand, owner_typology, official_website, grounding_sources
                     FROM network_web_enrichment
                     WHERE jurisdiction = 'ct'
                       AND confident = TRUE
@@ -4507,14 +4533,19 @@ def get_insights(conn=Depends(get_db_connection)):
                         if isinstance(g_src, list) and g_src and isinstance(g_src[0], dict)
                         else wr.get("official_website")
                     )
-                    ct_web_map[str(wr["network_key"])] = {
+                    info_obj = {
                         "parent_brand": wr.get("parent_brand"),
                         "owner_typology": wr.get("owner_typology"),
                         "parent_source_url": s_url,
                     }
+                    ct_web_map[str(wr["network_key"])] = info_obj
+                    disp_u = str(wr.get("display_name") or "").strip().upper()
+                    if disp_u:
+                        ct_web_name_map.setdefault(disp_u, info_obj)
             except Exception:
                 conn.rollback()
                 ct_web_map = {}
+                ct_web_name_map = {}
 
             # Group by title (city/statewide)
             result = {}
@@ -4524,7 +4555,12 @@ def get_insights(conn=Depends(get_db_connection)):
                     result[title] = []
 
                 nid_str = str(row.get('network_id') or '')
-                web_info = ct_web_map.get(nid_str) or {}
+                web_info = (
+                    ct_web_map.get(nid_str)
+                    or ct_web_name_map.get(str(row.get('network_name') or '').strip().upper())
+                    or ct_web_name_map.get(str(row.get('primary_entity_name') or '').strip().upper())
+                    or {}
+                )
                 result[title].append({
                     'rank': row['rank'],
                     'network_id': row.get('network_id'),
@@ -4999,14 +5035,16 @@ STATEWIDE_PARCEL_PROVENANCE: Dict[str, Dict[str, Any]] = {
     "IL": {
         "source_url": "https://datacatalog.cookcountyil.gov/Property-Taxation/Assessor-Parcel-Addresses/3723-97qp",
         "message": (
-            "Illinois Statewide Explorer: unifies City of Chicago & all 130+ Cook County suburbs (1.67M improved PINs + CCAO "
-            "residential characteristics & mortgage-servicer swap) with DuPage County GIS CAMA, Chicago Dept. of Buildings "
-            "Violations (`22u3-xenr`), 102-county Devnet wEdge / Beacon CAMA portals, and IL SOS / OpenCorporates (`us_il`)."
+            "Illinois Explorer: unifies City of Chicago & 130+ Cook County suburbs (1.67M improved PINs + CCAO residential "
+            "characteristics & mortgage-servicer swap) with 4 collar counties — DuPage GIS CAMA, Lake County OpenData Parcels, "
+            "Kane County PIN Parcels & McHenry County Tax Parcels — plus Chicago Dept. of Buildings Violations (`22u3-xenr`), "
+            "102-county Devnet wEdge / Beacon CAMA portals, HUD/USDA subsidies & REAC scores, and IL SOS / OpenCorporates (`us_il`)."
         ),
         "sources": [
             {"source": "Cook County Assessor Open Data (Parcel Addresses 3723-97qp, Values uzyt-m557, Characteristics x54s-btds)", "url": "https://datacatalog.cookcountyil.gov/"},
-            {"source": "DuPage County GIS Real Estate Parcels + Chicago Dept. of Buildings Violations (22u3-xenr)", "url": "https://data.cityofchicago.org/Buildings/Building-Violations/22u3-xenr"},
-            {"source": "Illinois Secretary of State Business Services & OpenCorporates (us_il)", "url": "https://apps.ilsos.gov/corporatellc/"},
+            {"source": "Chicagoland Collar Counties (DuPage, Lake, Kane & McHenry County Live GIS Tax Parcels)", "url": "https://maps.lakecountyil.gov/"},
+            {"source": "Chicago Dept. of Buildings Violations (22u3-xenr) + 102-County Devnet/Beacon CAMA", "url": "https://data.cityofchicago.org/Buildings/Building-Violations/22u3-xenr"},
+            {"source": "HUD / USDA Federal Housing Subsidies & REAC Scores + IL SOS / OpenCorporates (us_il)", "url": "https://apps.ilsos.gov/corporatellc/"},
         ],
     },
     "CA": {
@@ -5033,19 +5071,46 @@ STATEWIDE_PARCEL_PROVENANCE: Dict[str, Dict[str, Any]] = {
     },
     "MN": {
         "source_url": "https://gis.hennepin.us/",
-        "message": "Unified Minnesota Explorer: fuses Hennepin County & Ramsey County (St. Paul) improved CAMA rolls with Minneapolis Active Rental Licenses, owner contacts, code enforcement, NHPD subsidies, and MN SOS / OpenCorporates (`us_mn`).",
+        "message": (
+            "Unified Minnesota Explorer (~1.09M Improved Parcels): fuses all 7 Twin Cities Metro counties (Hennepin, Ramsey, "
+            "Dakota, Anoka, Washington, Scott & Carver via county GIS + MetroGIS live current rolls) and Olmsted County "
+            "(Rochester) with Minneapolis Active Rental Licenses, code enforcement, HUD/USDA/NHPD subsidies, and MN SOS (`us_mn`)."
+        ),
         "sources": [
-            {"source": "Hennepin County & Ramsey County (St. Paul) Attributed Tax Parcels", "url": "https://gis.hennepin.us/"},
+            {"source": "Hennepin, Ramsey, Dakota & Olmsted County Attributed CAMA Tax Parcels", "url": "https://gis.hennepin.us/"},
+            {"source": "MetroGIS Live Current Tax Parcels (Anoka, Washington, Scott & Carver Counties)", "url": "https://gisdata.mn.gov/dataset/us-mn-state-metrogis-plan-regonal-parcels"},
             {"source": "City of Minneapolis Active Rental Licenses & Code Enforcement", "url": "https://opendata.minneapolismn.gov/"},
             {"source": "Minnesota Secretary of State Business Filings & OpenCorporates (us_mn)", "url": "https://mblsportal.sos.state.mn.us/"},
         ],
     },
     "OH": {
         "source_url": "https://myplace.cuyahogacounty.gov/",
-        "message": "Ohio Explorer: Cuyahoga County (Greater Cleveland) Fiscal Officer improved CAMA parcels (`certified_tax_building > 0`) with transfer dates & prices, linked to OH Secretary of State & OpenCorporates (`us_oh`).",
+        "message": (
+            "Ohio 8-County Explorer (~1.88M Improved CAMA Parcels): unifies live county auditor & fiscal rolls across "
+            "Franklin/Columbus, Cuyahoga/Cleveland, Hamilton/Cincinnati (CAGIS), Summit/Akron (live `Parcels_SCFO` w/ sales), "
+            "Lucas/Toledo (live `Parcels_General_Land_Use_Classification`), Stark/Canton, Lake (live `Parcels_AppraisedValues_Publish`), "
+            "and Delaware — enriched with Cleveland/Columbus/Cincinnati code violations, HUD/USDA/NHPD subsidies, and OH SOS (`us_oh`)."
+        ),
         "sources": [
-            {"source": "Cuyahoga County Fiscal Officer / Auditor Tax Parcels & MyPlace CAMA", "url": "https://myplace.cuyahogacounty.gov/"},
+            {"source": "Franklin (Columbus), Cuyahoga (Cleveland) & Hamilton (Cincinnati CAGIS) Live Auditor Parcels", "url": "https://property.franklincountyauditor.com/"},
+            {"source": "Lucas (Toledo Live Roll), Summit (Akron Live Parcels_SCFO), Stark, Lake (Live Appraised) & Delaware Auditor CAMA", "url": "https://icare.co.lucas.oh.us/"},
+            {"source": "Cleveland, Columbus & Cincinnati Municipal Code Enforcement + HUD/USDA Subsidies", "url": "https://data.clevelandohio.gov/"},
             {"source": "Ohio Secretary of State Business Search & OpenCorporates (us_oh)", "url": "https://businesssearch.ohiosos.gov/"},
+        ],
+    },
+    "ATLANTA": {
+        "source_url": "https://gisdata.fultoncountyga.gov/",
+        "message": (
+            "Metro Atlanta 6-County Explorer (~1.27M Parcels across 84 Municipalities): unifies Fulton County (Atlanta, Sandy Springs, "
+            "South Fulton, Roswell, Alpharetta), Gwinnett County, Cobb County Daily Assessor, DeKalb County Live OpenData (`TaxParcelsOD`), "
+            "Clayton County, and Fayette County with DeKalb & Clayton code enforcement, business-only tax delinquency, ARC eviction hotspots, "
+            "HUD/USDA subsidies & REAC scores, and GA SOS / OpenCorporates (`us_ga`)."
+        ),
+        "sources": [
+            {"source": "Fulton County, Gwinnett County & Cobb County Daily Tax Assessor Parcels", "url": "https://gisdata.fultoncountyga.gov/"},
+            {"source": "DeKalb County Live OpenData (TaxParcelsOD), Clayton County & Fayette County GIS Parcels", "url": "https://gis.dekalbcountyga.gov/"},
+            {"source": "DeKalb & Clayton Code Enforcement, Business Tax Delinquency & ARC Eviction Hotspots", "url": "https://opendata.atlantaregional.com/"},
+            {"source": "Georgia Secretary of State Corporations Division & OpenCorporates (us_ga)", "url": "https://ecorp.sos.ga.gov/BusinessSearch"},
         ],
     },
     "CO": {
@@ -5116,7 +5181,7 @@ def _calculate_completeness_matrix(conn):
         # (Boston -> MA, NYC -> NY, Miami -> FL, Chicago -> IL, Minneapolis -> MN)
         active_cities = []
         for city in [
-            "dc", "baltimore", "detroit", "philadelphia", "nj",
+            "dc", "baltimore", "detroit", "philadelphia", "nj", "atlanta",
             "ma", "fl", "ny", "il", "ca", "mn", "mt", "oh",
             "co", "vt", "wi", "nc", "ar", "va",
         ]:
@@ -5131,7 +5196,7 @@ def _calculate_completeness_matrix(conn):
 
         union_subqueries = []
         for city in active_cities:
-            has_cama_cols = city in ("ma", "fl", "ny", "il", "ca", "mn", "mt", "oh", "co", "vt", "wi", "nc", "ar", "va")
+            has_cama_cols = city in ("ma", "fl", "ny", "il", "ca", "mn", "mt", "oh", "co", "vt", "wi", "nc", "ar", "va", "atlanta")
             photos_expr = "COUNT(CASE WHEN building_photo_url IS NOT NULL THEN 1 END)" if has_cama_cols else "0"
             cama_expr = "COUNT(CASE WHEN cama_site_link IS NOT NULL THEN 1 END)" if has_cama_cols else "0"
             owner_filter = (
@@ -5199,11 +5264,11 @@ def _calculate_completeness_matrix(conn):
             prop_rows.append(merged)
         prop_rows.sort(key=lambda r: r['town'] or '')
 
-        # Fetch system sources
+        # Fetch system sources (including nationwide federal HUD/USDA subsidies & REAC)
         cursor.execute("""
-            SELECT source_name, last_refreshed_at, refresh_status
+            SELECT source_name, last_refreshed_at, refresh_status, external_last_updated
             FROM data_source_status
-            WHERE source_type = 'system' OR source_name = 'HARTFORD_CODE_ENFORCEMENT'
+            WHERE source_type IN ('system', 'federal_subsidies') OR source_name = 'HARTFORD_CODE_ENFORCEMENT'
         """)
         system_rows = cursor.fetchall()
         system_freshness = {}
@@ -5216,19 +5281,20 @@ def _calculate_completeness_matrix(conn):
              system_freshness[key] = r['last_refreshed_at'].isoformat() if r['last_refreshed_at'] else None
 
         city_dataset_prefixes = {
-            "NY": ["NY", "NYC", "NY_DOS", "BUFFALO", "SYRACUSE", "OC_US_NY"],
+            "NY": ["NY", "NYC", "NY_DOS", "BUFFALO", "SYRACUSE", "COUNTY_ROLL_NY", "OC_US_NY"],
             "DC": ["DC", "OC_US_DC"],
             "BALTIMORE": ["BALTIMORE", "OC_US_MD"],
             "DETROIT": ["DETROIT", "OC_US_MI"],
             "PHILADELPHIA": ["PHILADELPHIA", "PA_DOS", "OC_US_PA"],
             "NJ": ["NJ", "OC_US_NJ"],
+            "ATLANTA": ["ATLANTA", "GA", "OC_US_GA"],
             "MA": ["MA", "BOSTON", "OC_US_MA"],
             "FL": ["FL", "MIAMI", "FL_SUNBIZ", "FL_DBPR", "OC_US_FL"],
-            "IL": ["IL", "CHICAGO", "OC_US_IL"],
+            "IL": ["IL", "CHICAGO", "COUNTY_ROLL_IL", "OC_US_IL"],
             "CA": ["CA", "OC_US_CA"],
-            "MN": ["MN", "MINNEAPOLIS", "OC_US_MN"],
-            "MT": ["MT", "OC_US_MT"],
-            "OH": ["OH", "OC_US_OH"],
+            "MN": ["MN", "MINNEAPOLIS", "COUNTY_ROLL_MN", "OC_US_MN"],
+            "MT": ["MT", "STATE_ROLL_MT", "OC_US_MT"],
+            "OH": ["OH", "COUNTY_ROLL_OH", "OC_US_OH"],
             "CO": ["CO", "DENVER", "OC_US_CO"],
             "VT": ["VT", "OC_US_VT"],
             "WI": ["WI", "OC_US_WI"],
@@ -5251,6 +5317,7 @@ def _calculate_completeness_matrix(conn):
                OR source_name LIKE 'DETROIT%%'
                OR source_name LIKE 'PHILADELPHIA%%'
                OR source_name LIKE 'PA_DOS%%'
+               OR source_name LIKE 'ATLANTA%%' OR source_name LIKE 'GA_%%'
                OR source_name LIKE 'CHICAGO%%'
                OR source_name = 'IL' OR source_name LIKE 'IL_%%'
                OR source_name LIKE 'MIAMI%%'
@@ -5259,6 +5326,9 @@ def _calculate_completeness_matrix(conn):
                OR source_name = 'CA' OR source_name LIKE 'CA_%%'
                OR source_name = 'MT' OR source_name LIKE 'MT_%%'
                OR source_name = 'OH' OR source_name LIKE 'OH_%%'
+               OR source_name LIKE 'COUNTY_ROLL_%%'
+               OR source_name LIKE 'STATE_ROLL_%%'
+               OR source_name = 'FEDERAL_HUD_USDA_SUBSIDIES'
                OR source_name LIKE 'NJ%%'
                OR source_name = 'MA' OR source_name LIKE 'MA_%%'
                OR source_name = 'FL' OR source_name LIKE 'FL_%%'
@@ -5322,6 +5392,8 @@ def _calculate_completeness_matrix(conn):
             props_count = None if is_corp_registry else (
                 details.get("properties_count")
                 or details.get("properties_loaded")
+                or details.get("loaded")
+                or details.get("upserted_parcels")
                 or details.get("deduped_buildings")
                 or details.get("features_processed")
             )
@@ -5530,6 +5602,9 @@ def _calculate_completeness_matrix(conn):
             elif town_upper == "OH":
                 state = "OH"
                 portal_url = "https://myplace.cuyahogacounty.gov/"
+            elif town_upper == "ATLANTA":
+                state = "GA"
+                portal_url = "https://gisdata.fultoncountyga.gov/"
 
             sources.append({
                 "municipality": row['town'],
@@ -5680,10 +5755,236 @@ def _calculate_completeness_matrix(conn):
             "corporate_registry_summary": corporate_registry_summary,
         }
 
+_COMPLETENESS_REFRESH_LOCK = threading.Lock()
+_COMPLETENESS_REFRESHING = False
+
+
+def _classify_completeness_dataset_key(row: dict) -> str:
+    state = str(row.get("state") or "").upper()
+    municipality = str(row.get("municipality") or "").upper()
+    row_type = str(row.get("type") or "")
+    if state == "CT" or row_type == "state":
+        return "CT"
+    if state == "MA" or row_type == "ma_town" or municipality == "MA" or "MASSACHUSETTS" in municipality:
+        return "MA"
+    if state == "NY" or municipality in ("NY", "NYS") or "NEW YORK" in municipality or "NYC" in municipality:
+        return "NY"
+    if state == "CA" or municipality == "CA" or "CALIFORNIA" in municipality:
+        return "CA"
+    if state == "FL" or municipality == "FL" or "FLORIDA" in municipality or "MIAMI" in municipality:
+        return "FL"
+    if state == "IL" or municipality == "IL" or "ILLINOIS" in municipality or "CHICAGO" in municipality:
+        return "IL"
+    if state == "MN" or municipality == "MN" or "MINNESOTA" in municipality or "MINNEAPOLIS" in municipality:
+        return "MN"
+    if state == "MT" or municipality == "MT" or "MONTANA" in municipality:
+        return "MT"
+    if state == "OH" or municipality == "OH" or "OHIO" in municipality:
+        return "OH"
+    if state == "GA" or municipality == "ATLANTA" or "ATLANTA" in municipality or "GEORGIA" in municipality:
+        return "ATLANTA"
+    if municipality == "DC" or "WASHINGTON" in municipality:
+        return "DC"
+    if "BALTIMORE" in municipality:
+        return "BALTIMORE"
+    if "DETROIT" in municipality:
+        return "DETROIT"
+    if "PHILADELPHIA" in municipality:
+        return "PHILADELPHIA"
+    if state == "NJ" or municipality == "NJ" or "NEW JERSEY" in municipality:
+        return "NJ"
+    if municipality == "CO" or "COLORADO" in municipality:
+        return "CO"
+    if municipality == "NC" or "NORTH CAROLINA" in municipality:
+        return "NC"
+    if municipality == "VA" or "VIRGINIA" in municipality:
+        return "VA"
+    if municipality == "AR" or "ARKANSAS" in municipality:
+        return "AR"
+    if municipality == "WI" or "WISCONSIN" in municipality:
+        return "WI"
+    if municipality == "VT" or "VERMONT" in municipality:
+        return "VT"
+    return "OTHER"
+
+
+def _refresh_completeness_cache_bg():
+    global _COMPLETENESS_REFRESHING
+    if not _COMPLETENESS_REFRESH_LOCK.acquire(blocking=False):
+        return
+    _COMPLETENESS_REFRESHING = True
+    bg_conn = None
+    try:
+        db_url = os.environ.get("DATABASE_URL", "postgresql://user:password@ctdata_db:5432/ctdata")
+        bg_conn = psycopg2.connect(db_url)
+        data = _calculate_completeness_matrix(bg_conn)
+        with bg_conn.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO kv_cache (key, value, created_at) VALUES (%s, %s::jsonb, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, created_at = NOW()
+            """, ('completeness_matrix', json.dumps(data, default=json_converter)))
+            bg_conn.commit()
+    except Exception as e:
+        logger.warning("Background completeness cache refresh failed: %s", e)
+    finally:
+        _COMPLETENESS_REFRESHING = False
+        _COMPLETENESS_REFRESH_LOCK.release()
+        if bg_conn:
+            try:
+                bg_conn.close()
+            except Exception:
+                pass
+
+
+def _build_jurisdiction_feature_matrix(payload: dict, by_key_rows: dict) -> list:
+    corp_summary = payload.get("corporate_registry_summary") if isinstance(payload, dict) else None
+    sys_fresh = payload.get("system_freshness") if isinstance(payload, dict) else {}
+    corp_mode_by_state = {}
+    if isinstance(corp_summary, dict):
+        for reg in (corp_summary.get("registries") or []):
+            st = str(reg.get("state") or "").upper()
+            if st:
+                rm = str(reg.get("refresh_mode") or "").lower()
+                if rm == "live_full":
+                    corp_mode_by_state[st] = "live_auto"
+                elif rm == "live_partial":
+                    corp_mode_by_state[st] = "partial_live"
+                elif rm:
+                    corp_mode_by_state[st] = rm
+
+    jdx_to_state = {
+        "PHILADELPHIA": "PA",
+        "BALTIMORE": "MD",
+        "DETROIT": "MI",
+        "ATLANTA": "GA",
+    }
+
+    available_datasets = []
+    for k, k_rows in by_key_rows.items():
+        locality_rows = [r for r in k_rows if r.get("type") in ("locality_row", "ma_town") or k == "CT"]
+        summary_rows = [r for r in k_rows if r.get("type") not in ("locality_row", "ma_town") and k != "CT"]
+        if summary_rows:
+            total_props = sum(int(r.get("total_properties") or 0) for r in summary_rows)
+        else:
+            total_props = sum(int(r.get("total_properties") or 0) for r in locality_rows)
+
+        all_feeds = []
+        latest_ts = None
+        for r in k_rows:
+            for cand in [r.get("last_updated")] + [
+                d.get("last_refreshed_at") or d.get("external_last_updated")
+                for d in (r.get("datasets") or [])
+            ]:
+                if cand:
+                    s_cand = str(cand)
+                    if latest_ts is None or s_cand > latest_ts:
+                        latest_ts = s_cand
+            for d in (r.get("datasets") or []):
+                all_feeds.append(d)
+
+        if k == "CT" and isinstance(sys_fresh, dict):
+            for sf_key in ("ct_business_last_updated", "ct_principals_last_updated", "hartford_ce_last_updated"):
+                cand = sys_fresh.get(sf_key)
+                if cand:
+                    s_cand = str(cand)
+                    if latest_ts is None or s_cand > latest_ts:
+                        latest_ts = s_cand
+
+        feed_tokens = " ".join(
+            f"{d.get('source_name') or ''} {d.get('source_type') or ''}"
+            for d in all_feeds
+        ).upper()
+
+        state_code = jdx_to_state.get(k, k)
+        corp_mode = corp_mode_by_state.get(state_code)
+        if not corp_mode and ("CORPORATE_REGISTRY" in feed_tokens or "OPENCORPORATES" in feed_tokens):
+            corp_mode = "snapshot_frozen"
+
+        has_rentals = any(tok in feed_tokens for tok in (
+            "RENTAL", "BHI", "DBPR", "HPD_REGISTRATIONS", "COMPLIANCE", "LICENSE",
+        ))
+        has_code = any(tok in feed_tokens for tok in (
+            "CODE_ENFORCEMENT", "CITY_ENFORCEMENT", "ENFORCEMENT", "VIOLATION", "BLIGHT", "HPD_ENRICHMENT",
+        )) or (k == "CT" and bool(sys_fresh.get("hartford_ce_last_updated")))
+        has_evictions = ("EVICTION" in feed_tokens) or (k in ("CT", "NY"))
+        has_subsidies = ("NHPD" in feed_tokens) or ("SUBSID" in feed_tokens) or (k == "CT")
+        has_tax_delinquency = "TAX_DELINQUENCY" in feed_tokens
+
+        available_datasets.append({
+            "key": k,
+            "row_count": len(k_rows),
+            "locality_count": len(locality_rows),
+            "feed_count": len(all_feeds),
+            "total_properties": total_props,
+            "latest_refresh": latest_ts,
+            "features": {
+                "parcels": total_props > 0,
+                "corporate_mode": corp_mode,
+                "rentals": has_rentals,
+                "code_enforcement": has_code,
+                "evictions": has_evictions,
+                "subsidies": has_subsidies,
+                "tax_delinquency": has_tax_delinquency,
+            },
+        })
+    return available_datasets
+
+
+def _slice_completeness_payload(payload: dict, dataset: Optional[str], summary_only: bool = False) -> dict:
+    sources = payload.get("sources") if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+    if not isinstance(sources, list):
+        return payload
+
+    by_key_rows = defaultdict(list)
+    for row in sources:
+        by_key_rows[_classify_completeness_dataset_key(row)].append(row)
+
+    available_datasets = _build_jurisdiction_feature_matrix(payload, by_key_rows)
+
+    if summary_only:
+        return {
+            "sources": [],
+            "summary_only": True,
+            "available_datasets": available_datasets,
+            "system_freshness": payload.get("system_freshness") if isinstance(payload, dict) else {},
+            "corporate_registry_summary": payload.get("corporate_registry_summary") if isinstance(payload, dict) else None,
+        }
+
+    if not dataset or dataset.upper() == "ALL":
+        if isinstance(payload, dict):
+            return {**payload, "available_datasets": available_datasets}
+        return {"sources": sources, "available_datasets": available_datasets}
+
+    target = dataset.upper().strip()
+    alias_map = {
+        "NYC": "NY", "NYS": "NY",
+        "BOSTON": "MA",
+        "CHICAGO": "IL",
+        "MIAMI": "FL",
+        "MINNEAPOLIS": "MN",
+        "PHILLY": "PHILADELPHIA",
+        "ATL": "ATLANTA",
+    }
+    target = alias_map.get(target, target)
+    filtered = by_key_rows.get(target, [])
+    return {
+        "sources": filtered,
+        "dataset": target,
+        "available_datasets": available_datasets,
+        "system_freshness": payload.get("system_freshness") if isinstance(payload, dict) else {},
+        "corporate_registry_summary": payload.get("corporate_registry_summary") if isinstance(payload, dict) else None,
+    }
+
+
 @app.get("/api/completeness")
-def get_completeness_report(conn=Depends(get_db_connection)):
+def get_completeness_report(
+    dataset: Optional[str] = Query(None, description="Optional jurisdiction key (e.g. CT, NY, MA, FL) to fetch one jurisdiction at a time"),
+    summary_only: bool = Query(False, description="When true, return only the lightweight jurisdiction x feature availability matrix"),
+    conn=Depends(get_db_connection),
+):
     """
-    Returns the Data Completeness Matrix. Cached for performance.
+    Returns the Data Completeness Matrix. Supports lightweight matrix summary (?summary_only=true),
+    per-jurisdiction drill-down (?dataset=CT), and stale-while-revalidate caching.
     """
     try:
         # Check cache first
@@ -5691,29 +5992,26 @@ def get_completeness_report(conn=Depends(get_db_connection)):
             cursor.execute("SELECT value, created_at FROM kv_cache WHERE key = 'completeness_matrix'")
             row = cursor.fetchone()
 
-            # Cache for 1 hour
             if row and row['value']:
-                 # Ensure created_at is aware if not already (psycopg2 usually returns aware)
-                 created_at = row['created_at']
-                 if created_at.tzinfo is None:
-                     created_at = created_at.replace(tzinfo=timezone.utc)
+                created_at = row['created_at']
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=timezone.utc)
+                age = datetime.now(timezone.utc) - created_at
+                if age.total_seconds() >= 3600 and not _COMPLETENESS_REFRESHING:
+                    threading.Thread(target=_refresh_completeness_cache_bg, daemon=True).start()
+                return _slice_completeness_payload(row['value'], dataset, summary_only=summary_only)
 
-                 age = datetime.now(timezone.utc) - created_at
-                 if age.total_seconds() < 3600:
-                     return row['value']
-
-        # Calculate fresh if cache miss or stale
+        # Calculate fresh only on cold cache miss
         data = _calculate_completeness_matrix(conn)
 
-        # Update cache
         with conn.cursor() as cursor:
-             cursor.execute("""
+            cursor.execute("""
                 INSERT INTO kv_cache (key, value, created_at) VALUES (%s, %s::jsonb, NOW())
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, created_at = NOW()
             """, ('completeness_matrix', json.dumps(data, default=json_converter)))
-             conn.commit()
+            conn.commit()
 
-        return data
+        return _slice_completeness_payload(data, dataset, summary_only=summary_only)
 
     except Exception as e:
         logger.exception("Failed to generate completeness report")
@@ -5834,6 +6132,9 @@ NON_CT_MONITOR_CITIES = {
     "NORFOLK": {"db_prefix": "va", "name": "Norfolk", "state": "VA", "bbl_prefix": "VA-NORFOLK_CITY-"},
     "VA": {"db_prefix": "va", "name": "Virginia", "state": "VA"},
     "VIRGINIA": {"db_prefix": "va", "name": "Virginia", "state": "VA"},
+    "ATLANTA": {"db_prefix": "atlanta", "name": "Metro Atlanta", "state": "GA"},
+    "GA": {"db_prefix": "atlanta", "name": "Metro Atlanta", "state": "GA"},
+    "GEORGIA": {"db_prefix": "atlanta", "name": "Metro Atlanta", "state": "GA"},
 }
 
 NON_CT_INSTITUTIONAL_REGEX = THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN
@@ -8552,6 +8853,69 @@ def save_ai_report(req: AIReportSaveRequest, conn=Depends(get_db_connection)):
         row = cursor.fetchone()
         conn.commit()
         return row
+
+
+@app.get("/api/dossier/{jurisdiction}/{network_key:path}")
+def get_network_dossier(
+    jurisdiction: str,
+    network_key: str,
+    request: Request,
+    format: Optional[str] = Query(None, description="Optional export format: json (default), md, html, doc"),
+    print_view: bool = Query(False, alias="print", description="Trigger print dialog when format=html"),
+    conn=Depends(get_db_connection),
+):
+    from fastapi.responses import PlainTextResponse, Response
+    from api.dossier_service import (
+        build_city_dossier,
+        build_ct_dossier,
+        render_dossier_standalone_html,
+    )
+
+    jur = (jurisdiction or "").strip().lower()
+    jur_alias_map = {
+        "pa": "philadelphia",
+        "md": "baltimore",
+        "mi": "detroit",
+        "nys": "ny",
+        "ga": "atlanta",
+    }
+    jur = jur_alias_map.get(jur, jur)
+
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "theyownwhat.net"
+    if "theyownwhat.net" in host.lower():
+        proto = "https"
+    base_url = f"{proto}://{host}"
+
+    if jur == "ct":
+        dossier = build_ct_dossier(conn, network_key, public_base_url=base_url)
+    else:
+        dossier = build_city_dossier(conn, jur, network_key, public_base_url=base_url)
+
+    if not dossier:
+        raise HTTPException(status_code=404, detail=f"Dossier target '{network_key}' not found in {jurisdiction.upper()}.")
+
+    fmt = (format or "json").strip().lower()
+    slug = dossier.get("filename_slug") or "investigative-dossier"
+
+    if fmt in ("md", "markdown"):
+        return PlainTextResponse(
+            content=dossier["export_markdown"],
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{slug}.md"'},
+        )
+    if fmt in ("doc", "word"):
+        doc_html = render_dossier_standalone_html(dossier, auto_print=False, for_word=True)
+        return Response(
+            content=doc_html.encode("utf-8"),
+            media_type="application/msword; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{slug}.doc"'},
+        )
+    if fmt == "html":
+        page_html = render_dossier_standalone_html(dossier, auto_print=bool(print_view), for_word=False)
+        return HTMLResponse(content=page_html)
+
+    return dossier
 
 
 # ------------------------------------------------------------

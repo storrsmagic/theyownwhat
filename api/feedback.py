@@ -545,6 +545,33 @@ def send_resolution_user_email(
     )
 
 
+def build_admin_dashboard_item_url(source: str, record_id: int) -> str:
+    """Direct link to this item's card on the Renter Toolkit admin dashboard (TOW tab)."""
+    base = (os.environ.get("ADMIN_DASHBOARD_URL") or "https://admin.renter.help").strip().rstrip("/")
+    prefix = "review-report" if str(source or "").strip().lower() == "review" else "user-feedback"
+    return f"{base}/#tow-{prefix}-{int(record_id)}"
+
+
+def _dashboard_button_html(url: str) -> str:
+    if not url:
+        return ""
+    return (
+        f"<p style='margin:0 0 14px;'><a href='{html_lib.escape(url)}' style='display:inline-block;padding:8px 14px;"
+        "border-radius:8px;background:#1e293b;color:#f8fafc;text-decoration:none;font-weight:700;font-size:12px;'>"
+        "Open in Admin Dashboard &rarr;</a></p>"
+    )
+
+
+def _snapshot_note_html(note: str) -> str:
+    if not note:
+        return ""
+    return (
+        "<div style='background:#fefce8;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:14px;"
+        "font-size:13px;color:#854d0e;'><strong style='text-transform:uppercase;font-size:11px;letter-spacing:0.05em;'>"
+        f"Snapshot data</strong><br/>{html_lib.escape(note)}</div>"
+    )
+
+
 def format_resolution_maintainer_email(
     *,
     source: str,
@@ -560,8 +587,13 @@ def format_resolution_maintainer_email(
     revert_url: str = "",
     view_url: str = "",
     instructions: Optional[List[str]] = None,
+    dashboard_url: Optional[str] = None,
+    snapshot_note: str = "",
+    refresh_note: str = "",
 ) -> Tuple[str, str, str]:
     """Build a concise, action-oriented update email for salmunk@gmail.com and salmun@storrsmagic.org."""
+    if dashboard_url is None:
+        dashboard_url = build_admin_dashboard_item_url(source, record_id)
     is_fixed = outcome_status in ("auto_fixed", "verified_applied")
     needs_human = outcome_status == "needs_human_review"
 
@@ -628,8 +660,11 @@ def format_resolution_maintainer_email(
         f"Status:       {status_label}\n"
         f"Reference:    {source} #{int(record_id)} ({report_type}, {jurisdiction.upper() or 'N/A'})\n"
         f"User Email:   {reviewer_email or '(not provided)'} (notified: {'yes' if user_notified else 'no'})\n"
-        f"{view_txt}\n"
-        "Maintainer Instructions:\n"
+        f"{view_txt}"
+        + (f"Admin Dashboard: {dashboard_url}\n" if dashboard_url else "")
+        + (f"\nSNAPSHOT DATA: {snapshot_note}\n" if snapshot_note else "")
+        + (f"Upstream refresh: {refresh_note}\n" if refresh_note else "")
+        + "\nMaintainer Instructions:\n"
         + "\n".join(f"  {i + 1}. {step}" for i, step in enumerate(instr_list))
         + "\n\nAutomated Assessment & Action Taken:\n"
         f"{what_changed}\n"
@@ -649,6 +684,9 @@ def format_resolution_maintainer_email(
         <tr><td style="padding:4px 10px 4px 0;color:#475569;"><strong>User Email</strong></td><td>{html_lib.escape(reviewer_email or '(not provided)')} &middot; User emailed: <strong>{'Yes' if user_notified else 'No'}</strong></td></tr>
         {view_html}
       </table>
+      {_dashboard_button_html(dashboard_url)}
+      {_snapshot_note_html(snapshot_note)}
+      {("<p style='font-size:13px;margin:0 0 14px;'><strong>Upstream refresh:</strong> " + html_lib.escape(refresh_note) + "</p>") if refresh_note else ""}
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
         <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#1e40af;margin-bottom:6px;">Maintainer Instructions</div>
         <ol style="margin:0;padding-left:18px;font-size:13px;color:#1e3a8a;">
@@ -692,8 +730,11 @@ def format_human_escalation_email(
     evidence_url: str = "",
     view_url: str = "",
     revert_url: str = "",
+    dashboard_url: Optional[str] = None,
 ) -> Tuple[str, str, str]:
     """Build high-priority escalation email to salmunk@gmail.com & salmun@storrsmagic.org when a user says it's NOT fixed."""
+    if dashboard_url is None:
+        dashboard_url = build_admin_dashboard_item_url(source, record_id)
     subject = f"[They Own WHAT?] HUMAN REVIEW REQUESTED — User Says Feedback #{int(record_id)} Still Not Fixed"
     instructions = [
         "Read the user's explanation below describing what is still wrong in their own words.",
@@ -713,6 +754,7 @@ def format_human_escalation_email(
         f"User Email: {reviewer_email or '(not provided)'}\n"
         + (f"Evidence URL: {evidence_url}\n" if evidence_url else "")
         + (f"Live Link: {view_url}\n" if view_url else "")
+        + (f"Admin Dashboard: {dashboard_url}\n" if dashboard_url else "")
         + "\nInstructions for Maintainer:\n"
         + "\n".join(f"  {i + 1}. {s}" for i, s in enumerate(instructions))
         + "\n\n--- USER'S EXPLANATION (WHY IT IS STILL NOT FIXED) ---\n"
@@ -736,6 +778,7 @@ def format_human_escalation_email(
         <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;">Human Review Requested</div>
         <div style="font-size:17px;font-weight:800;margin-top:2px;">User reported Feedback #{int(record_id)} is still not fixed</div>
       </div>
+      {_dashboard_button_html(dashboard_url)}
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
         <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#1e40af;margin-bottom:6px;">Next Steps for You</div>
         <ol style="margin:0;padding-left:18px;font-size:13px;color:#1e3a8a;">

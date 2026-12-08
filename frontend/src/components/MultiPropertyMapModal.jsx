@@ -253,23 +253,39 @@ export default function MultiPropertyMapModal({ properties, onClose }) {
         return address.includes(query) || owner.includes(query) || city.includes(query);
     });
 
+    const cartoApiKey = (import.meta.env.VITE_CARTO_API_KEY || '').trim();
+
     const getTileLayerDetails = () => {
         switch (baseMap) {
             case 'dark':
+                if (cartoApiKey) {
+                    return {
+                        url: `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(cartoApiKey)}`,
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                        tileClassName: '',
+                        maxNativeZoom: 19,
+                    };
+                }
                 return {
-                    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    tileClassName: 'tow-dark-map-tiles',
+                    maxNativeZoom: 19,
                 };
             case 'satellite':
                 return {
                     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-                    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+                    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                    tileClassName: '',
+                    maxNativeZoom: 18,
                 };
             case 'standard':
             default:
                 return {
                     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    tileClassName: '',
+                    maxNativeZoom: 19,
                 };
         }
     };
@@ -497,7 +513,7 @@ export default function MultiPropertyMapModal({ properties, onClose }) {
                         </div>
 
                         {/* Right Interactive Leaflet Map Panel */}
-                        <div className="flex-1 relative bg-slate-100 h-full">
+                        <div className={`flex-1 relative h-full ${baseMap === 'dark' ? 'bg-slate-900' : 'bg-slate-100'}`}>
                             {loading && markers.length === 0 ? (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-3 bg-slate-50/80 backdrop-blur z-[10]">
                                     <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
@@ -510,10 +526,20 @@ export default function MultiPropertyMapModal({ properties, onClose }) {
                                     </div>
                                 </div>
                             ) : (
-                                <MapContainer key={baseMap} center={initialCenter} zoom={10} style={{ height: '100%', width: '100%', outline: 'none' }}>
+                                <MapContainer
+                                    key={baseMap}
+                                    center={initialCenter}
+                                    zoom={10}
+                                    maxZoom={19}
+                                    className={baseMap === 'dark' ? 'tow-map-surface-dark' : ''}
+                                    style={{ height: '100%', width: '100%', outline: 'none' }}
+                                >
                                     <TileLayer
                                         attribution={tileDetails.attribution}
                                         url={tileDetails.url}
+                                        className={tileDetails.tileClassName || ''}
+                                        maxNativeZoom={tileDetails.maxNativeZoom || 19}
+                                        maxZoom={19}
                                     />
                                     
                                     {clustering ? (

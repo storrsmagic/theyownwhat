@@ -51,6 +51,7 @@ const STATE_NAMES = {
   CALIFORNIA: 'CA',
   MONTANA: 'MT',
   OHIO: 'OH',
+  GEORGIA: 'GA',
 };
 
 export const JURISDICTION_CONFIG = {
@@ -204,6 +205,12 @@ export const JURISDICTION_CONFIG = {
     includeLabel: 'Include properties outside Ohio',
     outsideLabel: 'outside Ohio',
   },
+  ATLANTA: {
+    key: 'ATLANTA',
+    localLabel: 'Metro Atlanta',
+    includeLabel: 'Include properties outside Georgia',
+    outsideLabel: 'outside Georgia',
+  },
 };
 
 export function getJurisdictionConfig(activeState = 'CT') {
@@ -267,6 +274,7 @@ export function getPropertyState(property) {
   if (source === 'NC' || source.includes('NORTH CAROLINA') || source.includes('NC_ONEMAP')) return 'NC';
   if (source === 'AR' || source.includes('ARKANSAS')) return 'AR';
   if (source === 'VA' || source.includes('VIRGINIA') || source.includes('VGIN') || source.includes('HRGEO')) return 'VA';
+  if (source === 'ATLANTA' || source === 'GA' || source.includes('GEORGIA') || source.includes('FULTON') || source.includes('DEKALB') || source.includes('GWINNETT') || source.includes('COBB') || source.includes('CLAYTON') || source.includes('FAYETTE')) return 'GA';
 
   const borough = normalizeText(property?.borough || property?.details?.borough);
   if (NYC_LOCALITIES.has(borough)) return 'NY';
@@ -342,6 +350,8 @@ export function isPropertyInActiveJurisdiction(property, activeState = 'CT') {
       return state === 'AR' || source === 'AR' || source.includes('ARKANSAS');
     case 'VA':
       return state === 'VA' || source === 'VA' || source.includes('VIRGINIA') || String(property?.bbl || '').startsWith('VA-');
+    case 'ATLANTA':
+      return state === 'GA' || source === 'ATLANTA' || String(property?.bbl || '').startsWith('GA-');
     case 'CT':
     default:
       return state === 'CT';
@@ -419,6 +429,7 @@ function getPropertyStateForJurisdiction(activeState) {
   if (activeState === 'NC') return 'NC';
   if (activeState === 'AR') return 'AR';
   if (activeState === 'VA') return 'VA';
+  if (activeState === 'ATLANTA') return 'GA';
   return 'CT';
 }
 

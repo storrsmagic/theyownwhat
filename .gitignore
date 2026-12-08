@@ -49,3 +49,9 @@ node_modules/
 .env2
 .env.*
 !.env.example
+
+# Local AI workspace state & ad-hoc scratch scripts (project-wide engineering rules live in AGENTS.md)
+.agent/
+.agents/
+.gemini/
+scratch/

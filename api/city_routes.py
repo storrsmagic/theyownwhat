@@ -46,6 +46,7 @@ VALID_CITIES = {
     "nyc", "dc", "baltimore", "boston", "detroit", "philadelphia",
     "chicago", "miami", "minneapolis", "nj",
     "ma", "fl", "ny", "il", "ca", "co", "vt", "wi", "nc", "ar", "va", "mt", "mn", "oh",
+    "atlanta",
 }
 RELIABLE_UNIT_CITIES = {"nyc", "baltimore", "philadelphia", "miami", "minneapolis", "nj", "fl", "ny", "ca", "mn"}
 # Python `re` pattern (\b word boundaries) exported for Python callers & battery checks;
@@ -702,6 +703,7 @@ def city_stats(city: str, force_refresh: bool = False):
             "mt": "Montana MSDI / DOR ORION Cadastral Parcels (All 56 Counties) + MT SOS",
             "mn": "Minnesota Unified Explorer (Hennepin, Ramsey, Dakota, Anoka & Olmsted/Rochester CAMA + Minneapolis Rental Licenses) + MN SOS",
             "oh": "Ohio County Auditor CAMA Parcels (Columbus/Franklin, Cleveland/Cuyahoga, Cincinnati/Hamilton & Toledo/Lucas) + OH SOS",
+            "atlanta": "Metro Atlanta 6-County Preview (Fulton, Gwinnett, Cobb, DeKalb, Clayton & Fayette GIS Parcels + GA SOS + DeKalb/Clayton Code + ARC Eviction Hotspots)",
         }
 
         result = {
@@ -1811,6 +1813,40 @@ def city_network_detail(city: str, network_key: str):
     """, (network_key,))
 
     if not nets:
+        # Resilient fallback: resolve pre-rebuild network_key or parent_brand / display_name slug
+        try:
+            q_clean = network_key.replace("-", " ").strip()
+            we_rows = _query(
+                """
+                SELECT display_name
+                FROM network_web_enrichment
+                WHERE jurisdiction = %s
+                  AND (network_key = %s OR UPPER(TRIM(COALESCE(parent_brand, ''))) = UPPER(TRIM(%s)) OR parent_brand ILIKE %s)
+                ORDER BY CASE WHEN network_key = %s THEN 0 ELSE 1 END, building_count DESC NULLS LAST
+                LIMIT 1
+                """,
+                (c, network_key, q_clean, f"%{q_clean}%", network_key),
+            )
+            target_disp = str(we_rows[0]["display_name"]).strip() if (we_rows and we_rows[0].get("display_name")) else q_clean
+            nets = _query(f"""
+                SELECT
+                    network_key, anchor_type, display_name,
+                    member_names, member_addresses,
+                    {oc_ids_expr},
+                    registration_ids, bbl_list,
+                    building_count, unit_count, borough_summary,
+                    connection_signals,
+                    updated_at
+                FROM {c}_networks
+                WHERE UPPER(TRIM(display_name)) = UPPER(TRIM(%s))
+                   OR member_names @> ARRAY[UPPER(TRIM(%s))]::text[]
+                ORDER BY building_count DESC NULLS LAST
+                LIMIT 1
+            """, (target_disp, target_disp))
+        except Exception:
+            nets = []
+
+    if not nets:
         refresh_snapshot = _city_refresh_snapshot(c)
         if refresh_snapshot["is_refreshing"]:
             raise HTTPException(
@@ -2177,8 +2213,26 @@ def city_network_detail(city: str, network_key: str):
     except Exception:
         web_merge_leads = []
 
+    has_dossier = False
+    try:
+        from api.dossier_service import check_has_grounded_dossier
+        conn_tmp = db_module.db_pool.getconn()
+        try:
+            with conn_tmp.cursor(cursor_factory=RealDictCursor) as cur_d:
+                has_dossier = check_has_grounded_dossier(
+                    cur_d,
+                    c,
+                    net["network_key"],
+                    [prof.get("parent_brand"), prof.get("operator_name"), net.get("display_name")],
+                )
+        finally:
+            db_module.db_pool.putconn(conn_tmp)
+    except Exception:
+        has_dossier = False
+
     return {
         "network_key":    net["network_key"],
+        "has_dossier":    has_dossier,
         "anchor_type":    net["anchor_type"],
         "display_name":   net["display_name"],
         "building_count": int(net["building_count"] or 0),
@@ -2805,6 +2859,7 @@ CITY_STATE_MAP = {
     "mt": "MT",
     "mn": "MN",
     "oh": "OH",
+    "atlanta": "GA",
 }
 
 

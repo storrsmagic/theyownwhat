@@ -629,14 +629,52 @@ def run_weekly_statewide_and_opencorporates_update():
     except Exception as e:
         logger.error("✘ OpenCorporates SFTP sync failed: %s", e)
 
-    # 2. Rotate 3 statewide GIS partitions per week across all 9 statewide datasets
+    # 2. Rotate statewide GIS partitions per week across all 10 statewide/regional datasets
+    #    PLUS proactively refresh ANY non-cohort statewide dataset (`vt`, `co`, `wi`, `ny`, `nc`,
+    #    `ar`, `fl`, `ma`, `va`, `atlanta`) whose nightly probe flagged `upstream_update_available = true`!
     cohorts = [
         [("states", ["vt", "co", "wi"])],
-        [("states", ["ny", "nc", "ar"])],
+        [("states", ["ny", "nc", "ar"]), ("atlanta", None)],
         [("states", ["fl"]), ("ma", None), ("va", None)],
     ]
     week_idx = datetime.now().isocalendar()[1] % len(cohorts)
-    for kind, payload in cohorts[week_idx]:
+    scheduled_steps = list(cohorts[week_idx])
+    already_queued_states = {
+        s for kind, payload in scheduled_steps if kind == "states" and payload for s in payload
+    }
+    already_queued_kinds = {kind for kind, _ in scheduled_steps}
+    try:
+        from updater.update_data import get_db_connection
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT UPPER(source_name) FROM data_source_status
+                    WHERE source_type = 'state_dataset'
+                      AND COALESCE((details->>'upstream_update_available')::boolean, false) = true
+                    """
+                )
+                fresher_states = [r[0].lower() for r in cur.fetchall()]
+        finally:
+            conn.close()
+        extra_statewide = [
+            s for s in fresher_states
+            if s in {"vt", "co", "wi", "ny", "nc", "ar", "fl"} and s not in already_queued_states
+        ]
+        if extra_statewide:
+            logger.info("Proactive freshness audit: adding out-of-cohort states with newer upstream data: %s", extra_statewide)
+            scheduled_steps.append(("states", extra_statewide))
+        if "ma" in fresher_states and "ma" not in already_queued_kinds:
+            scheduled_steps.append(("ma", None))
+        if "va" in fresher_states and "va" not in already_queued_kinds:
+            scheduled_steps.append(("va", None))
+        if "atlanta" in fresher_states and "atlanta" not in already_queued_kinds:
+            scheduled_steps.append(("atlanta", None))
+    except Exception as exc:
+        logger.warning("Proactive upstream_update_available check warning: %s", exc)
+
+    for kind, payload in scheduled_steps:
         try:
             if kind == "states" and payload:
                 cmd = [sys.executable, "states/ingest_statewide_parcels.py", "--states"] + payload
@@ -644,6 +682,8 @@ def run_weekly_statewide_and_opencorporates_update():
                 cmd = [sys.executable, "ma/ingest_massgis.py", "--full"]
             elif kind == "va":
                 cmd = [sys.executable, "states/ingest_va_parcels.py", "--refresh-gdb"]
+            elif kind == "atlanta":
+                cmd = [sys.executable, "states/ingest_metro_atlanta.py"]
             else:
                 continue
             logger.info("▶ Statewide cohort refresh (week_slot=%d): %s", week_idx, " ".join(cmd))
@@ -923,12 +963,14 @@ def run_weekly_federal_subsidies_and_syracuse_refresh():
     logger.info("=" * 80)
 
 
-def run_monthly_spot_county_parcels_and_geocodes_refresh():
-    """Monthly zero-GCP watermark-gated local refresher for ALL 17 Spot V2/V3/V4/V5 county
+def run_weekly_spot_county_parcels_and_geocodes_refresh():
+    """Weekly zero-GCP watermark-gated local refresher for ALL 17 Spot V2/V3/V4/V5 county
     parcel rolls (OH 8 counties, MN 8 counties, IL 3 collar counties, NY Rochester RPS),
-    Montana 56-county MSDI statewide parcels, and WGS84 geocoding backfills."""
+    Montana 56-county MSDI statewide parcels, and WGS84 geocoding backfills.
+    Fast (~15s) when watermarks are unchanged; automatically downloads & rebuilds any county
+    roll that published newer deeds/owners during the week without waiting for user feedback."""
     logger.info("=" * 80)
-    logger.info("Starting Monthly Local 17-County, Montana Statewide & WGS84 Geocode Refresh (Watermark-Gated)")
+    logger.info("Starting Weekly Local 17-County, Montana Statewide & WGS84 Geocode Refresh (Watermark-Gated)")
     logger.info("=" * 80)
     try:
         cmd = [
@@ -943,15 +985,19 @@ def run_monthly_spot_county_parcels_and_geocodes_refresh():
         ]
         res = run_source_only(cmd, check=False, timeout=NETWORK_REBUILD_TIMEOUT)
         if getattr(res, "returncode", 1) == 0:
-            logger.info("✓ Monthly local county/MT parcels & geocode refresh finished cleanly.")
+            logger.info("✓ Weekly local county/MT parcels & geocode refresh finished cleanly.")
         else:
             logger.warning(
-                "⚠ Monthly local county/MT parcels & geocode refresh exited with code %s.",
+                "⚠ Weekly local county/MT parcels & geocode refresh exited with code %s.",
                 getattr(res, "returncode", "unknown"),
             )
     except Exception as e:
-        logger.error("✘ Monthly local county/MT parcels & geocode refresh failed: %s", e)
+        logger.error("✘ Weekly local county/MT parcels & geocode refresh failed: %s", e)
     logger.info("=" * 80)
+
+
+# Backwards-compatible alias
+run_monthly_spot_county_parcels_and_geocodes_refresh = run_weekly_spot_county_parcels_and_geocodes_refresh
 
 
 def main():
@@ -983,7 +1029,7 @@ def main():
     schedule.every().sunday.at("00:00").do(run_weekly_nightly_updates)
     schedule.every().sunday.at("02:00").do(run_weekly_public_corporate_registries_refresh)
     schedule.every(30).days.at("01:00").do(run_monthly_other_updates)
-    schedule.every(30).days.at("02:30").do(run_monthly_spot_county_parcels_and_geocodes_refresh)
+    schedule.every().saturday.at("04:30").do(run_weekly_spot_county_parcels_and_geocodes_refresh)
     schedule.every().sunday.at("03:00").do(run_weekly_full_scan)
     schedule.every().sunday.at("05:00").do(run_weekly_other_cities_full_scan)
     schedule.every().sunday.at("06:00").do(run_weekly_app_audit)
@@ -1002,7 +1048,7 @@ def main():
     logger.info("  - Weekly OpenCorporates SFTP poll & 9-Statewide GIS rotation (VT/CO/WI/NY/NC/AR/FL/MA/VA): 1:30 AM Saturday")
     logger.info("  - Weekly Local Federal Subsidies/REAC (HUD LIHTC/MF Assisted/Insured/USDA 515) & Syracuse NY refresh (watermark-gated): 3:30 AM Saturday")
     logger.info("  - Weekly Direct Public Corporate Registries refresh (CT/DC/PA/NY/CO/FL + IRS 501c, watermark-gated): 2:00 AM Sunday")
-    logger.info("  - Monthly Local Spot County Parcel Rolls (OH/MN/IL) & WGS84 Geocode refresh (watermark-gated): 2:30 AM every 30 days")
+    logger.info("  - Weekly Local Spot 17-County Parcel Rolls (OH/MN/IL/Rochester), MT Statewide & WGS84 Geocode refresh (watermark-gated): 4:30 AM Saturday")
     logger.info("  - Rotating Jurisdiction Optimization Battery (Cycle 1 nightly -> Cycle 2+ weekly): 11:30 AM UTC daily [INDEPENDENT THREAD]")
     logger.info("  - Daily Server-Side Usage Analytics Email (salmunk@gmail.com): 8:00 AM daily [INDEPENDENT THREAD]")
     logger.info("  - Weekly update (Weekly/Nightly towns): 12:00 AM Sunday")

@@ -345,14 +345,34 @@ def ingest_contacts(conn, dry_run: bool = False, limit: int = 0) -> int:
         "businesscity,businessstate,businesszip"
     )
 
-    try:
-        # Clear existing contacts before re-ingest so we don't accumulate stale rows
-        if not dry_run:
-            logger.info("Clearing existing nyc_hpd_contacts …")
-            with conn.cursor() as cur:
-                cur.execute("DELETE FROM nyc_hpd_contacts;")
-            conn.commit()
+    rows_seen = 0
+    batch: list[tuple] = []
+    batch_size = 5_000
+    total_ins = 0
 
+    insert_sql = """
+        INSERT INTO nyc_hpd_contacts (
+            registration_id, contact_type,
+            corporation_name, corporation_name_norm,
+            first_name, last_name, full_name, full_name_norm,
+            business_address, business_city, business_state, business_zip
+        ) VALUES %s;
+    """
+
+    def flush(rows: list[tuple], db_conn) -> int:
+        if not rows or dry_run:
+            return len(rows)
+        with db_conn.cursor() as cur:
+            execute_values(cur, insert_sql, rows)
+        db_conn.commit()
+        return len(rows)
+
+    try:
+        # Stage all fetched HPD contacts first, then replace only native HPD rows
+        # (`source_tag IS NULL`) atomically so:
+        #   1) transient Socrata hiccups never wipe existing contacts, and
+        #   2) NY_DOS_ACTIVE_CORPS / OPENCORPORATES_BULK contact enrichments are preserved!
+        staged: list[tuple] = []
         for row in socrata_pages(HPD_CONTACTS_URL, where=where, select=select_fields, limit=limit):
             reg_id = safe_upper(row.get("registrationid"))
             if not reg_id:
@@ -373,7 +393,7 @@ def ingest_contacts(conn, dry_run: bool = False, limit: int = 0) -> int:
             parts  = [p for p in [house, street, apt] if p]
             addr   = " ".join(parts) or None
 
-            batch.append((
+            staged.append((
                 reg_id,
                 contact_type or None,
                 corp  or None,
@@ -389,11 +409,17 @@ def ingest_contacts(conn, dry_run: bool = False, limit: int = 0) -> int:
             ))
             rows_seen += 1
 
-            if len(batch) >= batch_size:
-                total_ins += flush(batch, conn)
-                batch = []
+        if not dry_run and staged:
+            logger.info("Replacing native nyc_hpd_contacts (preserving source_tag enrichments) …")
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM nyc_hpd_contacts WHERE source_tag IS NULL;")
+                for i in range(0, len(staged), batch_size):
+                    execute_values(cur, insert_sql, staged[i : i + batch_size])
+                    total_ins += len(staged[i : i + batch_size])
+            conn.commit()
+        else:
+            total_ins = len(staged)
 
-        total_ins += flush(batch, conn)
         logger.info(f"Contacts: {rows_seen:,} fetched, {total_ins:,} inserted (dry_run={dry_run})")
         update_ingest_status(conn, "NYC_HPD_CONTACTS", "success", f"{total_ins} records")
         return total_ins

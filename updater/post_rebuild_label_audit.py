@@ -64,9 +64,124 @@ logger = logging.getLogger("post-rebuild-label-audit")
 
 ALL_CITY_JURISDICTIONS: Tuple[str, ...] = (
     "ma", "ny", "nyc", "ca", "fl", "il", "mn", "nj", "dc",
-    "baltimore", "detroit", "philadelphia",
+    "baltimore", "detroit", "philadelphia", "atlanta",
     "co", "mt", "nc", "oh", "va", "vt", "wi", "ar",
 )
+
+UNFEATURED_JURISDICTIONS = frozenset({"ca"})
+
+_NOOP_CORP_TOKENS = frozenset({
+    "LLC", "L", "C", "INC", "INCORPORATED", "CORP", "CORPORATION",
+    "CO", "COMPANY", "COMPANIES", "LP", "P", "LLP", "LTD", "LIMITED",
+    "TRUST", "TR", "TRUS", "REV", "REVOCABLE", "LIVING", "LVG", "FAMILY",
+    "AMERICA", "US", "USA", "THE", "AND",
+})
+
+_BROKERAGE_BRANDS_RE = re.compile(
+    r"\b(COLDWELL\s+BANKER|COMPASS|KELLER\s+WILLIAMS|SOTHEBY|CENTURY\s*21|"
+    r"RE\s*/?\s*MAX|BERKSHIRE\s+HATHAWAY\s+HOMESERVICES|DOUGLAS\s+ELLIMAN|"
+    r"EXP\s+REALTY|CORCORAN|REDFIN|CBRE|JLL|CUSHMAN\s*&?\s*WAKEFIELD|MARCUS\s*&?\s*MILLICHAP)\b",
+    re.IGNORECASE,
+)
+
+
+def is_search_query_url(url: str) -> bool:
+    u = str(url or "").strip().lower()
+    if not u.startswith(("http://", "https://")):
+        return True
+    return bool(
+        re.match(r"^https?://(?:www\.)?(?:google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com)/search\b", u)
+    )
+
+
+def clean_primary_evidence_urls(urls: Optional[Sequence[Any]]) -> List[str]:
+    """Return deduplicated non-search-engine evidence URLs."""
+    out: List[str] = []
+    seen = set()
+    for raw in urls or ():
+        u = str(raw or "").strip()
+        if not u or is_search_query_url(u) or u in seen:
+            continue
+        seen.add(u)
+        out.append(u)
+    return out
+
+
+def format_evidence_url_label(url: str, idx: int = 1) -> str:
+    u = str(url or "").strip()
+    if "vertexaisearch.cloud.google.com/grounding-api-redirect/" in u:
+        return f"Google Search Grounded Source #{idx} (redirect)"
+    m = re.match(r"^https?://(?:www\.)?([^/?#]+)(/[^?#]*)?", u)
+    if not m:
+        return u[:80]
+    host = m.group(1)
+    path = (m.group(2) or "").rstrip("/")
+    if not path:
+        return host
+    short_path = path if len(path) <= 44 else (path[:41] + "…")
+    return f"{host}{short_path}"
+
+
+def _normalize_brand_tokens(name: Optional[str]) -> Tuple[str, Tuple[str, ...]]:
+    raw = re.sub(r"[^A-Z0-9]+", " ", str(name or "").upper()).strip()
+    if not raw:
+        return "", ()
+    raw = re.sub(r"\bLVG\b", "LIVING", raw)
+    raw = re.sub(r"\bTRUS\b", "TRUST", raw)
+    core = tuple(sorted(t for t in raw.split() if t not in _NOOP_CORP_TOKENS and len(t) > 1))
+    return re.sub(r"\s+", " ", raw), core
+
+
+def is_noop_label_change(
+    current_display_name: Optional[str],
+    current_operator_name: Optional[str],
+    suggested_operator_name: Optional[str],
+) -> bool:
+    """Return True when suggested_operator_name only changes casing, punctuation, word order, or legal suffixes."""
+    sug_raw, sug_core = _normalize_brand_tokens(suggested_operator_name)
+    if not sug_raw:
+        return True
+    for cur in (current_operator_name, current_display_name):
+        if not cur:
+            continue
+        cur_raw, cur_core = _normalize_brand_tokens(cur)
+        if not cur_raw:
+            continue
+        if cur_raw == sug_raw:
+            return True
+        if cur_core and cur_core == sug_core:
+            return True
+    return False
+
+
+def detect_candidate_cautions(cand: Dict[str, Any]) -> List[str]:
+    """Flag potential 3rd-party brokerage or fee-manager false positives for human attention."""
+    cautions: List[str] = []
+    sug = str(cand.get("suggested_operator_name") or "")
+    cur = str(cand.get("current_operator_name") or cand.get("current_display_name") or "")
+    rat = str(cand.get("rationale") or "")
+    snips = " ".join(str(s) for s in (cand.get("evidence_snippets") or []))
+    combined = f"{sug} {rat} {snips}"
+
+    if _BROKERAGE_BRANDS_RE.search(sug):
+        cautions.append(
+            f"Brokerage caution: '{sug}' is a real-estate brokerage. Verify it owns the parcels rather than employing the deed owner as an agent."
+        )
+    elif re.search(r"\b(PROPERTY\s+MANAGEMENT|MANAGEMENT\s+COMPANY|REALTY)\b", sug, re.IGNORECASE):
+        cur_looks_individual = not bool(
+            re.search(r"\b(LLC|L\.L\.C|INC|CORP|LP|L\.P|LTD|PARTNERS|HOLDINGS|PROPERTIES|INVESTMENTS|GROUP|FOUNDATION)\b", cur, re.IGNORECASE)
+        )
+        if cur_looks_individual:
+            cautions.append(
+                f"3rd-party manager caution: Current anchor '{cur}' looks like an individual/trust, while '{sug}' may be a fee property manager or listing brokerage on the mailing address."
+            )
+    if re.search(r"\b(associate\s+broker|salesperson\s+license|listing\s+agent)\b", combined, re.IGNORECASE) and not cautions:
+        cautions.append(
+            "Evidence mentions a real-estate broker/salesperson license — confirm common portfolio ownership before approving."
+        )
+    if str(cand.get("jurisdiction") or "").lower() in UNFEATURED_JURISDICTIONS:
+        cautions.append("Unfeatured staging jurisdiction (CA partial metro dataset — not currently shown on the main homepage).")
+    return cautions
 
 
 def ensure_representative_profile_tables(conn) -> None:
@@ -351,7 +466,7 @@ def _run_grounded_web_audit_for_network(
 
     NEVER sends private/user data. ALWAYS requires verifiable public URLs.
     """
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINI_KEY") or "").strip()
     if not api_key:
         return None
 
@@ -391,14 +506,19 @@ def _run_grounded_web_audit_for_network(
         "STRICT RULES:\n"
         "1. NEVER invent or guess. If public sources do not clearly confirm a parent operator, "
         "return `\"confident\": false`.\n"
-        "2. Every claim MUST be backed by at least one real public URL found in search.\n"
-        "3. Return ONLY valid JSON with keys:\n"
+        "2. Every claim MUST be backed by at least one real primary public URL (NEVER use `google.com/search` URLs).\n"
+        "3. NEVER propose a real-estate sales brokerage (e.g., Coldwell Banker, Compass, Keller Williams) or an "
+        "unrelated 3rd-party fee property manager when the deed owner is an individual or family trust, unless "
+        "public corporate filings prove the management firm's principals actually own the deed entities.\n"
+        "4. Do NOT propose mere Title-Case reformatting or dropping 'LLC'/'Inc'/'Trust' from the existing name — "
+        "only return `\"confident\": true` when public sources identify a meaningfully distinct parent brand or operator.\n"
+        "5. Return ONLY valid JSON with keys:\n"
         "   - confident (boolean)\n"
         "   - suggested_operator_name (string or null)\n"
         "   - suggested_representative_person (string or null)\n"
         "   - suggested_hq_address (string or null)\n"
         "   - rationale (concise 1-2 sentence explanation citing specific matched entities/properties)\n"
-        "   - evidence_urls (array of exact public URLs)\n"
+        "   - evidence_urls (array of exact primary public URLs — NO google.com/search links)\n"
         "   - evidence_snippets (array of short factual quotes/facts from those pages)\n\n"
         f"Public network record:\n{json.dumps(payload_summary, indent=2)}"
     )
@@ -435,12 +555,15 @@ def _run_grounded_web_audit_for_network(
         parsed = json.loads(m.group(0))
         if not parsed.get("confident") or not parsed.get("suggested_operator_name"):
             return None
-        urls = list(dict.fromkeys([u for u in (parsed.get("evidence_urls") or []) + grounding_urls if isinstance(u, str) and u.startswith("http")]))
+        urls = clean_primary_evidence_urls((parsed.get("evidence_urls") or []) + grounding_urls)
         if not urls:
-            # Strict epistemic policy: reject any external label candidate lacking verifiable public URLs
+            # Strict epistemic policy: reject any external label candidate lacking verifiable non-search public URLs
+            return None
+        sug_op = str(parsed["suggested_operator_name"]).strip()[:140]
+        if is_noop_label_change(row.get("display_name"), prof.get("operator_name"), sug_op):
             return None
         return {
-            "suggested_operator_name": str(parsed["suggested_operator_name"]).strip()[:140],
+            "suggested_operator_name": sug_op,
             "suggested_representative_person": (
                 str(parsed["suggested_representative_person"]).strip()[:120]
                 if parsed.get("suggested_representative_person")
@@ -506,7 +629,7 @@ def audit_jurisdiction_labels(
     _invalidate_city_network_caches(conn, city_l)
 
     web_queued = 0
-    if with_web_audit and os.environ.get("GEMINI_API_KEY"):
+    if with_web_audit and (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINI_KEY")):
         checked = 0
         for idx, r in enumerate(rows):
             if checked >= web_audit_max:
@@ -519,8 +642,8 @@ def audit_jurisdiction_labels(
                 cand = _run_grounded_web_audit_for_network(city_l, r, prof)
                 if not cand:
                     continue
-                # Skip queuing if external name already matches deterministic operator_name
-                if (prof.get("operator_name") or "").strip().upper() == cand["suggested_operator_name"].upper():
+                # Skip queuing if external name is a casing/suffix no-op against operator_name or display_name
+                if is_noop_label_change(r.get("display_name"), prof.get("operator_name"), cand["suggested_operator_name"]):
                     continue
                 with conn.cursor() as cur:
                     cur.execute(
@@ -602,12 +725,16 @@ def approve_candidate(conn, candidate_id: int) -> Dict[str, Any]:
         prior_row = cur.fetchone()
         prior_profile = dict(prior_row) if prior_row else None
 
-        urls = cand.get("evidence_urls") or []
-        primary_url = urls[0] if isinstance(urls, list) and urls else None
+        raw_urls = cand.get("evidence_urls") if isinstance(cand.get("evidence_urls"), list) else []
+        cleaned_urls = clean_primary_evidence_urls(raw_urls)
+        primary_url = cleaned_urls[0] if cleaned_urls else (raw_urls[0] if raw_urls else None)
         source_label = None
         if primary_url:
-            m = re.match(r"https?://(?:www\.)?([^/]+)", primary_url)
-            source_label = m.group(1) if m else primary_url
+            if "vertexaisearch.cloud.google.com/grounding-api-redirect/" in primary_url:
+                source_label = "Google Search Grounded Public Source"
+            else:
+                m = re.match(r"https?://(?:www\.)?([^/]+)", primary_url)
+                source_label = m.group(1) if m else primary_url
 
         cur.execute(
             """
@@ -713,12 +840,212 @@ def revert_candidate(conn, candidate_id: int, prior_profile: Optional[Dict[str, 
     return dict(cand)
 
 
-def fetch_pending_candidates(conn, limit: int = 40) -> List[Dict[str, Any]]:
-    """Fetch pending external-source label candidates enriched with current parcel counts."""
+def build_network_portfolio_url(
+    jurisdiction: str,
+    network_key: str,
+    display_name: Optional[str] = None,
+    base_url: str = "https://theyownwhat.net",
+) -> str:
+    jur = str(jurisdiction or "").strip().lower()
+    clean_base = str(base_url or "https://theyownwhat.net").strip().rstrip("/")
+    if jur == "ct":
+        target = str(display_name or network_key or "").strip()
+        return f"{clean_base}/ct?{urlencode({'network': target})}"
+    return f"{clean_base}/{jur}?{urlencode({'network': str(network_key or '').strip()})}"
+
+
+def enrich_candidates_with_live_network_facts(
+    conn,
+    rows: List[Dict[str, Any]],
+    *,
+    base_url: str = "https://theyownwhat.net",
+) -> List[Dict[str, Any]]:
+    """Attach live DB parcel/unit counts, sample deed LLCs, mailing addresses, primary URLs, and cautions."""
+    by_jur: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rows:
+        by_jur.setdefault(str(r.get("jurisdiction") or "").lower(), []).append(r)
+
+    for jur, jrows in by_jur.items():
+        keys = [str(r["network_key"]) for r in jrows if r.get("network_key") is not None]
+        if not keys:
+            continue
+        if jur == "ct" and _table_exists(conn, "networks"):
+            try:
+                int_keys = [int(k) for k in keys if k.isdigit()]
+                if int_keys:
+                    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                        cur.execute(
+                            """
+                            SELECT id::text AS network_key, primary_name, total_properties, business_count
+                            FROM networks
+                            WHERE id = ANY(%s)
+                            """,
+                            (int_keys,),
+                        )
+                        net_map = {x["network_key"]: dict(x) for x in cur.fetchall()}
+                    for r in jrows:
+                        info = net_map.get(str(r["network_key"]))
+                        if info:
+                            r["building_count"] = int(info.get("total_properties") or 0)
+                            if not r.get("entity_count") and info.get("business_count"):
+                                r["entity_count"] = int(info["business_count"])
+                            r["live_network_exists"] = True
+                        else:
+                            r["live_network_exists"] = False
+            except Exception:
+                pass
+        elif _table_exists(conn, f"{jur}_networks"):
+            try:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        f"""
+                        SELECT network_key, display_name, building_count, unit_count,
+                               member_names, member_addresses
+                        FROM {jur}_networks
+                        WHERE network_key = ANY(%s)
+                        """,
+                        (keys,),
+                    )
+                    net_map = {x["network_key"]: dict(x) for x in cur.fetchall()}
+                for r in jrows:
+                    info = net_map.get(str(r["network_key"]))
+                    if info:
+                        r["building_count"] = int(info.get("building_count") or 0)
+                        r["unit_count"] = int(info.get("unit_count") or 0)
+                        m_names = [str(m) for m in (info.get("member_names") or []) if m]
+                        m_addrs = [str(a) for a in (info.get("member_addresses") or []) if a]
+                        r["sample_member_names"] = m_names[:8]
+                        r["member_name_total"] = len(m_names)
+                        r["sample_member_addresses"] = m_addrs[:4]
+                        r["member_address_total"] = len(m_addrs)
+                        if not r.get("entity_count") and m_names:
+                            r["entity_count"] = len(m_names)
+                        r["live_network_exists"] = True
+                    else:
+                        r["live_network_exists"] = False
+            except Exception:
+                pass
+
+    for r in rows:
+        raw_urls = r.get("evidence_urls") if isinstance(r.get("evidence_urls"), list) else []
+        cleaned = clean_primary_evidence_urls(raw_urls)
+        r["primary_evidence_urls"] = [
+            {"url": u, "label": format_evidence_url_label(u, idx + 1)}
+            for idx, u in enumerate(cleaned)
+        ]
+        r["caution_flags"] = detect_candidate_cautions(r)
+        r["portfolio_url"] = build_network_portfolio_url(
+            str(r.get("jurisdiction") or ""),
+            str(r.get("network_key") or ""),
+            display_name=str(r.get("current_display_name") or r.get("current_operator_name") or ""),
+            base_url=base_url,
+        )
+    return rows
+
+
+def prune_invalid_pending_candidates(conn) -> Dict[str, int]:
+    """
+    Dismiss objectively invalid `pending_review` rows (NEVER auto-approves anything):
+      - `auto_skipped_noop`: casing, punctuation, word-order, or corporate-suffix-only rewrites
+      - `auto_skipped_no_primary_url`: zero primary URLs after stripping search-engine query links
+      - `superseded_stale_network`: `network_key` no longer exists in `{jur}_networks` after rebuild
+    """
     ensure_representative_profile_tables(conn)
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(
             """
+            SELECT id, jurisdiction, network_key, current_display_name,
+                   current_operator_name, suggested_operator_name, evidence_urls
+            FROM network_label_audit_candidates
+            WHERE status = 'pending_review'
+            """
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+
+    noop_ids: List[int] = []
+    no_url_ids: List[int] = []
+    remaining_by_jur: Dict[str, List[Dict[str, Any]]] = {}
+
+    for r in rows:
+        cid = int(r["id"])
+        raw_urls = r.get("evidence_urls") if isinstance(r.get("evidence_urls"), list) else []
+        if not clean_primary_evidence_urls(raw_urls):
+            no_url_ids.append(cid)
+            continue
+        if is_noop_label_change(
+            r.get("current_display_name"),
+            r.get("current_operator_name"),
+            r.get("suggested_operator_name"),
+        ):
+            noop_ids.append(cid)
+            continue
+        remaining_by_jur.setdefault(str(r.get("jurisdiction") or "").lower(), []).append(r)
+
+    stale_ids: List[int] = []
+    for jur, jrows in remaining_by_jur.items():
+        keys = [str(r["network_key"]) for r in jrows]
+        found = set()
+        if jur == "ct" and _table_exists(conn, "networks"):
+            int_keys = [int(k) for k in keys if k.isdigit()]
+            if int_keys:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT id::text FROM networks WHERE id = ANY(%s)", (int_keys,))
+                    found = {x[0] for x in cur.fetchall()}
+        elif _table_exists(conn, f"{jur}_networks"):
+            with conn.cursor() as cur:
+                cur.execute(f"SELECT network_key FROM {jur}_networks WHERE network_key = ANY(%s)", (keys,))
+                found = {x[0] for x in cur.fetchall()}
+        for r in jrows:
+            if str(r["network_key"]) not in found:
+                stale_ids.append(int(r["id"]))
+
+    with conn.cursor() as cur:
+        if noop_ids:
+            cur.execute(
+                "UPDATE network_label_audit_candidates SET status = 'auto_skipped_noop', updated_at = NOW() WHERE id = ANY(%s)",
+                (noop_ids,),
+            )
+        if no_url_ids:
+            cur.execute(
+                "UPDATE network_label_audit_candidates SET status = 'auto_skipped_no_primary_url', updated_at = NOW() WHERE id = ANY(%s)",
+                (no_url_ids,),
+            )
+        if stale_ids:
+            cur.execute(
+                "UPDATE network_label_audit_candidates SET status = 'superseded_stale_network', updated_at = NOW() WHERE id = ANY(%s)",
+                (stale_ids,),
+            )
+    conn.commit()
+    return {
+        "evaluated": len(rows),
+        "auto_skipped_noop": len(noop_ids),
+        "auto_skipped_no_primary_url": len(no_url_ids),
+        "superseded_stale_network": len(stale_ids),
+        "remaining_pending": len(rows) - len(noop_ids) - len(no_url_ids) - len(stale_ids),
+    }
+
+
+def fetch_pending_candidates(
+    conn,
+    limit: int = 40,
+    *,
+    offset: int = 0,
+    jurisdiction: Optional[str] = None,
+    base_url: str = "https://theyownwhat.net",
+) -> List[Dict[str, Any]]:
+    """Fetch pending external-source label candidates enriched with live DB facts & citations."""
+    ensure_representative_profile_tables(conn)
+    jur_filter = str(jurisdiction or "").strip().lower()
+    params: List[Any] = []
+    where_sql = "c.status = 'pending_review'"
+    if jur_filter and jur_filter != "all":
+        where_sql += " AND LOWER(c.jurisdiction) = %s"
+        params.append(jur_filter)
+    params.extend([int(limit), max(0, int(offset))])
+
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute(
+            f"""
             SELECT
                 c.id,
                 c.jurisdiction,
@@ -740,33 +1067,18 @@ def fetch_pending_candidates(conn, limit: int = 40) -> List[Dict[str, Any]]:
             LEFT JOIN network_representative_profiles rp
               ON rp.jurisdiction = c.jurisdiction
              AND rp.network_key = c.network_key
-            WHERE c.status = 'pending_review'
-            ORDER BY c.created_at DESC, c.id DESC
-            LIMIT %s
+            WHERE {where_sql}
+            ORDER BY
+                CASE WHEN LOWER(c.jurisdiction) = 'ca' THEN 1 ELSE 0 END ASC,
+                COALESCE(rp.business_count, 0) DESC,
+                c.created_at DESC,
+                c.id DESC
+            LIMIT %s OFFSET %s
             """,
-            (limit,),
+            tuple(params),
         )
         rows = [dict(r) for r in cur.fetchall()]
-    # Best-effort parcel count lookup per jurisdiction
-    by_jur: Dict[str, List[Dict[str, Any]]] = {}
-    for r in rows:
-        by_jur.setdefault(r["jurisdiction"], []).append(r)
-    for jur, jrows in by_jur.items():
-        if not _table_exists(conn, f"{jur}_networks"):
-            continue
-        keys = [r["network_key"] for r in jrows]
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(
-                    f"SELECT network_key, building_count FROM {jur}_networks WHERE network_key = ANY(%s)",
-                    (keys,),
-                )
-                counts = {x["network_key"]: int(x["building_count"] or 0) for x in cur.fetchall()}
-                for r in jrows:
-                    r["building_count"] = counts.get(r["network_key"])
-        except Exception:
-            pass
-    return rows
+    return enrich_candidates_with_live_network_facts(conn, rows, base_url=base_url)
 
 
 def build_label_audit_email_html(

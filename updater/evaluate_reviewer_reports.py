@@ -2262,6 +2262,44 @@ def rebuild_jurisdictions(jurisdictions: Sequence[str], *, run_audit: bool = Tru
     return results
 
 
+def _report_signals_stale_ownership(rep: Dict[str, Any], outcome: Dict[str, Any]) -> bool:
+    """True when the report says the loaded owner is outdated (recent sale / new owner)."""
+    evidence = outcome.get("evidence") if isinstance(outcome.get("evidence"), dict) else {}
+    cause = ((evidence or {}).get("root_cause_diagnosis") or {}).get("primary_cause")
+    if cause == "stale_deed_or_recent_sale":
+        return True
+    if str(rep.get("reason_code") or "").lower() == "stale_or_sold_property":
+        return True
+    return bool(_STALE_SALE_CLUE_RE.search(str(rep.get("explanation") or "")))
+
+
+def _attach_upstream_freshness_check(conn, rep: Dict[str, Any], outcome: Dict[str, Any], *, dry_run: bool = False) -> None:
+    """Ask the jurisdiction whether newer ownership data exists and, if so, start a
+    targeted refresh. Never merges seller and buyer; the refreshed roll + rebuild fixes it."""
+    try:
+        from api.source_freshness import check_upstream_freshness
+
+        fresh = check_upstream_freshness(
+            conn,
+            jurisdiction=normalize_jurisdiction(rep.get("jurisdiction") or "ct"),
+            owner_name=str(rep.get("target_value") or rep.get("network_name") or ""),
+            expected_new_owner=str(rep.get("related_target_value") or ""),
+            trigger_refresh=True,
+            dry_run=dry_run,
+        )
+    except Exception as exc:  # never block evaluation on upstream hiccups
+        logger.warning("Upstream freshness check failed for report #%s: %s", rep.get("id"), exc)
+        fresh = {"error": str(exc)[:300], "refresh": {"status": "failed", "message": str(exc)[:200]}}
+    evidence = outcome.setdefault("evidence", {})
+    if isinstance(evidence, dict):
+        evidence["source_freshness"] = fresh
+    refresh = fresh.get("refresh") or {}
+    outcome["rationale"] = (
+        f"{outcome.get('rationale', '')} Upstream freshness check: {refresh.get('status', 'unknown')} — "
+        f"{refresh.get('message', '')}"
+    ).strip()
+
+
 def process_pending_reports(
     conn,
     *,
@@ -2361,6 +2399,8 @@ def process_pending_reports(
                 counts["rejected"] += 1
             else:
                 counts["needs_review"] += 1
+            if _report_signals_stale_ownership(rep, outcome):
+                _attach_upstream_freshness_check(conn, rep, outcome, dry_run=dry_run)
             if not dry_run:
                 with conn.cursor() as cur:
                     cur.execute(

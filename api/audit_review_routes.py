@@ -322,7 +322,13 @@ def _persist_db_decision_best_effort(
         logger.debug("Optional audit_review_decisions DB log skipped: %s", exc)
 
 
-def _fetch_label_candidate_context(item_key: str) -> Optional[Dict[str, Any]]:
+def _fetch_label_candidate_context(
+    item_key: str,
+    *,
+    limit: int = 25,
+    offset: int = 0,
+    jurisdiction: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     """Load live external-source label candidate details from PostgreSQL when `item_key` starts with `label-candidate:`."""
     clean = str(item_key or "").strip()
     if not clean.startswith("label-candidate:"):
@@ -334,16 +340,46 @@ def _fetch_label_candidate_context(item_key: str) -> Optional[Dict[str, Any]]:
     try:
         import psycopg2
         from psycopg2.extras import RealDictCursor
-        from updater.post_rebuild_label_audit import ensure_representative_profile_tables, fetch_pending_candidates
+        from updater.post_rebuild_label_audit import (
+            enrich_candidates_with_live_network_facts,
+            ensure_representative_profile_tables,
+            fetch_pending_candidates,
+        )
 
         conn = psycopg2.connect(db_url, connect_timeout=4)
         try:
             ensure_representative_profile_tables(conn)
             if suffix == "approve-all":
-                pending = fetch_pending_candidates(conn, limit=50)
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        """
+                        SELECT LOWER(jurisdiction) AS jur, COUNT(*)::int AS cnt
+                        FROM network_label_audit_candidates
+                        WHERE status = 'pending_review'
+                        GROUP BY LOWER(jurisdiction)
+                        ORDER BY CASE WHEN LOWER(jurisdiction) = 'ca' THEN 1 ELSE 0 END ASC, cnt DESC, jur ASC
+                        """
+                    )
+                    by_jur = [dict(r) for r in cur.fetchall()]
+                total_all = sum(int(r["cnt"]) for r in by_jur)
+                jur_clean = str(jurisdiction or "").strip().lower()
+                filtered_total = (
+                    sum(int(r["cnt"]) for r in by_jur if r["jur"] == jur_clean)
+                    if jur_clean and jur_clean != "all"
+                    else total_all
+                )
+                pending = fetch_pending_candidates(
+                    conn,
+                    limit=limit,
+                    offset=offset,
+                    jurisdiction=jur_clean or None,
+                )
                 return {
                     "mode": "approve-all",
                     "count": len(pending),
+                    "totalPending": total_all,
+                    "filteredTotal": filtered_total,
+                    "byJurisdiction": by_jur,
                     "candidates": pending,
                 }
             cid = int(suffix)
@@ -351,7 +387,8 @@ def _fetch_label_candidate_context(item_key: str) -> Optional[Dict[str, Any]]:
                 cur.execute(
                     """
                     SELECT c.*, rp.primary_hq_address AS current_hq_address,
-                           rp.representative_human_name AS current_representative_person
+                           rp.representative_human_name AS current_representative_person,
+                           rp.business_count AS entity_count
                     FROM network_label_audit_candidates c
                     LEFT JOIN network_representative_profiles rp
                       ON rp.jurisdiction = c.jurisdiction AND rp.network_key = c.network_key
@@ -360,7 +397,10 @@ def _fetch_label_candidate_context(item_key: str) -> Optional[Dict[str, Any]]:
                     (cid,),
                 )
                 row = cur.fetchone()
-                return {"mode": "single", "candidate": dict(row)} if row else None
+                if not row:
+                    return None
+                enriched = enrich_candidates_with_live_network_facts(conn, [dict(row)])
+                return {"mode": "single", "candidate": enriched[0]}
         finally:
             conn.close()
     except Exception as exc:
@@ -415,7 +455,35 @@ def _execute_label_candidate_decision(
             }
 
         suffix = clean.split(":", 1)[1].strip()
+        batch_ids: Optional[List[int]] = None
+        if suffix.startswith("batch:"):
+            raw_ids = [tok.strip() for tok in suffix.split(":", 1)[1].split(",") if tok.strip()]
+            parsed_ids: List[int] = []
+            seen_ids = set()
+            for tok in raw_ids:
+                if not tok.isdigit():
+                    raise HTTPException(status_code=400, detail=f"Invalid batch candidate ID '{tok}'.")
+                cid_int = int(tok)
+                if cid_int not in seen_ids:
+                    seen_ids.add(cid_int)
+                    parsed_ids.append(cid_int)
+            if not parsed_ids:
+                raise HTTPException(status_code=400, detail="No candidate IDs provided in batch request.")
+            if len(parsed_ids) > 200:
+                raise HTTPException(status_code=400, detail="Batch size cannot exceed 200 candidates per request.")
+            batch_ids = parsed_ids
+
         if clean_dec == "approve":
+            if batch_ids is not None:
+                undo_items = []
+                for cid_int in batch_ids:
+                    res = approve_candidate(conn, cid_int)
+                    undo_items.append({"id": cid_int, "prior_profile": res.get("prior_profile")})
+                return {
+                    "summary": f"Approved and published {len(undo_items)} selected network label(s) to live cards (caches invalidated).",
+                    "appliedIds": [x["id"] for x in undo_items],
+                    "undoDescriptor": {"type": "label_candidates", "items": undo_items} if undo_items else None,
+                }
             if suffix == "approve-all":
                 pending = fetch_pending_candidates(conn, limit=100)
                 undo_items = []
@@ -444,8 +512,18 @@ def _execute_label_candidate_decision(
             }
 
         if clean_dec == "reject":
+            if batch_ids is not None:
+                undo_items = []
+                for cid_int in batch_ids:
+                    reject_candidate(conn, cid_int)
+                    undo_items.append({"id": cid_int, "prior_profile": None})
+                return {
+                    "summary": f"Declined {len(undo_items)} selected network label candidate(s) — keeping deterministic registry labels.",
+                    "appliedIds": [x["id"] for x in undo_items],
+                    "undoDescriptor": {"type": "label_candidates", "items": undo_items} if undo_items else None,
+                }
             if suffix == "approve-all":
-                raise HTTPException(status_code=400, detail="Decline candidates individually rather than via approve-all.")
+                raise HTTPException(status_code=400, detail="Decline candidates via batch selection or individually rather than approve-all.")
             cid = int(suffix)
             res = reject_candidate(conn, cid)
             return {
@@ -886,22 +964,48 @@ def render_quick_decision_page(
                 f"[{jur_up}] {cand.get('current_operator_name') or cand.get('current_display_name')} "
                 f"→ {cand.get('suggested_operator_name')}"
             )
-        urls = cand.get("evidence_urls") if isinstance(cand.get("evidence_urls"), list) else []
+        p_urls = cand.get("primary_evidence_urls") or [
+            {"url": str(u), "label": str(u)}
+            for u in (cand.get("evidence_urls") if isinstance(cand.get("evidence_urls"), list) else [])
+        ]
         snips = cand.get("evidence_snippets") if isinstance(cand.get("evidence_snippets"), list) else []
+        cautions = cand.get("caution_flags") if isinstance(cand.get("caution_flags"), list) else []
+        members = cand.get("sample_member_names") if isinstance(cand.get("sample_member_names"), list) else []
+        addrs = cand.get("sample_member_addresses") if isinstance(cand.get("sample_member_addresses"), list) else []
+        port_url = str(cand.get("portfolio_url") or "")
+        b_cnt = cand.get("building_count")
+        u_cnt = cand.get("unit_count")
+        e_cnt = cand.get("entity_count")
+        scale_parts = []
+        if b_cnt:
+            scale_parts.append(f"{int(b_cnt):,} parcels")
+        if u_cnt:
+            scale_parts.append(f"{int(u_cnt):,} units")
+        if e_cnt:
+            scale_parts.append(f"{int(e_cnt):,} deed entities")
+        scale_line = " · ".join(scale_parts)
+
         url_lis = "".join(
-            f'<li><a href="{html.escape(str(u))}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;word-break:break-all;">{html.escape(str(u))}</a></li>'
-            for u in urls[:6]
+            f'<li><a href="{html.escape(str(item.get("url")))}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;word-break:break-all;">{html.escape(str(item.get("label") or item.get("url")))}</a></li>'
+            for item in p_urls[:6]
         )
-        snip_lis = "".join(f'<li>&ldquo;{html.escape(str(s))}&rdquo;</li>' for s in snips[:4])
+        snip_lis = "".join(f'<li>&ldquo;{html.escape(str(s))}&rdquo;</li>' for s in snips[:5])
+        caution_lis = "".join(f'<li>{html.escape(str(w))}</li>' for w in cautions)
+        member_line = ", ".join(html.escape(str(m)) for m in members[:6])
+        addr_line = " · ".join(html.escape(str(a)) for a in addrs[:3])
         details_html = f"""
         <section class="context-card" aria-label="Representative label candidate details">
-          <p style="margin:0 0 0.4rem;"><strong>Current card label:</strong> {html.escape(str(cand.get('current_operator_name') or cand.get('current_display_name') or '—'))}</p>
+          {f'<div style="background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);padding:0.55rem 0.75rem;border-radius:8px;margin-bottom:0.65rem;font-size:0.86rem;"><strong>⚠ Review Caution:</strong><ul style="margin:0.25rem 0 0;padding-left:1.1rem;">{caution_lis}</ul></div>' if caution_lis else ''}
+          <p style="margin:0 0 0.4rem;"><strong>Current card label:</strong> {html.escape(str(cand.get('current_operator_name') or cand.get('current_display_name') or '—'))} {f'<span style="color:var(--muted);font-size:0.86rem;">({html.escape(scale_line)})</span>' if scale_line else ''}</p>
+          {f'<p style="margin:0 0 0.4rem;font-size:0.86rem;color:var(--muted);"><strong>Sample deed entities in DB:</strong> {member_line}</p>' if member_line else ''}
+          {f'<p style="margin:0 0 0.4rem;font-size:0.86rem;color:var(--muted);"><strong>Tax-bill mailing addresses in DB:</strong> {addr_line}</p>' if addr_line else ''}
+          {f'<p style="margin:0 0 0.55rem;"><a href="{html.escape(port_url)}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;font-weight:700;font-size:0.88rem;">Inspect Live Portfolio on They Own WHAT?? &nearr;</a></p>' if port_url else ''}
           <p style="margin:0 0 0.4rem;"><strong>Proposed verified label:</strong> <span style="color:#34d399;font-weight:800;">{html.escape(str(cand.get('suggested_operator_name') or '—'))}</span></p>
           {f'<p style="margin:0 0 0.4rem;"><strong>Proposed representative person:</strong> {html.escape(str(cand.get("suggested_representative_person")))}</p>' if cand.get("suggested_representative_person") else ''}
           {f'<p style="margin:0 0 0.4rem;"><strong>Proposed HQ:</strong> {html.escape(str(cand.get("suggested_hq_address")))}</p>' if cand.get("suggested_hq_address") else ''}
-          {f'<p style="margin:0.5rem 0;"><strong>Evidence rationale:</strong> {html.escape(str(cand.get("rationale")))}</p>' if cand.get("rationale") else ''}
-          {f'<p style="margin:0.5rem 0 0.25rem;"><strong>Verified Public Sources:</strong></p><ul style="margin:0 0 0.5rem;padding-left:1.2rem;">{url_lis}</ul>' if url_lis else ''}
-          {f'<p style="margin:0.5rem 0 0.25rem;"><strong>Quoted Evidence:</strong></p><ul style="margin:0;padding-left:1.2rem;">{snip_lis}</ul>' if snip_lis else ''}
+          {f'<p style="margin:0.5rem 0;"><strong>Why proposed (rationale):</strong> {html.escape(str(cand.get("rationale")))}</p>' if cand.get("rationale") else ''}
+          {f'<p style="margin:0.5rem 0 0.25rem;"><strong>Quoted Evidence Snippets:</strong></p><ul style="margin:0 0 0.5rem;padding-left:1.2rem;">{snip_lis}</ul>' if snip_lis else ''}
+          {f'<p style="margin:0.5rem 0 0.25rem;"><strong>Verified Public Sources:</strong></p><ul style="margin:0;padding-left:1.2rem;">{url_lis}</ul>' if url_lis else ''}
           <p style="margin:0.5rem 0 0;font-size:0.82rem;color:var(--muted);">Current status: <strong>{html.escape(str(cand.get('status') or 'pending_review'))}</strong></p>
         </section>"""
     elif label_ctx and label_ctx.get("mode") == "approve-all":
@@ -1218,6 +1322,7 @@ async def act_on_review_decision(request: Request) -> Response:
             "ok": True,
             "decision": decision,
             "summary": label_result["summary"],
+            "appliedIds": label_result.get("appliedIds"),
             "undoDescriptor": label_result.get("undoDescriptor"),
         }
     else:
@@ -1249,53 +1354,523 @@ async def act_on_review_decision(request: Request) -> Response:
     return _with_security_headers(HTMLResponse(status_code=200, content=done_html))
 
 
+QUEUE_JS = """(function () {
+  'use strict';
+  const root = document.getElementById('queue-root');
+  if (!root) return;
+  const queueToken = root.getAttribute('data-token') || '';
+  const undoByCard = new Map();
+  let lastBatchUndo = null;
+  let lastBatchCardIds = [];
+  let lastClickedCheckbox = null;
+
+  const batchApproveBtn = document.getElementById('batch-approve-btn');
+  const batchRejectBtn = document.getElementById('batch-reject-btn');
+  const batchUndoBtn = document.getElementById('batch-undo-btn');
+  const batchCountEl = document.getElementById('batch-selected-count');
+  const batchStatusEl = document.getElementById('batch-status');
+
+  function setCardStatus(card, kind, msg) {
+    const el = card.querySelector('.cand-status');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'cand-status status-' + kind;
+    el.textContent = msg;
+  }
+
+  function setBatchStatus(kind, msg) {
+    if (!batchStatusEl) return;
+    if (!msg) {
+      batchStatusEl.hidden = true;
+      return;
+    }
+    batchStatusEl.hidden = false;
+    batchStatusEl.className = 'cand-status status-' + kind;
+    batchStatusEl.textContent = msg;
+  }
+
+  function getEligibleCheckboxes() {
+    return Array.from(root.querySelectorAll('input.cand-select')).filter((cb) => {
+      const card = cb.closest('.cand-card');
+      return card && !card.classList.contains('is-approved') && !card.classList.contains('is-rejected');
+    });
+  }
+
+  function getSelectedCheckboxes() {
+    return getEligibleCheckboxes().filter((cb) => cb.checked);
+  }
+
+  function syncSelectionUi() {
+    const selected = getSelectedCheckboxes();
+    const n = selected.length;
+    if (batchCountEl) batchCountEl.textContent = String(n);
+    if (batchApproveBtn) {
+      batchApproveBtn.disabled = n === 0;
+      batchApproveBtn.textContent = n > 0 ? ('✓ Approve Selected (' + n + ')') : '✓ Approve Selected';
+    }
+    if (batchRejectBtn) {
+      batchRejectBtn.disabled = n === 0;
+      batchRejectBtn.textContent = n > 0 ? ('✕ Decline Selected (' + n + ')') : '✕ Decline Selected';
+    }
+    root.querySelectorAll('.cand-card').forEach((card) => {
+      const cb = card.querySelector('input.cand-select');
+      card.classList.toggle('is-selected', Boolean(cb && cb.checked));
+    });
+  }
+
+  document.addEventListener('click', async function (e) {
+    const cb = e.target.closest('input.cand-select');
+    if (cb) {
+      if (e.shiftKey && lastClickedCheckbox && lastClickedCheckbox !== cb) {
+        const all = getEligibleCheckboxes();
+        const i1 = all.indexOf(lastClickedCheckbox);
+        const i2 = all.indexOf(cb);
+        if (i1 !== -1 && i2 !== -1) {
+          const lo = Math.min(i1, i2);
+          const hi = Math.max(i1, i2);
+          for (let i = lo; i <= hi; i += 1) {
+            all[i].checked = cb.checked;
+          }
+        }
+      }
+      lastClickedCheckbox = cb;
+      syncSelectionUi();
+      return;
+    }
+
+    const selBtn = e.target.closest('button[data-select-mode]');
+    if (selBtn) {
+      const mode = selBtn.getAttribute('data-select-mode');
+      getEligibleCheckboxes().forEach((box) => {
+        const card = box.closest('.cand-card');
+        if (mode === 'all') {
+          box.checked = true;
+        } else if (mode === 'unflagged') {
+          box.checked = card && card.getAttribute('data-has-caution') !== '1';
+        } else {
+          box.checked = false;
+        }
+      });
+      syncSelectionUi();
+      return;
+    }
+
+    const batchBtn = e.target.closest('button[data-batch-action]');
+    if (batchBtn) {
+      const bAction = batchBtn.getAttribute('data-batch-action');
+      if (bAction === 'undo') {
+        if (!lastBatchUndo) return;
+        batchBtn.disabled = true;
+        setBatchStatus('warn', 'Reverting last batch decision…');
+        try {
+          const res = await fetch('/api/audit-review/act', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              token: queueToken,
+              item_key: 'label-candidate:batch:' + lastBatchCardIds.join(','),
+              title: 'Undo Batch Representative Label Decision',
+              domain: 'Representative Label Audit',
+              decision: 'undo',
+              undo_descriptor: lastBatchUndo,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            batchBtn.disabled = false;
+            setBatchStatus('err', data.detail || 'Could not undo batch decision.');
+            return;
+          }
+          lastBatchCardIds.forEach((cid) => {
+            const card = document.getElementById('cand-' + cid);
+            if (!card) return;
+            card.classList.remove('is-approved', 'is-rejected');
+            card.querySelectorAll('button[data-cand-action="approve"], button[data-cand-action="reject"]').forEach((b) => { b.disabled = false; });
+            const cbEl = card.querySelector('input.cand-select');
+            if (cbEl) cbEl.disabled = false;
+            setCardStatus(card, 'ok', 'Reverted back to pending review.');
+          });
+          lastBatchUndo = null;
+          lastBatchCardIds = [];
+          batchBtn.hidden = true;
+          batchBtn.disabled = false;
+          setBatchStatus('ok', data.summary || 'Reverted batch decision.');
+          syncSelectionUi();
+        } catch (err) {
+          batchBtn.disabled = false;
+          setBatchStatus('err', 'Network error while reverting batch decision.');
+        }
+        return;
+      }
+
+      const selected = getSelectedCheckboxes();
+      if (!selected.length) return;
+      const ids = selected.map((box) => box.value);
+      if (batchApproveBtn) batchApproveBtn.disabled = true;
+      if (batchRejectBtn) batchRejectBtn.disabled = true;
+      setBatchStatus('warn', (bAction === 'approve' ? 'Approving ' : 'Declining ') + ids.length + ' selected candidate(s)…');
+      try {
+        const res = await fetch('/api/audit-review/act', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            token: queueToken,
+            item_key: 'label-candidate:batch:' + ids.join(','),
+            title: (bAction === 'approve' ? 'Batch Approve ' : 'Batch Decline ') + ids.length + ' Representative Labels',
+            domain: 'Representative Label Audit',
+            decision: bAction,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setBatchStatus('err', data.detail || ('Batch request failed (HTTP ' + res.status + ')'));
+          syncSelectionUi();
+          return;
+        }
+        ids.forEach((cid) => {
+          const card = document.getElementById('cand-' + cid);
+          if (!card) return;
+          const cbEl = card.querySelector('input.cand-select');
+          if (cbEl) {
+            cbEl.checked = false;
+            cbEl.disabled = true;
+          }
+          card.querySelectorAll('button[data-cand-action="approve"], button[data-cand-action="reject"]').forEach((b) => { b.disabled = true; });
+          card.classList.remove('is-approved', 'is-rejected', 'is-selected');
+          card.classList.add(bAction === 'approve' ? 'is-approved' : 'is-rejected');
+          setCardStatus(card, bAction === 'approve' ? 'ok' : 'warn', bAction === 'approve' ? '✓ Approved in batch.' : '✕ Declined in batch.');
+        });
+        if (data.undoDescriptor && batchUndoBtn) {
+          lastBatchUndo = data.undoDescriptor;
+          lastBatchCardIds = ids;
+          batchUndoBtn.hidden = false;
+          batchUndoBtn.disabled = false;
+          batchUndoBtn.textContent = '↺ Undo Batch (' + ids.length + ')';
+        }
+        setBatchStatus(bAction === 'approve' ? 'ok' : 'warn', data.summary || 'Batch decision saved.');
+        syncSelectionUi();
+      } catch (err) {
+        setBatchStatus('err', 'Network error while saving batch decision.');
+        syncSelectionUi();
+      }
+      return;
+    }
+
+    const btn = e.target.closest('button[data-cand-action]');
+    if (!btn) return;
+    const card = btn.closest('.cand-card');
+    if (!card) return;
+    const action = btn.getAttribute('data-cand-action');
+    const itemKey = card.getAttribute('data-item-key') || '';
+    const title = card.getAttribute('data-title') || '';
+    const jur = card.getAttribute('data-jur') || '';
+    const actionBtns = card.querySelectorAll('button[data-cand-action="approve"], button[data-cand-action="reject"]');
+    const undoBtn = card.querySelector('button[data-cand-action="undo"]');
+    const cardCb = card.querySelector('input.cand-select');
+
+    if (action === 'undo') {
+      const desc = undoByCard.get(itemKey);
+      if (!desc) return;
+      undoBtn.disabled = true;
+      setCardStatus(card, 'warn', 'Reverting decision…');
+      try {
+        const res = await fetch('/api/audit-review/act', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            token: queueToken,
+            item_key: itemKey,
+            title: title,
+            domain: 'Representative Label Audit',
+            jurisdiction: jur,
+            decision: 'undo',
+            undo_descriptor: desc,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          undoBtn.disabled = false;
+          setCardStatus(card, 'err', data.detail || 'Could not undo decision.');
+          return;
+        }
+        undoByCard.delete(itemKey);
+        undoBtn.hidden = true;
+        undoBtn.disabled = false;
+        actionBtns.forEach((b) => { b.disabled = false; });
+        if (cardCb) cardCb.disabled = false;
+        card.classList.remove('is-approved', 'is-rejected');
+        setCardStatus(card, 'ok', data.summary || 'Reverted back to pending review.');
+        syncSelectionUi();
+      } catch (err) {
+        undoBtn.disabled = false;
+        setCardStatus(card, 'err', 'Network error while reverting decision.');
+      }
+      return;
+    }
+
+    actionBtns.forEach((b) => { b.disabled = true; });
+    if (cardCb) {
+      cardCb.checked = false;
+      cardCb.disabled = true;
+    }
+    syncSelectionUi();
+    setCardStatus(card, 'warn', action === 'approve' ? 'Applying verified label…' : 'Declining candidate…');
+    try {
+      const res = await fetch('/api/audit-review/act', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          token: queueToken,
+          item_key: itemKey,
+          title: title,
+          domain: 'Representative Label Audit',
+          jurisdiction: jur,
+          decision: action,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        actionBtns.forEach((b) => { b.disabled = false; });
+        if (cardCb) cardCb.disabled = false;
+        setCardStatus(card, 'err', data.detail || ('Request failed (HTTP ' + res.status + ')'));
+        return;
+      }
+      if (data.undoDescriptor && undoBtn) {
+        undoByCard.set(itemKey, data.undoDescriptor);
+        undoBtn.hidden = false;
+      }
+      card.classList.remove('is-approved', 'is-rejected');
+      card.classList.add(action === 'approve' ? 'is-approved' : 'is-rejected');
+      setCardStatus(card, action === 'approve' ? 'ok' : 'warn', data.summary || 'Saved.');
+    } catch (err) {
+      actionBtns.forEach((b) => { b.disabled = false; });
+      if (cardCb) cardCb.disabled = false;
+      setCardStatus(card, 'err', 'Network error while saving decision.');
+    }
+  });
+})();
+"""
+
+
+@router.get("/queue.js")
+def serve_queue_js() -> Response:
+    resp = Response(content=QUEUE_JS, media_type="application/javascript; charset=utf-8")
+    return _with_security_headers(resp)
+
+
 @router.get("/queue")
-def get_review_queue(request: Request, token: str = "") -> Response:
-    authorized, _, err = _authorize_request(request, token, expected_item_key=None)
+def get_review_queue(
+    request: Request,
+    token: str = "",
+    jurisdiction: str = "",
+    limit: int = 25,
+    offset: int = 0,
+) -> Response:
+    authorized, reviewer, err = _authorize_request(request, token, expected_item_key=None)
     if not authorized:
         return _with_security_headers(JSONResponse(status_code=403, content={"ok": False, "detail": err}))
 
+    page_limit = max(5, min(100, int(limit or 25)))
+    page_offset = max(0, int(offset or 0))
+    jur_filter = str(jurisdiction or "").strip().lower()
+
     state = load_review_state()
-    pending_label_ctx = _fetch_label_candidate_context("label-candidate:approve-all")
-    pending_labels = (pending_label_ctx or {}).get("candidates") or []
+    pending_label_ctx = _fetch_label_candidate_context(
+        "label-candidate:approve-all",
+        limit=page_limit,
+        offset=page_offset,
+        jurisdiction=jur_filter or None,
+    ) or {}
+    pending_labels = pending_label_ctx.get("candidates") or []
+    total_pending = int(pending_label_ctx.get("totalPending") or len(pending_labels))
+    filtered_total = int(pending_label_ctx.get("filteredTotal") or len(pending_labels))
+    by_jur = pending_label_ctx.get("byJurisdiction") or []
+
     accept = (request.headers.get("accept") or "").lower()
     if "text/html" not in accept:
         return _with_security_headers(
-            JSONResponse(status_code=200, content={"ok": True, **state, "pendingLabelCandidates": pending_labels})
+            JSONResponse(
+                status_code=200,
+                content={
+                    "ok": True,
+                    **state,
+                    "totalPendingLabelCandidates": total_pending,
+                    "filteredPendingLabelCandidates": filtered_total,
+                    "pendingByJurisdiction": by_jur,
+                    "pendingLabelCandidates": pending_labels,
+                },
+            )
         )
 
+    effective_token = token or sign_review_token("*", reviewer=reviewer)
+
+    def _queue_link(jur_val: str, off_val: int) -> str:
+        q: Dict[str, Any] = {"limit": page_limit, "offset": max(0, off_val)}
+        if token:
+            q["token"] = token
+        if jur_val:
+            q["jurisdiction"] = jur_val
+        return f"/api/audit-review/queue?{urlencode(q)}"
+
+    pill_links = [
+        f'<a class="jur-pill {"active" if not jur_filter or jur_filter == "all" else ""}" '
+        f'href="{html.escape(_queue_link("", 0))}">All ({total_pending:,})</a>'
+    ]
+    for jrow in by_jur:
+        j_code = str(jrow.get("jur") or "").lower()
+        j_cnt = int(jrow.get("cnt") or 0)
+        is_act = "active" if jur_filter == j_code else ""
+        pill_links.append(
+            f'<a class="jur-pill {is_act}" href="{html.escape(_queue_link(j_code, 0))}">'
+            f'{html.escape(j_code.upper())} ({j_cnt:,})</a>'
+        )
+    jur_pills_html = "".join(pill_links)
+
     pending_label_items = []
-    for c in pending_labels[:30]:
+    for c in pending_labels:
         jur_up = str(c.get("jurisdiction") or "").upper()
-        cur_nm = str(c.get("current_operator_name") or c.get("current_display_name") or "")
+        cur_nm = str(c.get("current_operator_name") or c.get("current_display_name") or "Unlabeled")
+        cur_disp = str(c.get("current_display_name") or "")
+        cur_person = str(c.get("current_representative_person") or "")
+        cur_hq = str(c.get("current_hq_address") or "")
         sug_nm = str(c.get("suggested_operator_name") or "")
+        sug_person = str(c.get("suggested_representative_person") or "")
+        sug_hq = str(c.get("suggested_hq_address") or "")
+        rationale = str(c.get("rationale") or "")
+        snippets = c.get("evidence_snippets") if isinstance(c.get("evidence_snippets"), list) else []
+        p_urls = c.get("primary_evidence_urls") if isinstance(c.get("primary_evidence_urls"), list) else []
+        cautions = c.get("caution_flags") if isinstance(c.get("caution_flags"), list) else []
+        members = c.get("sample_member_names") if isinstance(c.get("sample_member_names"), list) else []
+        addrs = c.get("sample_member_addresses") if isinstance(c.get("sample_member_addresses"), list) else []
+        member_tot = int(c.get("member_name_total") or len(members))
+        port_url = str(c.get("portfolio_url") or "")
+        b_cnt = c.get("building_count")
+        u_cnt = c.get("unit_count")
+        e_cnt = c.get("entity_count")
         cid = c["id"]
         cand_key = f"label-candidate:{cid}"
-        cand_title = f"[{jur_up}] {sug_nm}"
-        app_href = build_quick_decision_url(
-            "",
-            decision="approve",
-            item_key=cand_key,
-            title=cand_title,
-            domain="Representative Label Audit",
-            jurisdiction=jur_up,
-        )
-        dec_href = build_quick_decision_url(
+        cand_title = f"[{jur_up}] {cur_nm} -> {sug_nm}"
+
+        scale_bits = []
+        if b_cnt:
+            scale_bits.append(f"{int(b_cnt):,} parcels")
+        if u_cnt:
+            scale_bits.append(f"{int(u_cnt):,} units")
+        if e_cnt:
+            scale_bits.append(f"{int(e_cnt):,} entities")
+        scale_str = " · ".join(scale_bits)
+
+        form_href = build_quick_decision_url(
             "",
             decision="reject",
             item_key=cand_key,
             title=cand_title,
             domain="Representative Label Audit",
             jurisdiction=jur_up,
+            reviewer=reviewer,
         )
-        pending_label_items.append(
-            f"<li><strong>[{html.escape(jur_up)}]</strong> {html.escape(cur_nm)} "
-            f"&rarr; <strong>{html.escape(sug_nm)}</strong> "
-            f"(<a style='color:#34d399;font-weight:700;' href='{html.escape(app_href)}'>Approve</a>"
-            f" &middot; "
-            f"<a style='color:#f87171;font-weight:700;' href='{html.escape(dec_href)}'>Decline</a>)</li>"
+
+        caution_html = ""
+        if cautions:
+            c_lis = "".join(f"<li>{html.escape(str(w))}</li>" for w in cautions)
+            caution_html = f'<div class="caution-box"><strong>⚠ Caution — Check Before Approving:</strong><ul>{c_lis}</ul></div>'
+
+        snip_html = ""
+        if snippets:
+            s_lis = "".join(f"<li>&ldquo;{html.escape(str(s))}&rdquo;</li>" for s in snippets[:4])
+            snip_html = f'<div class="ev-block"><div class="ev-heading">Verbatim Quoted Evidence</div><ul class="ev-list">{s_lis}</ul></div>'
+
+        url_html = ""
+        if p_urls:
+            u_lis = "".join(
+                f'<li><a href="{html.escape(str(u.get("url")))}" target="_blank" rel="noopener noreferrer">'
+                f'{html.escape(str(u.get("label") or u.get("url")))} &nearr;</a></li>'
+                for u in p_urls[:6]
+            )
+            url_html = f'<div class="ev-block"><div class="ev-heading">Verified Public Source Citations ({len(p_urls)})</div><ul class="ev-list">{u_lis}</ul></div>'
+
+        members_html = ""
+        if members:
+            extra_m = f" (+{member_tot - len(members)} more)" if member_tot > len(members) else ""
+            members_html = (
+                f'<div class="meta-line"><strong>Loaded deed owners:</strong> '
+                f'{", ".join(html.escape(m) for m in members[:6])}{html.escape(extra_m)}</div>'
+            )
+        addrs_html = ""
+        if addrs:
+            addrs_html = (
+                f'<div class="meta-line"><strong>Loaded tax-bill mailing:</strong> '
+                f'{" · ".join(html.escape(a) for a in addrs[:3])}</div>'
+            )
+
+        has_caution_attr = "1" if cautions else "0"
+        pending_label_items.append(f"""
+        <article id="cand-{cid}" class="cand-card" data-item-key="{html.escape(cand_key)}" data-title="{html.escape(cand_title)}" data-jur="{html.escape(jur_up)}" data-has-caution="{has_caution_attr}">
+          <div class="cand-header">
+            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem;">
+              <label class="select-pill" title="Select for batch Approve / Decline (Shift+click for range)">
+                <input type="checkbox" class="cand-select" value="{cid}" />
+                <span>Select</span>
+              </label>
+              <span class="jur-badge">{html.escape(jur_up)}</span>
+              {f'<span class="scale-badge">{html.escape(scale_str)}</span>' if scale_str else ''}
+              <span class="id-badge">Candidate #{cid}</span>
+            </div>
+            {f'<a class="dossier-link" href="{html.escape(port_url)}" target="_blank" rel="noopener noreferrer">Inspect Live Portfolio on They Own WHAT?? &nearr;</a>' if port_url else ''}
+          </div>
+
+          {caution_html}
+
+          <div class="compare-grid">
+            <div class="compare-box box-cur">
+              <div class="box-label">Loaded Database Network</div>
+              <div class="box-title">{html.escape(cur_nm)}</div>
+              {f'<div class="meta-line"><strong>Deed anchor:</strong> {html.escape(cur_disp)}</div>' if cur_disp and cur_disp.upper() != cur_nm.upper() else ''}
+              {f'<div class="meta-line"><strong>Loaded officer/person:</strong> {html.escape(cur_person)}</div>' if cur_person else ''}
+              {f'<div class="meta-line"><strong>Loaded HQ:</strong> {html.escape(cur_hq)}</div>' if cur_hq else ''}
+              {members_html}
+              {addrs_html}
+            </div>
+            <div class="compare-box box-prop">
+              <div class="box-label">Proposed External-Source Label</div>
+              <div class="box-title prop-title">{html.escape(sug_nm)}</div>
+              {f'<div class="meta-line"><strong>Proposed principal:</strong> {html.escape(sug_person)}</div>' if sug_person else ''}
+              {f'<div class="meta-line"><strong>Proposed HQ:</strong> {html.escape(sug_hq)}</div>' if sug_hq else ''}
+              <div class="meta-line" style="margin-top:0.35rem;color:#94a3b8;">Effect if approved: sets display brand &amp; cites primary URL on network card (reversible).</div>
+            </div>
+          </div>
+
+          {f'<div class="rationale-line"><strong>Why proposed:</strong> {html.escape(rationale)}</div>' if rationale else ''}
+          {snip_html}
+          {url_html}
+
+          <div class="cand-actions">
+            <button type="button" class="act-btn act-approve" data-cand-action="approve">&#10003; Approve &amp; Apply Label</button>
+            <button type="button" class="act-btn act-reject" data-cand-action="reject">&#10005; Decline</button>
+            <button type="button" class="act-btn act-undo" data-cand-action="undo" hidden>&#8634; Undo</button>
+            <a class="note-link" href="{html.escape(form_href)}">Decline with Note / Open Single Page &rarr;</a>
+          </div>
+          <div class="cand-status" hidden></div>
+        </article>""")
+
+    pending_label_rows = "".join(pending_label_items) or (
+        '<p style="color:#94a3b8;padding:0.75rem 0;">No pending external-source network label candidates match this filter.</p>'
+    )
+
+    pager_bits = []
+    if page_offset > 0:
+        pager_bits.append(
+            f'<a class="act-btn" href="{html.escape(_queue_link(jur_filter, max(0, page_offset - page_limit)))}">&larr; Previous {page_limit}</a>'
         )
-    pending_label_rows = "".join(pending_label_items) or "<li>No pending external-source network label candidates.</li>"
+    if page_offset + len(pending_labels) < filtered_total:
+        pager_bits.append(
+            f'<a class="act-btn" href="{html.escape(_queue_link(jur_filter, page_offset + page_limit))}">Next {page_limit} &rarr;</a>'
+        )
+    pager_html = (
+        f'<div style="display:flex;align-items:center;justify-content:space-between;margin:1rem 0;">'
+        f'<span style="font-size:0.86rem;color:#94a3b8;">Showing {page_offset + 1 if pending_labels else 0}&ndash;{page_offset + len(pending_labels)} of {filtered_total:,} pending candidate(s)</span>'
+        f'<div style="display:flex;gap:0.5rem;">{"".join(pager_bits)}</div></div>'
+    )
 
     open_rows = "".join(
         f"<li><strong>[{html.escape(str(i.get('id')))}]</strong> {html.escape(str(i.get('domain') or ''))}: "
@@ -1312,16 +1887,102 @@ def get_review_queue(request: Request, token: str = "") -> Response:
 
     html_out = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Audit Review &amp; Fix Queue — They Own WHAT??</title></head>
-<body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;padding:1.5rem;line-height:1.5;">
-<main style="max-width:760px;margin:0 auto;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:1.5rem;">
-<p style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;margin:0;">They Own WHAT?? &middot; Maintainer Assurance</p>
-<h1 style="margin:0.35rem 0 1rem;font-size:1.35rem;">Audit Review, Label Approvals &amp; Fix Queue</h1>
-<h2 style="font-size:1.05rem;">Pending Representative Network Labels (<code>network_label_audit_candidates</code>)</h2>
-<ul>{pending_label_rows}</ul>
-<h2 style="font-size:1.05rem;margin-top:1.25rem;">Open Fix Requests (<code>docs/review-fix-queue.json</code>)</h2>
-<ul>{open_rows}</ul>
-<h2 style="font-size:1.05rem;margin-top:1.25rem;">Recorded Sign-Offs (<code>docs/weekly-review-decisions.json</code>)</h2>
-<ul>{dec_rows}</ul>
+<title>Audit Review &amp; Evidence Queue — They Own WHAT??</title>
+<script src="/api/audit-review/queue.js" defer></script>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; padding: 1.5rem 1rem 3rem; line-height: 1.5; margin: 0; }}
+  main {{ max-width: 980px; margin: 0 auto; background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 1.5rem; }}
+  a {{ color: #60a5fa; text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+  .guide-box {{ background: #1e293b; border: 1px solid #334155; border-left: 4px solid #3b82f6; border-radius: 10px; padding: 0.9rem 1.1rem; margin: 0.75rem 0 1.1rem; font-size: 0.88rem; color: #cbd5e1; }}
+  .guide-box ul {{ margin: 0.4rem 0 0; padding-left: 1.2rem; }}
+  .jur-bar {{ display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0; }}
+  .jur-pill {{ display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; font-size: 0.78rem; font-weight: 700; text-decoration: none; }}
+  .jur-pill.active {{ background: #2563eb; border-color: #3b82f6; color: #ffffff; }}
+  .cand-card {{ background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 1rem; transition: opacity 0.15s ease, border-color 0.15s ease; }}
+  .cand-card.is-selected {{ border-color: #60a5fa; box-shadow: 0 0 0 1px rgba(96,165,250,0.45); }}
+  .cand-card.is-approved {{ border-color: #10b981; background: rgba(16,185,129,0.07); }}
+  .cand-card.is-rejected {{ border-color: #64748b; opacity: 0.72; }}
+  .select-pill {{ display: inline-flex; align-items: center; gap: 0.35rem; background: #0f172a; border: 1px solid #475569; border-radius: 7px; padding: 0.15rem 0.55rem; font-size: 0.77rem; font-weight: 700; color: #e2e8f0; cursor: pointer; user-select: none; margin-right: 0.25rem; }}
+  .select-pill input {{ cursor: pointer; accent-color: #3b82f6; margin: 0; }}
+  .batch-bar {{ position: sticky; top: 0.5rem; z-index: 20; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); border: 1px solid #475569; border-radius: 12px; padding: 0.7rem 0.95rem; margin: 0.75rem 0 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; box-shadow: 0 8px 20px rgba(0,0,0,0.35); }}
+  .batch-group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }}
+  .cand-header {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }}
+  .jur-badge {{ display: inline-block; background: #312e81; color: #c7d2fe; border: 1px solid #4f46e5; border-radius: 6px; padding: 0.12rem 0.5rem; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; }}
+  .scale-badge {{ margin-left: 0.5rem; font-size: 0.82rem; font-weight: 600; color: #cbd5e1; }}
+  .id-badge {{ margin-left: 0.5rem; font-size: 0.76rem; color: #94a3b8; }}
+  .dossier-link {{ font-size: 0.82rem; font-weight: 700; color: #93c5fd; }}
+  .caution-box {{ background: rgba(245,158,11,0.13); border: 1px solid #f59e0b; color: #fde68a; border-radius: 9px; padding: 0.6rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.84rem; }}
+  .caution-box ul {{ margin: 0.25rem 0 0; padding-left: 1.15rem; }}
+  .compare-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }}
+  .compare-box {{ border-radius: 10px; padding: 0.75rem 0.9rem; border: 1px solid #334155; background: #0f172a; }}
+  .box-prop {{ border-color: rgba(16,185,129,0.45); background: rgba(6,78,59,0.22); }}
+  .box-label {{ font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 0.25rem; }}
+  .box-prop .box-label {{ color: #6ee7b7; }}
+  .box-title {{ font-size: 1rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem; }}
+  .prop-title {{ color: #34d399; font-size: 1.05rem; }}
+  .meta-line {{ font-size: 0.8rem; color: #cbd5e1; margin-top: 0.2rem; word-break: break-word; }}
+  .rationale-line {{ font-size: 0.88rem; color: #e2e8f0; margin: 0.55rem 0; background: rgba(15,23,42,0.55); padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid #334155; }}
+  .ev-block {{ margin: 0.55rem 0; }}
+  .ev-heading {{ font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 0.2rem; }}
+  .ev-list {{ margin: 0; padding-left: 1.15rem; font-size: 0.82rem; color: #cbd5e1; }}
+  .ev-list li {{ margin-bottom: 0.22rem; }}
+  .cand-actions {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-top: 0.8rem; padding-top: 0.75rem; border-top: 1px solid #334155; }}
+  .act-btn {{ cursor: pointer; border-radius: 8px; padding: 0.45rem 0.9rem; font-size: 0.83rem; font-weight: 700; border: 1px solid #475569; background: #0f172a; color: #f8fafc; text-decoration: none; display: inline-block; }}
+  .act-btn:disabled {{ opacity: 0.5; cursor: not-allowed; }}
+  .act-approve {{ background: #059669; border-color: #10b981; color: #ffffff; }}
+  .act-approve:hover:not(:disabled) {{ background: #047857; }}
+  .act-reject {{ background: rgba(220,38,38,0.14); border-color: #ef4444; color: #fca5a5; }}
+  .act-reject:hover:not(:disabled) {{ background: rgba(220,38,38,0.28); }}
+  .note-link {{ margin-left: auto; font-size: 0.79rem; color: #94a3b8; }}
+  .cand-status {{ margin-top: 0.55rem; padding: 0.45rem 0.7rem; border-radius: 8px; font-size: 0.82rem; font-weight: 600; }}
+  .status-ok {{ background: rgba(16,185,129,0.16); border: 1px solid #10b981; color: #6ee7b7; }}
+  .status-warn {{ background: rgba(245,158,11,0.16); border: 1px solid #f59e0b; color: #fde68a; }}
+  .status-err {{ background: rgba(239,68,68,0.16); border: 1px solid #ef4444; color: #fca5a5; }}
+</style>
+</head>
+<body>
+<main id="queue-root" data-token="{html.escape(effective_token)}">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0.5rem;">
+    <p style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;margin:0;">They Own WHAT?? &middot; Maintainer Assurance</p>
+    <a href="https://admin.renter.help/#tow" style="font-size:0.82rem;font-weight:700;">&larr; Back to Admin Dashboard</a>
+  </div>
+  <h1 style="margin:0.3rem 0 0.5rem;font-size:1.4rem;">Audit Review, Label Approvals &amp; Evidence Queue</h1>
+
+  <div class="guide-box">
+    <strong>How to decide on Representative Network Labels:</strong>
+    <ul>
+      <li><strong>What caused these proposals:</strong> After network rebuilds, our Tier-2 audit searches public filings &amp; corporate portfolio sites for SPV/LLC-named networks (e.g., <code>SRP SUB LLC</code> &rarr; <strong>Invitation Homes</strong>, <code>GARDENS OWNER LLC</code> &rarr; <strong>Blackstone BREIT</strong>). Per our epistemic assurance policy, external web matches are <em>never</em> auto-published without human sign-off.</li>
+      <li><strong>Approve</strong> when the quoted snippets &amp; public URLs confirm the proposed company/group actually owns or is the parent operating brand of the loaded deed entities (and shares their HQ/officers).</li>
+      <li><strong>Decline</strong> when the proposed name is merely a real-estate sales brokerage where an individual owner works (e.g., Coldwell Banker, Compass), an unrelated 3rd-party fee property manager on a <code>C/O</code> mailing address, or weakly supported.</li>
+    </ul>
+  </div>
+
+  <h2 style="font-size:1.08rem;margin-bottom:0.35rem;">Pending Representative Network Labels (<code>network_label_audit_candidates</code>)</h2>
+  <div class="jur-bar">{jur_pills_html}</div>
+
+  <div class="batch-bar" role="region" aria-label="Batch selection actions">
+    <div class="batch-group">
+      <span style="font-size:0.82rem;font-weight:700;color:#cbd5e1;margin-right:0.2rem;"><span id="batch-selected-count">0</span> selected</span>
+      <button type="button" class="act-btn" data-select-mode="all">Select All on Page</button>
+      <button type="button" class="act-btn" data-select-mode="unflagged" title="Select only cards without brokerage / 3rd-party manager caution warnings">Select Unflagged Only</button>
+      <button type="button" class="act-btn" data-select-mode="none">Clear</button>
+    </div>
+    <div class="batch-group">
+      <button type="button" id="batch-approve-btn" class="act-btn act-approve" data-batch-action="approve" disabled>&#10003; Approve Selected</button>
+      <button type="button" id="batch-reject-btn" class="act-btn act-reject" data-batch-action="reject" disabled>&#10005; Decline Selected</button>
+      <button type="button" id="batch-undo-btn" class="act-btn" data-batch-action="undo" hidden>&#8634; Undo Batch</button>
+    </div>
+  </div>
+  <div id="batch-status" class="cand-status" style="margin-bottom:0.85rem;" hidden></div>
+
+  {pager_html}
+  <div>{pending_label_rows}</div>
+  {pager_html if len(pending_labels) >= 5 else ''}
+
+  <h2 style="font-size:1.05rem;margin-top:1.75rem;">Open Fix Requests (<code>docs/review-fix-queue.json</code>)</h2>
+  <ul>{open_rows}</ul>
+  <h2 style="font-size:1.05rem;margin-top:1.25rem;">Recorded Sign-Offs (<code>docs/weekly-review-decisions.json</code>)</h2>
+  <ul>{dec_rows}</ul>
 </main></body></html>"""
     return _with_security_headers(HTMLResponse(status_code=200, content=html_out))

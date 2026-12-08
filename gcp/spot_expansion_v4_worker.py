@@ -350,8 +350,8 @@ def crunch_ohio_v4() -> None:
         page_size=1000, num_shards=10, max_workers=8, return_geometry=True, geometry_precision=5, label="OH-STARK",
     ))
 
-    # 1b. Lake County Auditor (Greater Cleveland, ~98K improved)
-    lk_url = "https://gis.lakecountyohio.gov/arcgis/rest/services/Sharing/LCGIS_SHARE_2023/FeatureServer/0/query"
+    # 1b. Lake County Auditor (Greater Cleveland, ~98K improved; live Auditor layer rather than Sharing/LCGIS_SHARE_2023)
+    lk_url = "https://gis.lakecountyohio.gov/arcgis/rest/services/Auditor/Parcels_AppraisedValues_Publish/FeatureServer/0/query"
     lk_fields = (
         "OBJECTID,PIN,PIN_NODASH,G_FULLADDRESS,A_USPS_CITY,A_ZIPCODE,"
         "A_OWNER_NAME,A_TAXP_NAME,G_O_FLADDRESS,G_O_FLCITY,G_T_FLADDRESS,G_T_FLCITY,"

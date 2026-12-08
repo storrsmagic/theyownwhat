@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Building, Building2, User, Users, MapPin, ChevronRight, ChevronDown, Search, X,
   ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ExternalLink, Home, TrendingUp, Loader2,
-  Info, Scale, Gavel, TriangleAlert, GitMerge, Receipt,
+  Info, Scale, Gavel, TriangleAlert, GitMerge, Receipt, FileText, CheckCircle2, ShieldAlert,
   Hash, Calendar, DollarSign, Layers, ArrowUpDown, Filter, Map as MapIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,6 +11,7 @@ import { formatDisplayName } from '../utils/formatName';
 import { buildNetworkHeaderParts, scrollIntoViewAsync } from '../utils/scrollHighlight';
 import { OWNER_TYPOLOGY_FILTERS, getTypologyMeta } from '../utils/enrichmentBadges';
 import NetworkEnrichmentPanels from './NetworkEnrichmentPanels';
+import InvestigativeDossierModal from './InvestigativeDossierModal';
 import AlgorithmicEstimateBanner from './AlgorithmicEstimateBanner';
 import TaxDelinquencySourceNotice from './TaxDelinquencySourceNotice';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
@@ -303,6 +304,60 @@ const CITY_LIMITATIONS = {
     ocRegisterUrl: 'https://opencorporates.com/registers/us_va',
     sponsor: false,
   },
+  atlanta: {
+    showModalOnVisit: true,
+    modalBadge: 'Preview Dataset',
+    modalTitle: 'Metro Atlanta Coverage & Data Limits',
+    modalSubtitle: '6-County GIS Spine · 1.27M Parcels · 985.7K Owner Networks',
+    piercingBar: {
+      piercedPct: 16,
+      raOnlyPct: 84,
+      piercedLabel: '16.0% Named Officers (8,060 entities) + 38.6K Cross-State Matches',
+      raOnlyLabel: '84.0% Registered Agent / Organizer Only (42,353 GA LLCs)',
+      worksWell: ' untangles Wall Street SFR portfolios, corporations/LP general partners, SEC 10-K REIT subsidiaries, and local multi-LLC landlords sharing operational HQs (75,186 multi-entity networks).',
+      blindSpot: ' Georgia LLC annual registrations do not require member disclosure — single-parcel GA LLCs behind commercial registered agents often lack a public human name.',
+    },
+    cards: [
+      {
+        tone: 'emerald',
+        icon: 'map',
+        badge: '6 of 10 Core Counties',
+        metric: '1.27M Parcels',
+        title: 'County Tax Assessor Coverage',
+        body: 'Includes Fulton, Gwinnett, Cobb, DeKalb, Clayton & Fayette. Cherokee, Henry, Forsyth & Rockdale omit owner names in GIS. DeKalb owners reflect its 2023 IASWorld join + 2025 values.',
+      },
+      {
+        tone: 'amber',
+        icon: 'alert',
+        badge: 'DeKalb & Clayton Only',
+        metric: '8,679 Code Cases',
+        title: 'Municipal Code Enforcement',
+        body: 'Matches 8,288 DeKalb and 391 Clayton open-GIS code cases. City of Atlanta Accela code complaints are gated behind individual lookups and are not bulk-loaded.',
+      },
+      {
+        tone: 'violet',
+        icon: 'gavel',
+        badge: 'Hotspots + Subsidies',
+        metric: '41 Complexes · 299 HUD/LIHTC',
+        title: 'Evictions & Federal Subsidies',
+        body: 'Overlays 299 HUD/LIHTC/USDA/REAC properties and 41 ARC / Eviction Lab 2026 serial-eviction complexes (9,103 filings), not parcel-level Magistrate Court dockets.',
+      },
+      {
+        tone: 'sky',
+        icon: 'receipt',
+        badge: 'Frozen SOS · Clayton Tax',
+        metric: 'Nov 2026 SOS · 492 Tax Liens',
+        title: 'Registry Vintage & Tax Delinquency',
+        body: 'GA SOS charges $1,000 for bulk corporate files (pinned to 2026-11-17 OpenCorporates snapshot). Business-only tax delinquency (492 parcels; homeowners excluded) covers Clayton County.',
+      },
+    ],
+    gap: 'Preview build covering the 6 Metro Atlanta counties that publish unredacted GIS owner rolls (Fulton, Gwinnett, Cobb, DeKalb, Clayton, and Fayette — 1.27M private parcels).',
+    needed: 'City of Atlanta Accela bulk code-enforcement export, updated DeKalb IASWorld owner extract, and county Magistrate Court dispossessory (eviction) dockets',
+    cost: 'County GIS & ARC Open Data: $0; Georgia SOS bulk download is $1,000 (pinned to 2026-11-17 OpenCorporates ODbL v1.0 archive).',
+    sourceUrl: 'https://ecorp.sos.ga.gov/BusinessSearch',
+    ocRegisterUrl: 'https://opencorporates.com/registers/us_ga',
+    sponsor: false,
+  },
 };
 
 const CITY_STATE_CODES = {
@@ -330,6 +385,7 @@ const CITY_STATE_CODES = {
   mn: 'MN',
   mt: 'MT',
   oh: 'OH',
+  atlanta: 'GA',
 };
 
 const CITY_CONFIG = {
@@ -1712,6 +1768,68 @@ const CITY_CONFIG = {
       },
     ],
   },
+  atlanta: {
+    name: 'Metro Atlanta (Preview)',
+    title: 'Metro Atlanta Owner Networks',
+    subTitle: '6-County Core (Fulton, Gwinnett, Cobb, DeKalb, Clayton & Fayette GIS) + Georgia SOS / OpenCorporates, Subsidies & Code Overlays',
+    beta: true,
+    idLabel: 'County Parcel ID',
+    idDesc: 'Metro Atlanta County Tax Assessor Parcel Identifier',
+    agencyLabel: 'County Tax Assessors / GA SOS',
+    hasViolationClasses: false,
+    registrationBadge: 'Tax Parcel',
+    filingLabel: 'filing',
+    filingsLabel: 'filings',
+    filingsStatLabel: 'Filings',
+    codeRecordLabel: 'Open Code Cases',
+    shortOpenCodeLabel: 'Open Cases',
+    openRecordChipLabel: 'open code cases',
+    reliableUnits: false,
+    recordLabel: 'parcels',
+    boroughLabel: 'City (County)',
+    dataSourceDesc: 'Data sourced from Fulton, Gwinnett, Cobb, DeKalb, Clayton, and Fayette County Tax Assessor GIS rolls, linked to 4.46M Georgia Secretary of State / OpenCorporates corporate entities, 2.30M non-agent officer filings, SEC 10-K REIT subsidiaries, HUD/LIHTC/USDA/REAC federal housing subsidies, DeKalb & Clayton code enforcement cases, Clayton business-only tax delinquency, and Atlanta Regional Commission / Eviction Lab 2026 eviction hotspots.',
+    coverageNote: 'Unifies Atlanta (Fulton & DeKalb), Sandy Springs, South Fulton, Roswell, Alpharetta, East Point, College Park, Decatur, Brookhaven, Dunwoody, Stonecrest, Marietta, Smyrna, Lawrenceville, Duluth, Norcross, Jonesboro, Forest Park, Riverdale, and Peachtree City. Note: Georgia LLC filings do not mandate member disclosure on annual registrations, and DeKalb GIS owner names reflect the county 2023 IASWorld join overlaid with 2025 appraised values.',
+    quickSearches: ['Invitation Homes', 'Progress Residential', 'FirstKey', 'Tricon', 'PadSplit'],
+    defaultSearchQuery: 'properties',
+    evictionNote: 'ARC / Eviction Lab Metro Atlanta serial-eviction hotspot complexes (12-mo ending Feb 2026), DeKalb & Clayton code cases, and GA HUD/LIHTC/USDA/REAC subsidies are overlaid where matched.',
+    officialRecords: [
+      {
+        label: 'County Tax Assessor Portal',
+        desc: 'Official Fulton, Cobb, Clayton, DeKalb, or Gwinnett County Assessor record',
+        getUrl: (p) => {
+          if (p.cama_site_link) return p.cama_site_link;
+          const bbl = String(p.bbl || '');
+          if (bbl.startsWith('GA-DEK-')) return 'https://propertyappraisal.dekalbcountyga.gov/';
+          if (bbl.startsWith('GA-GWI-')) return 'https://www.gwinnettassessor.manatron.com/';
+          if (bbl.startsWith('GA-COB-')) return 'https://assessor.cobbcounty.gov/';
+          if (bbl.startsWith('GA-CLA-')) return 'https://www.claytoncountyga.gov/government/tax-assessor/';
+          if (bbl.startsWith('GA-FAY-')) return 'https://qpublic.schneidercorp.com/Application.aspx?AppID=942';
+          return 'https://iaspublicaccess.fultoncountyga.gov/search/commonsearch.aspx?mode=parid';
+        },
+        getIframeUrl: null,
+      },
+      {
+        label: 'Georgia SOS eCorp Business Search',
+        desc: 'Search Georgia Secretary of State Corporations Division entity & officer filings',
+        getUrl: () => 'https://ecorp.sos.ga.gov/BusinessSearch',
+        getIframeUrl: null,
+      },
+      {
+        label: 'OpenCorporates Georgia Registry',
+        desc: 'OpenCorporates Georgia corporate & officer records',
+        getUrl: (p) => (p.owner_name || p.owner)
+          ? `https://opencorporates.com/companies/us_ga?q=${encodeURIComponent(p.owner_name || p.owner)}`
+          : 'https://opencorporates.com/registers/us_ga',
+        getIframeUrl: null,
+      },
+      {
+        label: 'Google Maps',
+        desc: 'View property location',
+        getUrl: (p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.address || '') + ' ' + (p.borough || '') + ' GA ' + (p.zip_code || ''))}`,
+        getIframeUrl: (p) => `https://maps.google.com/maps?q=${encodeURIComponent((p.address || '') + ' ' + (p.borough || '') + ' GA ' + (p.zip_code || ''))}&output=embed`,
+      },
+    ],
+  },
 };
 
 const BOROUGH_COLORS = {
@@ -2942,8 +3060,236 @@ function StatsBar({ stats, config }) {
   );
 }
 
+function PreviewLimitationsModal({ isOpen, onClose, limitation, cityName }) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  if (!limitation?.cards) return null;
+
+  const toneStyles = {
+    emerald: {
+      card: 'border-emerald-200/90 bg-emerald-50/55',
+      iconWrap: 'bg-emerald-100 text-emerald-700',
+      badge: 'bg-emerald-100/90 text-emerald-800 border-emerald-200',
+      metric: 'text-emerald-950',
+    },
+    amber: {
+      card: 'border-amber-200/90 bg-amber-50/55',
+      iconWrap: 'bg-amber-100 text-amber-700',
+      badge: 'bg-amber-100/90 text-amber-900 border-amber-200',
+      metric: 'text-amber-950',
+    },
+    violet: {
+      card: 'border-violet-200/90 bg-violet-50/55',
+      iconWrap: 'bg-violet-100 text-violet-700',
+      badge: 'bg-violet-100/90 text-violet-800 border-violet-200',
+      metric: 'text-violet-950',
+    },
+    sky: {
+      card: 'border-sky-200/90 bg-sky-50/55',
+      iconWrap: 'bg-sky-100 text-sky-700',
+      badge: 'bg-sky-100/90 text-sky-800 border-sky-200',
+      metric: 'text-sky-950',
+    },
+  };
+
+  const renderCardIcon = (iconKey) => {
+    if (iconKey === 'map') return <MapPin size={16} aria-hidden="true" />;
+    if (iconKey === 'alert') return <TriangleAlert size={16} aria-hidden="true" />;
+    if (iconKey === 'gavel') return <Gavel size={16} aria-hidden="true" />;
+    return <Receipt size={16} aria-hidden="true" />;
+  };
+
+  const pb = limitation.piercingBar;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      closedby="any"
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+      className="m-auto w-[min(94vw,46rem)] max-h-[90dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
+    >
+      <div className="flex max-h-[90dvh] flex-col">
+        {/* Header */}
+        <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 px-5 py-4 sm:px-6 sm:py-5 text-white shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                <ShieldAlert size={12} aria-hidden="true" />
+                <span>{limitation.modalBadge || 'Data Scope & Limits'}</span>
+              </div>
+              <h2 id={titleId} className="text-lg sm:text-xl font-black tracking-tight text-white">
+                {limitation.modalTitle || `${cityName} Coverage & Limitations`}
+              </h2>
+              {limitation.modalSubtitle && (
+                <p className="text-xs font-medium text-slate-300">
+                  {limitation.modalSubtitle}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close limitations dialog"
+              className="rounded-xl border border-white/15 bg-white/10 p-2 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4">
+          {/* Corporate Piercing Split Meter */}
+          {pb && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                  <GitMerge size={14} className="text-indigo-600 shrink-0" aria-hidden="true" />
+                  Georgia Corporate &amp; LLC Piercing Reality (50,413 Matched Entities)
+                </span>
+              </div>
+
+              <div>
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-amber-200/80 ring-1 ring-slate-900/5">
+                  <div
+                    style={{ width: `${pb.piercedPct}%` }}
+                    className="bg-gradient-to-r from-indigo-600 to-emerald-500"
+                    title={pb.piercedLabel}
+                  />
+                  <div
+                    style={{ width: `${pb.raOnlyPct}%` }}
+                    className="bg-amber-400/90"
+                    title={pb.raOnlyLabel}
+                  />
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-indigo-900">
+                    <span className="h-2 w-2 rounded-full bg-indigo-600 shrink-0" />
+                    {pb.piercedLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-900">
+                    <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+                    {pb.raOnlyLabel}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-xs leading-relaxed">
+                <div className="rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-slate-700">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-emerald-800">
+                    <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
+                    What Untangles Cleanly:
+                  </span>
+                  <span>{pb.worksWell}</span>
+                </div>
+                <div className="rounded-lg border border-amber-200/80 bg-white px-3 py-2 text-slate-700">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-amber-800">
+                    <TriangleAlert size={13} className="shrink-0" aria-hidden="true" />
+                    Statutory Blind Spot:
+                  </span>
+                  <span>{pb.blindSpot}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2x2 Visual Scope & Limitation Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {limitation.cards.map((card) => {
+              const st = toneStyles[card.tone] || toneStyles.sky;
+              return (
+                <div
+                  key={card.title}
+                  className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2 ${st.card}`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg shrink-0 ${st.iconWrap}`}>
+                        {renderCardIcon(card.icon)}
+                      </span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider truncate ${st.badge}`}>
+                        {card.badge}
+                      </span>
+                    </div>
+                    <div className={`text-sm font-black tracking-tight ${st.metric}`}>
+                      {card.metric}
+                    </div>
+                    <div className="text-xs font-bold text-slate-800">
+                      {card.title}
+                    </div>
+                    <p className="text-[11.5px] leading-relaxed text-slate-600">
+                      {card.body}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:px-6 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+            {limitation.sourceUrl && (
+              <a
+                href={limitation.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+              >
+                Georgia SOS eCorp <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            )}
+            {limitation.ocRegisterUrl && (
+              <a
+                href={limitation.ocRegisterUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+              >
+                OpenCorporates us_ga <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            )}
+            <span className="hidden sm:inline text-slate-400">· Re-open anytime via “Preview &amp; Limits”</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 px-4 py-2 text-xs font-black uppercase tracking-wider text-white shadow-sm transition-colors cursor-pointer"
+          >
+            <span>Explore {cityName}</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null }) {
-  const [activePanel, setActivePanel] = useState(null); // 'sources' | 'limitations' | 'tax' | null
+  const [activePanel, setActivePanel] = useState(() => (limitation?.defaultOpen ? 'limitations' : null)); // 'sources' | 'limitations' | 'tax' | null
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const baseId = useId();
   const sourcesBtnId = `${baseId}-sources-btn`;
   const sourcesPanelId = `${baseId}-sources-panel`;
@@ -2957,8 +3303,33 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null 
   const taxPanelRef = useRef(null);
   const hasTax = Boolean(taxData?.source_available);
 
+  const hasModal = Boolean(limitation?.cards);
+
   useEffect(() => {
-    setActivePanel(null);
+    setActivePanel(limitation?.defaultOpen ? 'limitations' : null);
+    if (limitation?.showModalOnVisit && typeof window !== 'undefined') {
+      const seenKey = `theyownwhat.previewModalSeen.${cityKey}`;
+      let alreadySeen = false;
+      try {
+        alreadySeen = window.sessionStorage.getItem(seenKey) === '1';
+      } catch {
+        alreadySeen = false;
+      }
+      setIsModalOpen(!alreadySeen);
+    } else {
+      setIsModalOpen(false);
+    }
+  }, [cityKey, limitation?.defaultOpen, limitation?.showModalOnVisit]);
+
+  const handleCloseModal = useCallback(() => {
+    setIsModalOpen(false);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(`theyownwhat.previewModalSeen.${cityKey}`, '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    }
   }, [cityKey]);
 
   // Keep hidden="until-found" synchronized on inactive panels so native Find-in-Page
@@ -3053,30 +3424,47 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null 
           <button
             type="button"
             id={limitsBtnId}
-            aria-expanded={isLimitsOpen}
-            aria-controls={limitsPanelId}
-            onClick={() => setActivePanel(prev => (prev === 'limitations' ? null : 'limitations'))}
+            aria-expanded={hasModal ? isModalOpen : isLimitsOpen}
+            aria-controls={hasModal ? undefined : limitsPanelId}
+            aria-haspopup={hasModal ? 'dialog' : undefined}
+            onClick={() => {
+              if (hasModal) {
+                setIsModalOpen(true);
+              } else {
+                setActivePanel(prev => (prev === 'limitations' ? null : 'limitations'));
+              }
+            }}
             className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-              isLimitsOpen
-                ? 'border-slate-300 bg-slate-100/90 text-slate-800 shadow-xs'
-                : 'border-slate-200/80 bg-white/80 text-slate-500 hover:border-slate-300 hover:text-slate-700'
+              hasModal
+                ? 'border-amber-300 bg-amber-50/90 text-amber-950 shadow-xs hover:border-amber-400 hover:bg-amber-100/80'
+                : isLimitsOpen
+                  ? 'border-slate-300 bg-slate-100/90 text-slate-800 shadow-xs'
+                  : 'border-slate-200/80 bg-white/80 text-slate-500 hover:border-slate-300 hover:text-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5 min-w-0">
-              <ChevronDown
-                size={13}
-                aria-hidden="true"
-                className={`shrink-0 motion-safe:transition-transform duration-200 ${
-                  isLimitsOpen ? 'rotate-0 text-slate-700' : '-rotate-90 text-slate-400'
-                }`}
-              />
-              <Info size={13} aria-hidden="true" className={isLimitsOpen ? 'shrink-0 text-slate-700' : 'shrink-0 text-slate-400'} />
+              {hasModal ? (
+                <ShieldAlert size={13} aria-hidden="true" className="shrink-0 text-amber-600" />
+              ) : (
+                <>
+                  <ChevronDown
+                    size={13}
+                    aria-hidden="true"
+                    className={`shrink-0 motion-safe:transition-transform duration-200 ${
+                      isLimitsOpen ? 'rotate-0 text-slate-700' : '-rotate-90 text-slate-400'
+                    }`}
+                  />
+                  <Info size={13} aria-hidden="true" className={isLimitsOpen ? 'shrink-0 text-slate-700' : 'shrink-0 text-slate-400'} />
+                </>
+              )}
               <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider truncate">
-                Limitations
+                {hasModal ? 'Preview & Limits' : 'Limitations'}
               </span>
             </span>
-            <span className="hidden sm:inline text-[10px] font-bold underline decoration-dotted underline-offset-2 shrink-0">
-              {isLimitsOpen ? 'Hide' : 'Details'}
+            <span className={`hidden sm:inline text-[10px] font-bold shrink-0 ${
+              hasModal ? 'rounded-full bg-amber-200/80 px-2 py-0.5 text-amber-950 no-underline' : 'underline decoration-dotted underline-offset-2'
+            }`}>
+              {hasModal ? 'Overview' : (isLimitsOpen ? 'Hide' : 'Details')}
             </span>
           </button>
         )}
@@ -3143,6 +3531,13 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null 
         <div ref={limitsPanelRef} id={limitsPanelId} role="region" aria-labelledby={limitsBtnId} hidden={!isLimitsOpen}>
           <div className="mt-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-xs leading-5 text-slate-600 space-y-2 shadow-xs">
             <p>{limitation.gap}</p>
+            {Array.isArray(limitation.bullets) && limitation.bullets.length > 0 && (
+              <ul className="list-disc pl-4 space-y-1 text-slate-600">
+                {limitation.bullets.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            )}
             <p>
               To close remaining gaps, {limitation.needed} are needed.
             </p>
@@ -3196,6 +3591,15 @@ function SourcesAndLimitationsBar({ config, limitation, cityKey, taxData = null 
             )}
           </div>
         </div>
+      )}
+
+      {hasModal && (
+        <PreviewLimitationsModal
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          limitation={limitation}
+          cityName={config?.name || 'Metro Atlanta'}
+        />
       )}
     </div>
   );
@@ -4209,9 +4613,14 @@ function NetworkTransactionsDialog({ isOpen, onClose, managerName, transactions,
 // ---------------------------------------------------------------------------
 // Network Detail View
 // ---------------------------------------------------------------------------
-function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onOpenSiblingNetwork, onSelectNetworkKey = null, apiBase, config, taxDelinquencySummary = null, activeTab: controlledTab, onActiveTabChange, onPropertyCountChange, initialFocus = null }) {
+function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, onMapSelected, onOpenSiblingNetwork, onSelectNetworkKey = null, apiBase, config, taxDelinquencySummary = null, activeTab: controlledTab, onActiveTabChange, onPropertyCountChange, initialFocus = null, initialOpenDossier = false, onDossierOpenChange = null }) {
   const [data, setData]   = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showDossier, setShowDossier] = useState(Boolean(initialOpenDossier));
+
+  useEffect(() => {
+    setShowDossier(Boolean(initialOpenDossier));
+  }, [initialOpenDossier, networkKey]);
   const [focusDismissed, setFocusDismissed] = useState(false);
   const [activeFocus, setActiveFocus] = useState(initialFocus);
   const matchedRowRef = React.useRef(null);
@@ -4650,6 +5059,17 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
         config={config}
       />
 
+      <InvestigativeDossierModal
+        isOpen={showDossier}
+        onClose={() => {
+          setShowDossier(false);
+          onDossierOpenChange?.(false);
+        }}
+        jurisdiction={cityKey}
+        networkKey={networkKey}
+        fallbackName={data.parent_brand || data.operator_name || data.representative_human_name || data.primary_human_name || data.display_name || ''}
+      />
+
       <section
         aria-label="City Network Profile Summary"
         className="bg-white rounded-xl p-3 shadow-sm border border-slate-200 w-full flex flex-col gap-2.5 mb-4"
@@ -4737,6 +5157,20 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
                 </a>
               )}
               <div className="ml-auto flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDossier(true);
+                    onDossierOpenChange?.(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900 bg-slate-900 hover:bg-slate-800 text-amber-300 px-2.5 py-1 min-h-[28px] text-[11px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer"
+                >
+                  <FileText size={12} aria-hidden="true" className="text-amber-400 shrink-0" />
+                  <span>Dossier</span>
+                  {data.has_dossier && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
                 {matchedRecordCount > 0 && (
                   <button
                     type="button"
@@ -5733,9 +6167,10 @@ function NetworkDetail({ networkKey, onBack, onSearchTrigger, onMapSelected, onO
 // ---------------------------------------------------------------------------
 // Main City Explorer Component
 // ---------------------------------------------------------------------------
-export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOpenSiblingNetwork = null, initialNetworkKey = null, initialBbl = null, initialQuery = null, onInitialConsumed }) {
+export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOpenSiblingNetwork = null, initialNetworkKey = null, initialBbl = null, initialQuery = null, initialOpenDossier = false, onInitialConsumed }) {
   const [stats, setStats]           = useState(null);
   const [selectedNetwork, setSelectedNetwork] = useState(initialNetworkKey || null);
+  const [dossierOpenInUrl, setDossierOpenInUrl] = useState(Boolean(initialOpenDossier));
   const [searchFocus, setSearchFocus] = useState(null);
   const [topNetworks, setTopNetworks] = useState([]);
   const [loadingTop, setLoadingTop]   = useState(true);
@@ -5750,7 +6185,9 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
 
   const cityKey = city.toLowerCase();
   const baseConfig = CITY_CONFIG[cityKey] || CITY_CONFIG.nyc;
-  const config = useMemo(() => ({ ...baseConfig, stateCode: CITY_STATE_CODES[cityKey] || 'NY' }), [baseConfig, cityKey]);
+  // `key` drives reviewer-report jurisdiction tagging; without it every non-CT explorer
+  // report fell back to 'ny' (e.g. Toledo OH feedback #5 was filed as NY).
+  const config = useMemo(() => ({ ...baseConfig, key: cityKey, stateCode: CITY_STATE_CODES[cityKey] || 'NY' }), [baseConfig, cityKey]);
   const limitation = CITY_LIMITATIONS[cityKey] || null;
   const apiBase = `/api/${cityKey}`;
 
@@ -5815,6 +6252,7 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
     }
     // Reset view state when city changes, preserving any explicit deep-link target
     setSelectedNetwork(initialNetworkKey || null);
+    setDossierOpenInUrl(Boolean(initialOpenDossier));
     if (initialQuery) setCrossSearch(initialQuery);
     setStats(null);
     setTopNetworks([]);
@@ -5944,6 +6382,28 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
     );
   }
 
+  // Sync shareable ?network= and &dossier=1 parameters in browser URL bar
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (selectedNetwork) {
+      url.searchParams.set('network', selectedNetwork);
+      if (dossierOpenInUrl) {
+        url.searchParams.set('dossier', '1');
+      } else {
+        url.searchParams.delete('dossier');
+      }
+    } else {
+      url.searchParams.delete('network');
+      url.searchParams.delete('dossier');
+    }
+    const nextSearch = url.searchParams.toString();
+    const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`;
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  }, [selectedNetwork, dossierOpenInUrl]);
+
   return (
     <div ref={explorerScrollRef} onScroll={handleExplorerScroll} className="h-full overflow-y-auto overscroll-y-contain bg-slate-50">
       <div className={`${selectedNetwork ? 'max-w-[1920px]' : 'max-w-4xl'} mx-auto px-3 sm:px-4 md:px-6 lg:px-8 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:py-6`}>
@@ -5985,12 +6445,15 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
             <NetworkDetail
               key={selectedNetwork}
               networkKey={selectedNetwork}
+              cityKey={cityKey}
               initialFocus={searchFocus}
-              onBack={() => { setSearchFocus(null); setSelectedNetwork(null); }}
+              initialOpenDossier={dossierOpenInUrl}
+              onDossierOpenChange={(open) => setDossierOpenInUrl(Boolean(open))}
+              onBack={() => { setSearchFocus(null); setDossierOpenInUrl(false); setSelectedNetwork(null); }}
               onSearchTrigger={handleSearchTrigger}
               onMapSelected={onMapSelected}
               onOpenSiblingNetwork={onOpenSiblingNetwork}
-              onSelectNetworkKey={(nk) => { setSearchFocus(null); setSelectedNetwork(nk); }}
+              onSelectNetworkKey={(nk) => { setSearchFocus(null); setDossierOpenInUrl(false); setSelectedNetwork(nk); }}
               apiBase={apiBase}
               config={config}
               taxDelinquencySummary={stats?.tax_delinquency}

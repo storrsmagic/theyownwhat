@@ -812,6 +812,14 @@ def notify_evaluated_review_reports(conn, *, dry_run: bool = False, limit: int =
         desc = str(rep.get("explanation") or f"{rep.get('target_type')}: {rep.get('target_value')}")
         view_url = f"{get_public_base_url()}{rep.get('source_path')}" if rep.get("source_path") else ""
         revert_url = _build_revert_url(rep_id) if (status == "verified_applied" and applied_rules) else ""
+        freshness = ((eval_sum.get("evidence") or {}) if isinstance(eval_sum.get("evidence"), dict) else {}).get("source_freshness") or {}
+        snapshot_note = next(
+            (str(((src or {}).get("vintage") or {}).get("note") or "") for src in (freshness.get("sources") or {}).values()
+             if ((src or {}).get("vintage") or {}).get("note")),
+            "",
+        )
+        fr_refresh = freshness.get("refresh") if isinstance(freshness.get("refresh"), dict) else {}
+        refresh_note = f"{fr_refresh.get('status')}: {fr_refresh.get('message')}" if fr_refresh.get("status") else ""
 
         if status == "verified_applied":
             rule_desc = "; ".join(f"{r.get('rule_type')}='{r.get('rule_key')}'" for r in applied_rules)
@@ -862,6 +870,8 @@ def notify_evaluated_review_reports(conn, *, dry_run: bool = False, limit: int =
             applied_rules=applied_rules,
             revert_url=revert_url,
             view_url=view_url,
+            snapshot_note=snapshot_note,
+            refresh_note=refresh_note,
         )
 
         with conn.cursor() as cur:

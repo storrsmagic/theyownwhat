@@ -144,7 +144,7 @@ UPSTREAM_JURISDICTION_PROBES: Dict[str, Dict[str, Any]] = {
         "probe_kind": "arcgis",
         "probe_url": "https://gis.hennepin.us/arcgis/rest/services/HennepinData/LAND_PROPERTY/MapServer/1?f=json",
         "source_url": "https://gis.hennepin.us/",
-        "cadence": "Nightly Minneapolis Violations/Licenses + Monthly 8-County Metro/Olmsted Watermark Sync",
+        "cadence": "Nightly Minneapolis Violations/Licenses + Weekly 8-County Metro/Olmsted Watermark Sync",
         "description": "Unified Minnesota Explorer: All 7 Twin Cities Metro counties (Hennepin, Ramsey, Dakota, Anoka, Washington, Scott, Carver) + Olmsted (Rochester) improved CAMA parcels (~1.09M) fused with Minneapolis Active Rental Licenses, code cases, HUD/USDA subsidies & MN SOS (`us_mn`).",
     },
     "OH": {
@@ -152,7 +152,7 @@ UPSTREAM_JURISDICTION_PROBES: Dict[str, Dict[str, Any]] = {
         "probe_kind": "arcgis",
         "probe_url": "https://gis.cuyahogacounty.gov/server/rest/services/CCFO/Parcel_Fabric_Taxparcels/FeatureServer/0?f=json",
         "source_url": "https://myplace.cuyahogacounty.gov/",
-        "cadence": "Monthly 8-County Auditor CAMA Watermark Sync + Weekly HUD/USDA Subsidies",
+        "cadence": "Weekly 8-County Auditor CAMA Watermark Sync + Weekly HUD/USDA Subsidies",
         "description": "Ohio Explorer: 8 Major Counties (Franklin/Columbus, Cuyahoga/Cleveland, Hamilton/Cincinnati, Summit/Akron, Lucas/Toledo, Stark/Canton, Lake & Delaware — ~1.87M improved CAMA parcels) + HUD/USDA subsidies + OH SOS (`us_oh`).",
     },
     "NJ": {
@@ -182,10 +182,18 @@ UPSTREAM_JURISDICTION_PROBES: Dict[str, Dict[str, Any]] = {
     "DETROIT": {
         "table": "detroit",
         "probe_kind": "arcgis",
-        "probe_url": "https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/Parcels_Current/FeatureServer/0?f=json",
+        "probe_url": "https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/parcel_file_current/FeatureServer/0?f=json",
         "source_url": "https://data.detroitmi.gov/",
-        "cadence": "Nightly Detroit Assessor + BSEED Blight & Rental Compliance Check",
-        "description": "Detroit: Office of the Assessor parcels + BSEED Rental Certificates of Compliance + DAH Blight Violations (`us_mi`).",
+        "cadence": "Nightly Detroit Assessor (parcel_file_current) + BSEED Blight & Rental Compliance Check",
+        "description": "Detroit: Office of the Assessor daily live parcels (`parcel_file_current`) + BSEED Rental Certificates of Compliance + DAH Blight Violations (`us_mi`).",
+    },
+    "ATLANTA": {
+        "table": "atlanta",
+        "probe_kind": "arcgis",
+        "probe_url": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/TaxParcelsOD/FeatureServer/0?f=json",
+        "source_url": "https://gisdata.fultoncountyga.gov/",
+        "cadence": "Weekly 6-County Metro Atlanta GIS Sync (Fulton, Gwinnett, Cobb Daily, DeKalb TaxParcelsOD, Clayton, Fayette)",
+        "description": "Metro Atlanta (6-County Spine — ~1.27M Parcels): Fulton, Gwinnett, Cobb Daily Assessor, DeKalb Live OpenData (`TaxParcelsOD`), Clayton & Fayette parcels + DeKalb/Clayton code enforcement, business tax delinquency, ARC eviction hotspots, HUD/USDA subsidies & GA SOS (`us_ga`).",
     },
     "PHILADELPHIA": {
         "table": "philadelphia",

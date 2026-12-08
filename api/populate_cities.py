@@ -1007,13 +1007,25 @@ def fetch_real_philadelphia_properties():
 def fetch_real_boston_properties():
     print("Fetching real properties from Analyze Boston (CKAN API) with pagination...")
     url = "https://data.boston.gov/api/3/action/datastore_search"
+    # Dynamically discover the newest datastore-active Boston Property Assessment resource
+    # (e.g. FY2026 `ee73430d-96c0-423e-ad21-c4cfb54c8961` rather than hardcoded FY2025).
+    resource_id = "ee73430d-96c0-423e-ad21-c4cfb54c8961"
+    try:
+        pkg = requests.get("https://data.boston.gov/api/3/action/package_show?id=property-assessment", timeout=15).json()
+        for res in (pkg.get("result") or {}).get("resources") or []:
+            if res.get("datastore_active") and res.get("id"):
+                resource_id = res["id"]
+                break
+    except Exception:
+        pass
+    print(f"  Using Analyze Boston datastore resource_id={resource_id}")
     properties = []
     chunk_size = 30000
     offset = 0
 
     while True:
         params = {
-            'resource_id': '6b7e460e-33f6-4e61-80bc-1bef2e73ac54',
+            'resource_id': resource_id,
             'limit': chunk_size,
             'offset': offset
         }
@@ -1064,88 +1076,136 @@ def fetch_real_boston_properties():
     return properties
 
 def fetch_real_detroit_properties():
-    print("Fetching real properties from Detroit City GIS (Parcels (Current))...")
-    url = "https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/Parcels_Current/FeatureServer/0/query"
-    properties = []
-    chunk_size = 5000
-    offset = 0
+    print("Fetching real properties from Detroit City GIS (parcel_file_current, daily sync, parallel OID shards)...")
+    # Upgraded from `Parcels_Current` (frozen Aug 2026) to `parcel_file_current` (edited daily).
+    url = "https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/parcel_file_current/FeatureServer/0/query"
+    out_fields = "ObjectId,parcel_id,address,ward,zip_code,taxpayer_1,taxpayer_2,taxpayer_address,taxpayer_city,taxpayer_state,taxpayer_zip_code,property_class_description,year_built,amt_assessed_value"
 
-    while True:
-        params = {
-            'where': 'taxpayer_1 IS NOT NULL AND parcel_number IS NOT NULL',
-            'outFields': 'parcel_number,address,ward,zip_code,taxpayer_1,taxpayer_2,taxpayer_street,taxpayer_city,taxpayer_state,taxpayer_zip,property_class_desc,year_built,assessed_value',
-            'resultOffset': offset,
-            'resultRecordCount': chunk_size,
-            'returnGeometry': 'true',
-            'outSR': '4326',
-            'f': 'json'
-        }
-        features = []
-        retries = 3
-        while retries > 0:
-            try:
-                r = requests.get(url, params=params, timeout=30)
-                r.raise_for_status()
-                data = r.json()
-                features = data.get('features', [])
-                break
-            except Exception as e:
-                retries -= 1
-                if retries == 0:
-                    print(f"  Failed fetching Detroit chunk at offset {offset}: {e}")
+    # Discover min/max ObjectId (real primary key 1..380K; `object_id` is a non-contiguous float 194..26M)
+    min_oid, max_oid = 1, 400000
+    try:
+        st_resp = requests.get(
+            url,
+            params={
+                "where": "1=1",
+                "outStatistics": json.dumps([
+                    {"statisticType": "min", "onStatisticField": "ObjectId", "outStatisticFieldName": "lo"},
+                    {"statisticType": "max", "onStatisticField": "ObjectId", "outStatisticFieldName": "hi"},
+                ]),
+                "f": "json",
+            },
+            timeout=20,
+        ).json()
+        st_attrs = ((st_resp.get("features") or [{}])[0]).get("attributes") or {}
+        if st_attrs.get("lo") is not None and st_attrs.get("hi") is not None:
+            min_oid, max_oid = int(st_attrs["lo"]), int(st_attrs["hi"])
+    except Exception:
+        pass
+
+    num_shards = 10
+    span = max(1, (max_oid - min_oid + 1 + num_shards - 1) // num_shards)
+    shard_ranges = []
+    cur_lo = min_oid
+    while cur_lo <= max_oid:
+        shard_ranges.append((cur_lo, min(max_oid, cur_lo + span - 1)))
+        cur_lo += span
+
+    def _fetch_shard(s_lo: int, s_hi: int) -> list:
+        sess = requests.Session()
+        shard_out = []
+        cursor_oid = s_lo - 1
+        while cursor_oid < s_hi:
+            params = {
+                "where": f"ObjectId > {cursor_oid} AND ObjectId <= {s_hi}",
+                "outFields": out_fields,
+                "orderByFields": "ObjectId ASC",
+                "resultRecordCount": 1000,
+                "returnGeometry": "false",
+                "returnCentroid": "true",
+                "outSR": "4326",
+                "f": "json",
+            }
+            features = []
+            payload = {}
+            for attempt in range(6):
+                try:
+                    r = sess.get(url, params=params, timeout=45)
+                    r.raise_for_status()
+                    payload = r.json()
+                    if "error" in payload:
+                        raise RuntimeError(f"ArcGIS error: {payload['error']}")
+                    features = payload.get("features") or []
                     break
-                print(f"  Error fetching Detroit chunk: {e}. Retrying ({3 - retries}/3)...")
-                time.sleep(2)
+                except Exception as exc:
+                    if attempt == 5:
+                        sess.close()
+                        raise RuntimeError(
+                            f"Detroit parcel_file_current shard [{s_lo}..{s_hi}] failed after ObjectId={cursor_oid}: {exc}"
+                        ) from exc
+                    time.sleep(2.0 * (attempt + 1))
+            if not features:
+                break
+            max_seen = cursor_oid
+            for f in features:
+                attrs = f.get("attributes") or {}
+                oid_val = attrs.get("ObjectId") if attrs.get("ObjectId") is not None else attrs.get("OBJECTID")
+                if oid_val is not None and int(oid_val) > max_seen:
+                    max_seen = int(oid_val)
+                pid = attrs.get("parcel_id") or attrs.get("parcel_number")
+                if not pid or not attrs.get("taxpayer_1"):
+                    continue
+                owner_parts = [attrs.get("taxpayer_1") or "", attrs.get("taxpayer_2") or ""]
+                owner_name = " ".join([p.strip() for p in owner_parts if p.strip()])
+                mail_parts = [
+                    attrs.get("taxpayer_address") or attrs.get("taxpayer_street") or "",
+                    attrs.get("taxpayer_city") or "",
+                    attrs.get("taxpayer_state") or "",
+                    attrs.get("taxpayer_zip_code") or attrs.get("taxpayer_zip") or "",
+                ]
+                mailing_address = ", ".join([p.strip() for p in mail_parts if p.strip()])
+                cent = f.get("centroid") or f.get("geometry") or {}
+                lng = source_float(cent.get("x"))
+                lat = source_float(cent.get("y"))
+                if lat is None and cent.get("rings"):
+                    pts = cent["rings"][0]
+                    if pts:
+                        lng = sum(p[0] for p in pts) / len(pts)
+                        lat = sum(p[1] for p in pts) / len(pts)
+                shard_out.append({
+                    "bbl": str(pid).strip(),
+                    "address": attrs.get("address") or "",
+                    "borough": f"WARD {attrs.get('ward')}" if attrs.get("ward") else "WARD UNKNOWN",
+                    "zip_code": attrs.get("zip_code") or None,
+                    "owner_name": owner_name,
+                    "owner_name_norm": owner_name.upper(),
+                    "mailing_address": mailing_address,
+                    "assessed_total": source_float(attrs.get("amt_assessed_value") if attrs.get("amt_assessed_value") is not None else attrs.get("assessed_value")),
+                    "units_res": None,
+                    "year_built": source_int(attrs.get("year_built")),
+                    "land_use": attrs.get("property_class_description") or attrs.get("property_class_desc") or None,
+                    "bld_class": None,
+                    "latitude": lat,
+                    "longitude": lng,
+                })
+            if max_seen <= cursor_oid:
+                break
+            cursor_oid = max_seen
+            if len(features) < 2000 and not payload.get("exceededTransferLimit"):
+                break
+        sess.close()
+        return shard_out
 
-        if not features:
-            break
+    properties = []
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futs = [pool.submit(_fetch_shard, lo, hi) for lo, hi in shard_ranges]
+        for fut in as_completed(futs):
+            chunk_rows = fut.result()
+            properties.extend(chunk_rows)
+            print(f"  Fetched {len(properties):,} Detroit properties across shards...")
 
-        for f in features:
-            attrs = f.get('attributes', {})
-            if not attrs.get('parcel_number') or not attrs.get('taxpayer_1'):
-                continue
-
-            # Combine taxpayer_1 and taxpayer_2
-            owner_parts = [attrs.get('taxpayer_1') or '', attrs.get('taxpayer_2') or '']
-            owner_name = " ".join([p.strip() for p in owner_parts if p.strip()])
-
-            # Combine mailing address
-            mail_parts = [
-                attrs.get('taxpayer_street') or '',
-                attrs.get('taxpayer_city') or '',
-                attrs.get('taxpayer_state') or '',
-                attrs.get('taxpayer_zip') or ''
-            ]
-            mailing_address = ", ".join([p.strip() for p in mail_parts if p.strip()])
-
-            # Centroid calculations
-            geom = f.get('geometry') or {}
-            rings = geom.get('rings')
-            lat, lng = None, None
-            if rings and len(rings) > 0 and len(rings[0]) > 0:
-                pts = rings[0]
-                lng = sum(p[0] for p in pts) / len(pts)
-                lat = sum(p[1] for p in pts) / len(pts)
-
-            properties.append({
-                'bbl': attrs.get('parcel_number').strip(),
-                'address': attrs.get('address') or '',
-                'borough': f"WARD {attrs.get('ward')}" if attrs.get('ward') else "WARD UNKNOWN",
-                'zip_code': attrs.get('zip_code') or None,
-                'owner_name': owner_name,
-                'owner_name_norm': owner_name.upper(),
-                'mailing_address': mailing_address,
-                'assessed_total': source_float(attrs.get('assessed_value')),
-                'units_res': None,
-                'year_built': source_int(attrs.get('year_built')),
-                'land_use': attrs.get('property_class_desc') or None,
-                'bld_class': None,
-                'latitude': lat,
-                'longitude': lng
-            })
-        offset += len(features)
-        print(f"  Fetched {len(properties)} Detroit properties...")
-
+    if len(properties) < 300000:
+        raise ValueError(f"Detroit parcel_file_current returned incomplete dataset ({len(properties):,} < 300,000); aborting truncation.")
     return properties
 
 def _cook_county_land_use_label(prop_class: str | None) -> str | None:
@@ -2324,6 +2384,23 @@ def save_city_data(conn, city, network_groups, all_properties=None):
                 VALUES %s ON CONFLICT (registration_id) DO NOTHING;
             """, db_registrations)
 
+        # Probe upstream publication date so a full city ingestion immediately advances external_last_updated
+        probed_ext_date = None
+        try:
+            import requests as _req
+            from updater.lightweight_state_refresher import (
+                HTTP_HEADERS as _PROBE_HEADERS,
+                UPSTREAM_JURISDICTION_PROBES as _JDX_PROBES,
+                _probe_upstream_date as _probe_ext,
+            )
+            _spec = _JDX_PROBES.get(city.upper())
+            if _spec:
+                with _req.Session() as _sess:
+                    _sess.headers.update(_PROBE_HEADERS)
+                    probed_ext_date = _probe_ext(_sess, _spec["probe_kind"], _spec["probe_url"])
+        except Exception:
+            probed_ext_date = None
+
         # Update data_source_status for the city
         cur.execute("""
             INSERT INTO data_source_status (source_name, source_type, last_refreshed_at, refresh_status, details, external_last_updated)
@@ -2334,14 +2411,20 @@ def save_city_data(conn, city, network_groups, all_properties=None):
                 last_refreshed_at = EXCLUDED.last_refreshed_at,
                 refresh_status = EXCLUDED.refresh_status,
                 details = EXCLUDED.details,
-                external_last_updated = EXCLUDED.external_last_updated;
+                external_last_updated = CASE
+                    WHEN EXCLUDED.external_last_updated IS NOT NULL AND data_source_status.external_last_updated IS NOT NULL
+                        THEN GREATEST(data_source_status.external_last_updated, EXCLUDED.external_last_updated)
+                    ELSE COALESCE(EXCLUDED.external_last_updated, data_source_status.external_last_updated)
+                END;
         """, (city.upper(), 'city_dataset', 'success', json.dumps({
             "properties_count": len(db_properties),
             "unique_properties_count": len({row[0] for row in db_properties}),
             "duplicate_group_rows_skipped": duplicate_group_rows,
             "registrations_count": len(db_registrations),
             "contacts_count": len(db_contacts),
-        }), None))
+            "upstream_published_at": probed_ext_date.isoformat() if probed_ext_date else None,
+            "upstream_update_available": False,
+        }), probed_ext_date))
 
         # Mark completeness & city stats caches stale-while-revalidate
         cur.execute(

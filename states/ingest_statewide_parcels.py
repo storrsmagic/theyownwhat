@@ -238,7 +238,7 @@ def _record_status(conn, source_name: str, source_type: str, details: Dict[str, 
             VALUES (%s, %s, %s, NOW(), 'success', %s)
             ON CONFLICT (source_name) DO UPDATE SET
                 source_type = EXCLUDED.source_type,
-                external_last_updated = COALESCE(EXCLUDED.external_last_updated, data_source_status.external_last_updated),
+                external_last_updated = GREATEST(EXCLUDED.external_last_updated, data_source_status.external_last_updated),
                 last_refreshed_at = NOW(),
                 refresh_status = 'success',
                 details = EXCLUDED.details;
@@ -1772,7 +1772,7 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
         cur.execute(
             """
             UPDATE kv_cache
-            SET updated_at = NOW() - INTERVAL '30 days'
+            SET created_at = NOW() - INTERVAL '30 days'
             WHERE key IN ('completeness_matrix', %s)
                OR key LIKE %s
             """,
@@ -1781,6 +1781,18 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
     conn.commit()
     del oc_resolved
     gc.collect()
+    # Probe current upstream edition date (if published) so `external_last_updated` advances
+    # to the freshly ingested upstream edition instead of staying stuck at a prior snapshot date.
+    ingested_ext_date: Optional[dt.date] = None
+    try:
+        from updater.lightweight_state_refresher import UPSTREAM_JURISDICTION_PROBES, _probe_upstream_date
+        spec = UPSTREAM_JURISDICTION_PROBES.get(jur.upper())
+        if spec:
+            with requests.Session() as sess:
+                ingested_ext_date = _probe_upstream_date(sess, spec["probe_kind"], spec["probe_url"])
+    except Exception:
+        ingested_ext_date = None
+
     _record_status(
         conn,
         jur.upper(),
@@ -1791,6 +1803,7 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
             "municipalities_loaded": n_municipalities,
             "oc_matched_parcels": oc_stats.get("matched", 0),
         },
+        ext_date=ingested_ext_date,
     )
     return n_properties, n_networks
 

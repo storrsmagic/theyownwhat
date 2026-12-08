@@ -360,8 +360,20 @@ export default function DatasetLanding({
     }
   };
 
+  const isSearchSpotlight = omniOpen && omniTerm.trim().length >= 1;
+  const minSuggestChars = omniScope === 'ALL' ? 3 : 2;
+
   return (
     <div className="landing-viewport-shell w-full bg-slate-50/80 text-slate-900">
+      {/* Subtle frosted backdrop when user starts typing in Path 1 Search */}
+      <div
+        aria-hidden="true"
+        onClick={() => setOmniOpen(false)}
+        className={`fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs transition-opacity duration-200 ${
+          isSearchSpotlight ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      />
+
       <div className="mx-auto w-full max-w-5xl xl:max-w-[1160px] px-4 sm:px-6 pt-3.5 sm:pt-7 pb-24 md:pb-8 flex flex-col gap-3.5 sm:gap-5">
         {/* Clean Header with Optional Understated Overall Totals */}
         <header className="mx-auto w-full max-w-3xl text-center">
@@ -463,31 +475,78 @@ export default function DatasetLanding({
 
         {/* TWO CRYSTAL-CLEAR ENTRY PATHS */}
         <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
-          {/* PATH 1: SEARCH */}
-          <article
-            id="landing-path-search"
-            className="scroll-mt-24 rounded-2xl border-2 border-blue-200/90 bg-white p-4 sm:p-6 shadow-sm flex flex-col gap-3.5 sm:gap-4"
-          >
-            <header>
-              <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200/80 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-blue-700">
-                <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Path 1 &middot; Search</span>
-              </div>
-              <h3 className="mt-3 text-lg sm:text-xl font-black tracking-tight text-slate-900">
-                Search an address, landlord, or LLC
-              </h3>
-              <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Type a street address, management company, officer name, or shell LLC to jump directly to matching records.
-              </p>
-            </header>
+          {/* PATH 1: SEARCH (stable grid slot so Path 2 never shifts behind the blur) */}
+          <div className="min-h-[340px] flex flex-col">
+            <article
+              id="landing-path-search"
+              role={isSearchSpotlight ? 'dialog' : undefined}
+              aria-modal={isSearchSpotlight ? 'true' : undefined}
+              aria-label={isSearchSpotlight ? 'Search public property records' : undefined}
+              className={`scroll-mt-20 rounded-2xl border-2 bg-white flex flex-col transition-all duration-200 ease-out ${
+                isSearchSpotlight
+                  ? 'fixed left-1/2 top-14 sm:top-20 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100vh-4.5rem)] sm:max-h-[calc(100vh-6rem)] p-4 sm:p-6 gap-3 border-blue-300 shadow-2xl ring-1 ring-blue-500/15 overflow-hidden'
+                  : 'flex-1 border-blue-200/90 p-4 sm:p-6 shadow-sm gap-3.5 sm:gap-4'
+              }`}
+            >
+              <header className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200/80 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-blue-700">
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Path 1 &middot; Search</span>
+                  </div>
+                  <h3 className={`font-black tracking-tight text-slate-900 ${isSearchSpotlight ? 'mt-2 text-base sm:text-lg' : 'mt-3 text-lg sm:text-xl'}`}>
+                    Search an address, landlord, or LLC
+                  </h3>
+                  {!isSearchSpotlight && (
+                    <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      Type a street address, management company, officer name, or shell LLC to jump directly to matching records.
+                    </p>
+                  )}
+                </div>
 
-            <div className="flex flex-col gap-4">
-              <search ref={omniRef} className="relative z-30">
+                {isSearchSpotlight && (
+                  <button
+                    type="button"
+                    onClick={() => setOmniOpen(false)}
+                    aria-label="Close search overlay"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <span className="hidden sm:inline text-[10px] font-mono text-slate-400">ESC</span>
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </header>
+
+              <div className="flex flex-col gap-3 min-h-0 flex-1">
+                <search ref={omniRef} className="relative z-30 flex flex-col min-h-0 flex-1">
                 <form
                   onSubmit={handleOmniSubmit}
                   aria-labelledby="path-search-label"
                   className="flex flex-col gap-3"
                 >
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <label htmlFor="omni-scope-select" className="text-xs font-bold text-slate-700">
+                      Where to search
+                    </label>
+                    <select
+                      id="omni-scope-select"
+                      name="scope"
+                      value={omniScope}
+                      onChange={(e) => {
+                        setOmniScope(e.target.value);
+                        if (omniTerm.trim().length >= 2) setOmniOpen(true);
+                      }}
+                      className="w-full min-h-[44px] rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-300 px-3 py-2 text-[max(1rem,1em)] sm:text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer"
+                    >
+                      <option value="ALL">All {baseDatasets.length} Jurisdictions</option>
+                      {baseDatasets.map((ds) => (
+                        <option key={ds.key} value={ds.key}>
+                          {ds.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div className="flex flex-col gap-1.5">
                     <label
                       id="path-search-label"
@@ -496,89 +555,70 @@ export default function DatasetLanding({
                     >
                       Address, business, or person name
                     </label>
-                    <div className="relative flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-500/15 transition-all">
-                      <Search
-                        className="w-4 h-4 text-slate-400 ml-3.5 shrink-0 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        ref={omniInputRef}
-                        id="landing-omni-input"
-                        name="q"
-                        type="search"
-                        autoCorrect="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        enterKeyHint="search"
-                        value={omniTerm}
-                        onChange={(e) => {
-                          setOmniTerm(e.target.value);
-                          setOmniOpen(true);
-                        }}
-                        onFocus={() => setOmniOpen(true)}
-                        placeholder="e.g., WinnCompanies, 123 Main St, or an LLC…"
-                        className="w-full min-h-[48px] bg-transparent px-3 py-2.5 text-[max(1rem,1em)] sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                      />
-                      {omniTerm && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOmniTerm('');
-                            setOmniResults([]);
-                            setOmniOpen(false);
-                            omniInputRef.current?.focus();
+                    <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
+                      <div className="relative flex-1 flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-500/15 transition-all">
+                        <Search
+                          className="w-4 h-4 text-slate-400 ml-3.5 shrink-0 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          ref={omniInputRef}
+                          id="landing-omni-input"
+                          name="q"
+                          type="search"
+                          autoCorrect="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          enterKeyHint="search"
+                          value={omniTerm}
+                          onChange={(e) => {
+                            setOmniTerm(e.target.value);
+                            setOmniOpen(true);
                           }}
-                          aria-label="Clear search query"
-                          className="p-2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg mr-1 cursor-pointer"
-                        >
-                          <X className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                          onFocus={() => setOmniOpen(true)}
+                          placeholder="e.g., WinnCompanies, 123 Main St, or an LLC…"
+                          className="w-full min-h-[48px] bg-transparent px-3 py-2.5 text-[max(1rem,1em)] sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                        />
+                        {omniTerm && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOmniTerm('');
+                              setOmniResults([]);
+                              setOmniOpen(false);
+                              omniInputRef.current?.focus();
+                            }}
+                            aria-label="Clear search query"
+                            className="p-2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg mr-1 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
-                    <div className="flex-1 flex flex-col gap-1.5 min-w-0">
-                      <label htmlFor="omni-scope-select" className="text-xs font-bold text-slate-700">
-                        Where to search
-                      </label>
-                      <select
-                        id="omni-scope-select"
-                        name="scope"
-                        value={omniScope}
-                        onChange={(e) => {
-                          setOmniScope(e.target.value);
-                          if (omniTerm.trim().length >= 2) setOmniOpen(true);
-                        }}
-                        className="w-full min-h-[48px] rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-300 px-3 py-2.5 text-[max(1rem,1em)] sm:text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer"
+                      <button
+                        type="submit"
+                        className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 text-sm font-extrabold shadow-sm transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                       >
-                        <option value="ALL">All {baseDatasets.length} Jurisdictions</option>
-                        {baseDatasets.map((ds) => (
-                          <option key={ds.key} value={ds.key}>
-                            {ds.title}
-                          </option>
-                        ))}
-                      </select>
+                        <span>Search records</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </button>
                     </div>
-
-                    <button
-                      type="submit"
-                      className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 text-sm font-extrabold shadow-sm transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                    >
-                      <span>Search records</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
                   </div>
                 </form>
 
-                {/* Live Search Results Dropdown */}
-                {omniOpen && omniTerm.trim().length >= 2 && (
+                {/* Live Search Results (in-flow inside Spotlight modal so results never clip off-screen) */}
+                {isSearchSpotlight && (
                   <div
                     role="region"
                     aria-label="Search suggestions"
-                    className="absolute left-0 right-0 top-full mt-2 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden max-h-[360px] overflow-y-auto z-40"
+                    className="mt-3 rounded-xl border border-slate-200 bg-white overflow-y-auto max-h-[min(420px,48vh)] flex-1 min-h-0"
                   >
-                    {omniLoading && omniResults.length === 0 ? (
+                    {omniTerm.trim().length < minSuggestChars ? (
+                      <div className="p-4 text-center text-xs font-medium text-slate-500">
+                        Keep typing ({minSuggestChars}+ characters) for live matches, or press <span className="font-bold text-slate-700">Enter</span> to search.
+                      </div>
+                    ) : omniLoading && omniResults.length === 0 ? (
                       <div className="p-5 text-center text-xs font-medium text-slate-500 flex items-center justify-center gap-2">
                         <progress aria-label="Searching public records" className="loading-spinner" />
                         <span>Searching loaded public records&hellip;</span>
@@ -640,25 +680,27 @@ export default function DatasetLanding({
                 )}
               </search>
 
-              {/* Quiet Sample Queries right beneath search controls */}
-              <div className="pt-3 border-t border-slate-100 landing-try-chips text-xs">
-                <span className="font-semibold text-slate-400 mr-1">Try:</span>
-                {QUICK_OMNI_EXAMPLES.map((ex) => (
-                  <button
-                    key={`${ex.scope}-${ex.label}`}
-                    type="button"
-                    onClick={() => {
-                      setOmniScope(ex.scope);
-                      setOmniTerm(ex.label);
-                      setOmniOpen(true);
-                      omniInputRef.current?.focus();
-                    }}
-                    className="min-h-[30px] rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-blue-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
-                  >
-                    {ex.label} <span className="text-slate-400 font-normal">({ex.tag})</span>
-                  </button>
-                ))}
-              </div>
+              {!isSearchSpotlight && (
+                <>
+                  {/* Quiet Sample Queries right beneath search controls */}
+                  <div className="pt-3 border-t border-slate-100 landing-try-chips text-xs">
+                    <span className="font-semibold text-slate-400 mr-1">Try:</span>
+                    {QUICK_OMNI_EXAMPLES.map((ex) => (
+                      <button
+                        key={`${ex.scope}-${ex.label}`}
+                        type="button"
+                        onClick={() => {
+                          setOmniScope(ex.scope);
+                          setOmniTerm(ex.label);
+                          setOmniOpen(true);
+                          omniInputRef.current?.focus();
+                        }}
+                        className="min-h-[30px] rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-blue-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
+                      >
+                        {ex.label} <span className="text-slate-400 font-normal">({ex.tag})</span>
+                      </button>
+                    ))}
+                  </div>
 
               {/* Concise guide to what the search checks */}
               <details className="lg:hidden rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs">
@@ -722,8 +764,11 @@ export default function DatasetLanding({
                   </div>
                 </div>
               </dl>
+                </>
+              )}
             </div>
-          </article>
+            </article>
+          </div>
 
           {/* Subtle Centered "OR" Divider Badge on Desktop */}
           <div

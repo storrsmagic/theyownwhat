@@ -53,7 +53,8 @@ p, li {
   text-wrap: pretty;
 }
 
-dialog.upgrade-dialog[open] {
+dialog.upgrade-dialog[open],
+dialog.dossier-dialog[open] {
   display: flex;
   flex-direction: column;
 }
@@ -1000,4 +1001,14 @@ details.rap-sources-details[open] .rap-sources-chevron {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* Keyless dark basemap surface & raster tile filter (leaves pins, clusters, and popups untouched) */
+.leaflet-container.tow-map-surface-dark {
+  background-color: #0f172a;
+}
+
+.leaflet-tile.tow-dark-map-tiles,
+.tow-dark-map-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(92%) saturate(85%);
 }

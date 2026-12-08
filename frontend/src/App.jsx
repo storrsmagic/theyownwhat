@@ -54,7 +54,7 @@ const CITY_EXPLORER_STATES = new Set([
   'NY', 'NYS', 'DC', 'BALTIMORE', 'BOSTON', 'DETROIT', 'PHILADELPHIA',
   'CHICAGO', 'MIAMI', 'MINNEAPOLIS', 'NJ',
   'MA', 'FL', 'IL', 'CA', 'MN', 'MT', 'OH',
-  'CO', 'VT', 'WI', 'NC', 'AR', 'VA',
+  'CO', 'VT', 'WI', 'NC', 'AR', 'VA', 'ATLANTA',
 ]);
 const DATASET_STORAGE_KEY = 'theyownwhat.dataset';
 const DATASET_PATHS = {
@@ -83,6 +83,7 @@ const DATASET_PATHS = {
   NC: '/nc',
   AR: '/ar',
   VA: '/va',
+  ATLANTA: '/atlanta',
 };
 const PATH_DATASETS = {
   ...Object.fromEntries(Object.entries(DATASET_PATHS).map(([state, path]) => [path, state])),
@@ -99,138 +100,144 @@ const PATH_DATASETS = {
   '/ca': 'CA',
   '/mt': 'MT',
   '/oh': 'OH',
+  '/atlanta': 'ATLANTA',
 };
 
 const SEO_BY_DATASET = {
   LANDING: {
-    title: 'They Own WHAT?? | Property Owner & Network Explorer',
+    title: 'they own WHAT?? | Property Owner & Network Explorer',
     description: 'Choose a source-backed property ownership dataset to explore owner networks, property portfolios, code records, subsidies, and public corporate links.',
     path: '/',
   },
   CT: {
-    title: 'They Own WHAT?? | Connecticut Property Owner Explorer',
+    title: 'they own WHAT?? | Connecticut Property Owner Explorer',
     description: 'Explore Connecticut property owner networks, municipal property records, code records, subsidies, and public ownership links from source-loaded public data.',
     path: '/ct',
   },
   NY: {
-    title: 'They Own WHAT?? | New York Statewide & NYC Property Owner Explorer',
+    title: 'they own WHAT?? | New York Statewide & NYC Property Owner Explorer',
     description: 'Explore unified New York City (HPD, PLUTO, Class C code violations & Marshal evictions) and New York State county tax parcels, corporate links, and NHPD subsidies.',
     path: '/ny',
   },
   DC: {
-    title: 'They Own WHAT?? | Washington, D.C. Property Owner Explorer',
+    title: 'they own WHAT?? | Washington, D.C. Property Owner Explorer',
     description: 'Explore Washington, D.C. property assessment records and owner networks from source-loaded public data.',
     path: '/dc',
   },
   BALTIMORE: {
-    title: 'They Own WHAT?? | Baltimore Property Owner Explorer',
+    title: 'they own WHAT?? | Baltimore Property Owner Explorer',
     description: 'Explore Baltimore property ownership records, housing/code layers, and source-backed public property data.',
     path: '/baltimore',
   },
   BOSTON: {
-    title: 'They Own WHAT?? | Massachusetts (incl. Boston) Property Owner Explorer',
+    title: 'they own WHAT?? | Massachusetts (incl. Boston) Property Owner Explorer',
     description: 'Explore Massachusetts & Boston property assessment records, owner networks, nominee realty trust links, and Boston ISD code violations.',
     path: '/ma',
   },
   DETROIT: {
-    title: 'They Own WHAT?? | Detroit Property Owner Explorer',
+    title: 'they own WHAT?? | Detroit Property Owner Explorer',
     description: 'Explore Detroit property records, ownership networks, and municipal assessment database.',
     path: '/detroit',
   },
   PHILADELPHIA: {
-    title: 'They Own WHAT?? | Philadelphia Property Owner Explorer',
+    title: 'they own WHAT?? | Philadelphia Property Owner Explorer',
     description: 'Explore Philadelphia OPA assessments, L&I active rental licenses, code violations, PA DOS corporate Governor filings, and NHPD subsidies.',
     path: '/philadelphia',
   },
   CHICAGO: {
-    title: 'They Own WHAT?? | Illinois & Chicagoland Property Owner Explorer',
+    title: 'they own WHAT?? | Illinois & Chicagoland Property Owner Explorer',
     description: 'Explore Illinois property records across Chicago, suburban Cook County, DuPage County, Chicago building violations, and corporate networks.',
     path: '/il',
   },
   IL: {
-    title: 'They Own WHAT?? | Illinois Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Illinois Statewide Property Owner Explorer',
     description: 'Explore Illinois property parcels across Chicago, all 130+ Cook County suburbs, DuPage GIS, Chicago building violations, corporate filings, and NHPD subsidies.',
     path: '/il',
   },
   MIAMI: {
-    title: 'They Own WHAT?? | Florida & Miami-Dade Property Owner Explorer',
+    title: 'they own WHAT?? | Florida & Miami-Dade Property Owner Explorer',
     description: 'Explore unified Florida & Miami-Dade property records across all 67 counties, Sunbiz corporate principals, DBPR apartment licenses, and code enforcement.',
     path: '/fl',
   },
   MINNEAPOLIS: {
-    title: 'They Own WHAT?? | Minnesota & Twin Cities Property Owner Explorer',
+    title: 'they own WHAT?? | Minnesota & Twin Cities Property Owner Explorer',
     description: 'Explore unified Minnesota property records across Hennepin, Ramsey, Dakota, Anoka & Olmsted (Rochester) Counties, Minneapolis active rental licenses, code cases, and corporate filings.',
     path: '/mn',
   },
   MN: {
-    title: 'They Own WHAT?? | Minnesota Property Owner Explorer',
+    title: 'they own WHAT?? | Minnesota Property Owner Explorer',
     description: 'Explore unified Minnesota property records across Hennepin, Ramsey, Dakota, Anoka & Olmsted (Rochester) Counties, Minneapolis active rental licenses, code cases, and corporate filings.',
     path: '/mn',
   },
   NJ: {
-    title: 'They Own WHAT?? | New Jersey BHI Property Owner Explorer',
+    title: 'they own WHAT?? | New Jersey BHI Property Owner Explorer',
     description: 'Explore New Jersey DCA BHI active-building registration records and conservative owner networks from public source-loaded data.',
     path: '/nj',
   },
   NYS: {
-    title: 'They Own WHAT?? | New York Statewide & NYC Property Owner Explorer',
+    title: 'they own WHAT?? | New York Statewide & NYC Property Owner Explorer',
     description: 'Explore unified New York City and New York State county tax parcels linked to HPD registrations, NY DOS corporate filings, code cases, evictions, and NHPD.',
     path: '/ny',
   },
   MA: {
-    title: 'They Own WHAT?? | Massachusetts Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Massachusetts Statewide Property Owner Explorer',
     description: 'Explore Massachusetts MassGIS Level 3 municipal tax parcels across all 351 cities and towns, unified with Boston Assessing, ISD code cases, owner networks, and NHPD subsidies.',
     path: '/ma',
   },
   FL: {
-    title: 'They Own WHAT?? | Florida Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Florida Statewide Property Owner Explorer',
     description: 'Explore unified Florida property parcels across all 67 counties (including Miami-Dade & Hillsborough CAMA), Sunbiz principals, DBPR Ch. 509 licenses, code enforcement, and NHPD.',
     path: '/fl',
   },
   CA: {
-    title: 'They Own WHAT?? | LA & San Francisco Registered-Lessor Explorer (Partial)',
+    title: 'they own WHAT?? | LA & San Francisco Registered-Lessor Explorer (Partial)',
     description: 'Partial California coverage (LA & SF only): business-tax registered real-estate lessors, eviction notices, code enforcement, NHPD subsidies, and CA SOS LLC/corporate officer filings.',
     path: '/ca',
   },
   MT: {
-    title: 'They Own WHAT?? | Montana Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Montana Statewide Property Owner Explorer',
     description: 'Explore Montana MSDI / DOR ORION Cadastral improved property parcels across all 56 counties linked to corporate officer filings and NHPD subsidies.',
     path: '/mt',
   },
   OH: {
-    title: 'They Own WHAT?? | Ohio Property Owner Explorer',
+    title: 'they own WHAT?? | Ohio Property Owner Explorer',
     description: 'Explore 1.87M Ohio County Auditor improved CAMA property parcels across Columbus (Franklin), Cleveland (Cuyahoga), Cincinnati (Hamilton), Akron (Summit), Toledo (Lucas), Canton (Stark), Lake & Delaware, recent transfers, corporate filings, and HUD/USDA/NHPD subsidies.',
     path: '/oh',
   },
   CO: {
-    title: 'They Own WHAT?? | Colorado Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Colorado Statewide Property Owner Explorer',
     description: 'Explore Colorado public property parcels linked to Colorado Secretary of State filings, Denver active rental licenses, and NHPD subsidies.',
     path: '/co',
   },
   NC: {
-    title: 'They Own WHAT?? | North Carolina Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | North Carolina Statewide Property Owner Explorer',
     description: 'Explore North Carolina NC OneMap property parcels across all 100 counties, property ownership networks, and NHPD subsidies.',
     path: '/nc',
   },
   WI: {
-    title: 'They Own WHAT?? | Wisconsin Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Wisconsin Statewide Property Owner Explorer',
     description: 'Explore Wisconsin statewide residential and multifamily property parcels, owner networks, and NHPD subsidies.',
     path: '/wi',
   },
   VT: {
-    title: 'They Own WHAT?? | Vermont Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Vermont Statewide Property Owner Explorer',
     description: 'Explore Vermont VCGI standardized Grand List property parcels, property ownership networks, and NHPD subsidies.',
     path: '/vt',
   },
   AR: {
-    title: 'They Own WHAT?? | Arkansas Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Arkansas Statewide Property Owner Explorer',
     description: 'Explore Arkansas GIS Office property parcels across all 75 counties linked to corporate officer filings and NHPD subsidies.',
     path: '/ar',
   },
   VA: {
-    title: 'They Own WHAT?? | Virginia Statewide Property Owner Explorer',
+    title: 'they own WHAT?? | Virginia Statewide Property Owner Explorer',
     description: 'Explore Virginia VGIN & county CAMA property parcels linked to Virginia SCC corporate officer filings, recent sales, and NHPD subsidies.',
     path: '/va',
+  },
+  ATLANTA: {
+    title: 'they own WHAT?? | Metro Atlanta Property Owner Explorer (Preview)',
+    description: 'Explore 6-county Metro Atlanta property parcels across Fulton, Gwinnett, Cobb, DeKalb, Clayton & Fayette Counties linked to Georgia SOS corporate filings, HUD/USDA/REAC subsidies, DeKalb/Clayton code cases, and ARC eviction hotspots.',
+    path: '/atlanta',
   },
 };
 
@@ -365,9 +372,15 @@ class DashboardErrorBoundary extends React.Component {
 // NOTE: This is a simplified App.jsx. In a real scenario we'd use React Router.
 function App() {
   const initialAnalytics = typeof window !== 'undefined' && (window.location.pathname.replace(/\/+$/, '') === '/analytics' || new URLSearchParams(window.location.search).has('analytics'));
+  const initialUrlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const initialNetworkParam = (initialUrlParams.get('network') || '').trim();
+  const initialDossierParam = ['1', 'true', 'yes'].includes((initialUrlParams.get('dossier') || '').trim().toLowerCase());
   const initialDataset = (() => {
     const raw = datasetFromPath();
-    return raw;
+    if (raw) return raw;
+    const stateParam = (initialUrlParams.get('state') || initialUrlParams.get('jdx') || '').trim().toUpperCase();
+    if (stateParam && DATASET_PATHS[stateParam]) return stateParam;
+    return null;
   })();
   const initialStoredDataset = (() => {
     const stored = getStoredDataset();
@@ -439,7 +452,13 @@ function App() {
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackEntity, setFeedbackEntity] = useState(null);
   const [searchNotice, setSearchNotice] = useState(null);
-  const [cityInitialTarget, setCityInitialTarget] = useState(null);
+  const [ctAutoOpenDossier, setCtAutoOpenDossier] = useState(Boolean(initialDataset === 'CT' && initialNetworkParam && initialDossierParam));
+  const [cityInitialTarget, setCityInitialTarget] = useState(() => {
+    if (initialDataset && CITY_EXPLORER_STATES.has(initialDataset) && initialNetworkParam) {
+      return { networkKey: initialNetworkParam, openDossier: initialDossierParam };
+    }
+    return null;
+  });
 
   const handleOpenFeedback = (entity) => {
     setFeedbackEntity(entity);
@@ -630,6 +649,7 @@ function App() {
           if (chunk.data.phoenix_predecessors) newData.phoenix_predecessors = chunk.data.phoenix_predecessors;
           if (chunk.data.sec_reit_match) newData.sec_reit_match = chunk.data.sec_reit_match;
           if (chunk.data.web_merge_leads) newData.web_merge_leads = chunk.data.web_merge_leads;
+          if (chunk.data.has_dossier !== undefined) newData.has_dossier = Boolean(chunk.data.has_dossier);
           if (chunk.data.building_count) newData.building_count = chunk.data.building_count;
           if (chunk.data.unit_count) newData.unit_count = chunk.data.unit_count;
           if (chunk.data.eviction_summary) newData.evictionSummary = chunk.data.eviction_summary;
@@ -777,6 +797,7 @@ function App() {
     setSelectedEntityId(null);
     setIncludeNonLocalProperties(false);
     setSelectedMapProperties(null);
+    setCtAutoOpenDossier(false);
   };
 
   const setDatasetPath = (state, replace = false) => {
@@ -911,6 +932,63 @@ function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Resolve CT deep-link URLs like /ct?network=Menachem+Gurevitch&dossier=1 or /ct?network=1097&dossier=1
+  const ctDeepLinkHandledRef = useRef(false);
+  React.useEffect(() => {
+    if (ctDeepLinkHandledRef.current) return;
+    if (initialDataset !== 'CT' || !initialNetworkParam) return;
+    ctDeepLinkHandledRef.current = true;
+    rememberDataset('CT');
+
+    fetch(`/api/dossier/ct/${encodeURIComponent(initialNetworkParam)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (d && d.network_key) {
+          if (initialDossierParam) setCtAutoOpenDossier(true);
+          loadNetwork(String(d.network_key), 'network', d.primary_human || d.title || initialNetworkParam, 'CT');
+          return;
+        }
+        if (/^\d+$/.test(initialNetworkParam)) {
+          if (initialDossierParam) setCtAutoOpenDossier(true);
+          loadNetwork(initialNetworkParam, 'network', initialNetworkParam, 'CT');
+        } else {
+          if (initialDossierParam) setCtAutoOpenDossier(true);
+          loadNetwork(initialNetworkParam, 'owner', initialNetworkParam, 'CT');
+        }
+      })
+      .catch(() => {
+        if (initialDossierParam) setCtAutoOpenDossier(true);
+        loadNetwork(initialNetworkParam, /^\d+$/.test(initialNetworkParam) ? 'network' : 'owner', initialNetworkParam, 'CT');
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep CT browser URL bar synced with active CT network & dossier state for effortless sharing
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || activeState !== 'CT') return;
+    if (view === 'dashboard' && (networkData?.networkName || networkData?.network_id)) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('network', networkData.networkName || String(networkData.network_id));
+      if (ctAutoOpenDossier) {
+        url.searchParams.set('dossier', '1');
+      } else {
+        url.searchParams.delete('dossier');
+      }
+      const nextUrl = `${url.pathname}?${url.searchParams.toString()}${url.hash}`;
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
+    } else if (view === 'home' && !ctDeepLinkHandledRef.current) {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('network') || url.searchParams.has('dossier')) {
+        url.searchParams.delete('network');
+        url.searchParams.delete('dossier');
+        const qs = url.searchParams.toString();
+        window.history.replaceState(window.history.state, '', `${url.pathname}${qs ? `?${qs}` : ''}${url.hash}`);
+      }
+    }
+  }, [activeState, view, networkData?.networkName, networkData?.network_id, ctAutoOpenDossier]);
 
   React.useEffect(() => {
     updatePageSeo(view === 'datasets' ? SEO_BY_DATASET.LANDING : SEO_BY_DATASET[activeState]);
@@ -1116,8 +1194,9 @@ function App() {
 
 
 
-  // Maintenance Mode State
+  // Maintenance Mode & Latest Data Refresh State
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [systemLastUpdated, setSystemLastUpdated] = useState(null);
 
   // Poll System Status (visibility-gated so background mobile tabs do not poll)
   React.useEffect(() => {
@@ -1129,6 +1208,9 @@ function App() {
             const isDevPort = window.location.port === '6264';
             const isMaintenanceTest = new URLSearchParams(window.location.search).has('testMaintenance');
             setMaintenanceMode(isDevPort && !isMaintenanceTest ? false : data.maintenance);
+          }
+          if (data && data.last_updated) {
+            setSystemLastUpdated(data.last_updated);
           }
         })
         .catch(() => {
@@ -1159,6 +1241,7 @@ function App() {
         onReset={view === 'dashboard' ? handleReset : null}
         onAbout={() => setShowAbout(true)}
         onShowUpgrade={() => setShowUpgrade(true)}
+        lastUpdated={systemLastUpdated}
         OnOpenToolbox={() => setView('toolbox')}
         toolboxEnabled={toolboxEnabled}
         onShowFreshness={() => setShowFreshness(true)}
@@ -1285,6 +1368,7 @@ function App() {
                 onSelectCtItem={handleSelectCtAutocompleteItem}
                 onOpenCityResult={(state, target) => openDataset(state, { initialTarget: target })}
                 onShowUpgrade={() => setShowUpgrade(true)}
+        lastUpdated={systemLastUpdated}
                 onShowFreshness={() => setShowFreshness(true)}
                 onOpenMonitor={(city) => {
                   const targetCity = (city || 'HARTFORD').toUpperCase().trim();
@@ -1448,11 +1532,16 @@ function App() {
                        stats={scopedStats}
                        networkName={networkData.networkName} 
                        initialEntityName={networkData.initialEntityName}
-                       onBack={handleReset}
+                       onBack={() => {
+                         ctDeepLinkHandledRef.current = false;
+                         handleReset();
+                       }}
                        onOpenFeedback={handleOpenFeedback}
                        onViewProperty={(prop) => setSelectedProperty(prop)}
                        onSelectEntity={(id, type, name, city) => loadNetwork(id, type, name, city)}
                        onJumpToProperties={() => document.getElementById('properties-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                       autoOpenDossier={ctAutoOpenDossier}
+                       onDossierOpenChange={(open) => setCtAutoOpenDossier(Boolean(open))}
                        onExport={() => {
                          const csvContent = "data:text/csv;charset=utf-8,"
                            + "Address,City,Owner,Assessed Value,Appraised Value\n"
@@ -1797,6 +1886,7 @@ function App() {
                   initialNetworkKey={cityInitialTarget?.networkKey || null}
                   initialBbl={cityInitialTarget?.bbl || null}
                   initialQuery={cityInitialTarget?.query || null}
+                  initialOpenDossier={Boolean(cityInitialTarget?.openDossier)}
                   onInitialConsumed={() => setCityInitialTarget(null)}
                 />
               </Suspense>
@@ -1881,6 +1971,7 @@ function App() {
         <FreshnessModal
           isOpen={showFreshness}
           onClose={() => setShowFreshness(false)}
+          activeDataset={view === 'datasets' ? null : activeState}
         />
         <FeedbackModal
           isOpen={showFeedback}

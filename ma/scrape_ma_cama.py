@@ -1141,13 +1141,43 @@ def run_ma_cama_scrape(
                     continue
                 total_owner_changes += int(res.get("owner_changes", 0) or 0)
             except Exception as exc:
-                failures += 1
                 conn.rollback()
-                log(f"ERROR scraping {town}: {exc}", town=town)
-                _upsert_muni_status(
-                    conn, town, f"ma_{ctype}", "failure",
-                    {"town": town, "portal_url": cfg.get("portal_url"), "error": str(exc)[:400]},
-                )
+                err_str = str(exc)
+                # ActDataScout / Cloudflare 403 WAF portals: preserve MassGIS L3 DOR-certified
+                # baseline rather than creating false red failure alerts (baseline parcels are healthy).
+                if "403" in err_str or "actdatascout.com" in (cfg.get("portal_url") or "").lower() or "actdatascout.com" in err_str.lower():
+                    log(f"Portal for {town} blocked automated HTTP (403 WAF); falling back to MassGIS L3 baseline.", town=town)
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT COUNT(*)::int, MAX(CASE WHEN last_sale_date <= CURRENT_DATE THEN last_sale_date END) FROM ma_properties WHERE borough = %s",
+                            (town,),
+                        )
+                        pcnt, mdeed = cur.fetchone() or (0, None)
+                    _upsert_muni_status(
+                        conn,
+                        town,
+                        "ma_massgis_l3",
+                        "massgis_l3",
+                        {
+                            "town": town,
+                            "state": "MA",
+                            "cama_type": "massgis_l3",
+                            "portal_url": "https://maps.massgis.digital.mass.gov/MassMapper/MassMapper.html",
+                            "cama_portal_waf_blocked": cfg.get("portal_url"),
+                            "frequency": "Annual (MA DOR Certified)",
+                            "baseline_source": "MassGIS Level 3 Property Tax Parcels",
+                            "parcel_count": int(pcnt or 0),
+                            "note": "Municipal CAMA web portal restricts automated HTTP scraping (403 WAF); served from MA DOR-certified MassGIS Level 3 standardized tax parcels.",
+                        },
+                        ext_date=mdeed,
+                    )
+                else:
+                    failures += 1
+                    log(f"ERROR scraping {town}: {exc}", town=town)
+                    _upsert_muni_status(
+                        conn, town, f"ma_{ctype}", "failure",
+                        {"town": town, "portal_url": cfg.get("portal_url"), "error": err_str[:400]},
+                    )
 
         with conn.cursor() as cur:
             cur.execute("DELETE FROM kv_cache WHERE key IN ('completeness_matrix', 'ma_prop_stats:v1')")

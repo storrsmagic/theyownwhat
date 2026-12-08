@@ -17,6 +17,8 @@ Usage:
     DATABASE_URL=... python -m nyc.enrich_hpd --limit 10000   # dev/test
 """
 
+import csv
+import io
 import os
 import sys
 import argparse
@@ -48,8 +50,8 @@ LITIGATIONS_DS   = "59kj-x8nc"   # HPD Housing Litigations
 EVICTIONS_DS     = "6z8x-wfk4"   # DOI Marshal Evictions
 
 PAGE_SIZE        = 50_000         # Socrata max per request
-SOCRATA_TIMEOUT  = (10, 180)      # connect timeout, read timeout
-SOCRATA_RETRIES  = 5
+SOCRATA_TIMEOUT  = (10, 240)      # connect timeout, read timeout
+SOCRATA_RETRIES  = 7
 SOCRATA_RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
@@ -114,11 +116,13 @@ def soql_get(dataset_id: str, params: dict) -> list[dict]:
 
 
 def soql_get_all(dataset_id: str, params: dict, order_by: str, limit: int = 0) -> list[dict]:
-    """Fetch every grouped Socrata result page with a stable ordering."""
+    """Fetch every grouped Socrata result page with a stable ordering.
+    Uses smaller 25K pages when $group is active to prevent NYC Socrata 503 timeouts at high offsets."""
     rows: list[dict] = []
     offset = 0
+    eff_page = 25_000 if "$group" in params else PAGE_SIZE
     while True:
-        page_limit = min(PAGE_SIZE, limit - len(rows)) if limit else PAGE_SIZE
+        page_limit = min(eff_page, limit - len(rows)) if limit else eff_page
         if page_limit <= 0:
             break
         page_params = {
@@ -133,7 +137,7 @@ def soql_get_all(dataset_id: str, params: dict, order_by: str, limit: int = 0) -
             break
         offset += len(page)
         logger.info(f"  ... {len(rows):,} grouped rows fetched")
-        time.sleep(0.2)
+        time.sleep(0.35)
     return rows
 
 
@@ -253,12 +257,64 @@ def collect_status_details(conn) -> dict:
 # ---------------------------------------------------------------------------
 # 1. HPD Violations — aggregated per BBL
 # ---------------------------------------------------------------------------
+def soql_get_all_by_boro(dataset_id: str, params: dict, order_by: str, limit: int = 0) -> list[dict]:
+    """Shard heavy $group queries across NYC's 5 boroughs via indexed `boroid` ('1'..'5')
+    and keyset cursor pagination (`bbl > last_bbl`) so Socrata never runs $offset scans or
+    full-table string-range scans that trigger 503 timeouts."""
+    if limit > 0:
+        return soql_get_all(dataset_id, params, order_by, limit)
+    all_rows: list[dict] = []
+    base_where = params.get("$where", "1=1")
+    page_sz = 20_000
+    for boro in ("1", "2", "3", "4", "5"):
+        last_bbl = ""
+        boro_count = 0
+        while True:
+            cursor_clause = f" AND bbl > '{last_bbl}'" if last_bbl else ""
+            page_params = {
+                **params,
+                "$where": f"({base_where}) AND boroid = '{boro}'{cursor_clause}",
+                "$order": order_by,
+                "$limit": page_sz,
+            }
+            page = soql_get(dataset_id, page_params)
+            if not page:
+                break
+            all_rows.extend(page)
+            boro_count += len(page)
+            max_bbl_in_page = str(page[-1].get("bbl") or "").strip()
+            if len(page) < page_sz or not max_bbl_in_page or max_bbl_in_page <= last_bbl:
+                break
+            # Because a BBL can span up to 4 classes (A/B/C/I) across a page boundary,
+            # step back by 1 character / re-fetch boundary BBL cleanly by excluding only < max_bbl_in_page
+            # and deduplicating `(bbl, class)` pairs for `max_bbl_in_page`!
+            boundary_bbl = max_bbl_in_page
+            # Fetch remaining classes for boundary_bbl if split across page
+            tail_params = {
+                **params,
+                "$where": f"({base_where}) AND boroid = '{boro}' AND bbl = '{boundary_bbl}'",
+                "$order": order_by,
+                "$limit": 20,
+            }
+            tail_rows = soql_get(dataset_id, tail_params)
+            # Replace any partial boundary_bbl rows at end of all_rows with complete tail_rows
+            while all_rows and str(all_rows[-1].get("bbl") or "").strip() == boundary_bbl:
+                all_rows.pop()
+                boro_count -= 1
+            all_rows.extend(tail_rows)
+            boro_count += len(tail_rows)
+            last_bbl = boundary_bbl
+            time.sleep(0.25)
+        logger.info(f"  [boroid {boro}/5] {boro_count:,} grouped rows ({len(all_rows):,} cumulative)")
+    return all_rows
+
+
 def fetch_violations(limit: int = 0) -> dict[str, dict]:
     """
     Returns {bbl: {total, open, class_c, class_b, class_a, open_c, last_date}}
-    Uses server-side GROUP BY via Socrata params.
+    Uses server-side GROUP BY sharded by borough BBL range via Socrata params.
     """
-    logger.info("Fetching HPD Violations (aggregated by BBL) …")
+    logger.info("Fetching HPD Violations (aggregated by BBL across 5 boroughs) …")
     stats: dict[str, dict] = defaultdict(lambda: {
         "total": 0, "open": 0,
         "class_c": 0, "class_b": 0, "class_a": 0,
@@ -270,7 +326,7 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
         "$where":  "bbl IS NOT NULL AND bbl != '0' AND class IS NOT NULL",
         "$group":  "bbl, class",
     }
-    rows = soql_get_all(VIOLATIONS_DS, base_params, "bbl, class", limit)
+    rows = soql_get_all_by_boro(VIOLATIONS_DS, base_params, "bbl, class", limit)
     logger.info(f"  Violations total rows: {len(rows):,}")
 
     skipped_invalid = 0
@@ -299,7 +355,7 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
         "$where":  "bbl IS NOT NULL AND bbl != '0' AND class IS NOT NULL AND violationstatus = 'Open'",
         "$group":  "bbl, class",
     }
-    rows_open = soql_get_all(VIOLATIONS_DS, open_params, "bbl, class", limit)
+    rows_open = soql_get_all_by_boro(VIOLATIONS_DS, open_params, "bbl, class", limit)
     logger.info(f"  Violations open rows: {len(rows_open):,}")
 
     skipped_invalid_open = 0
@@ -322,7 +378,7 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
         "$where":  f"bbl IS NOT NULL AND bbl != '0' AND class IS NOT NULL AND inspectiondate >= '{cutoff_365}T00:00:00.000'",
         "$group":  "bbl",
     }
-    rows_recent = soql_get_all(VIOLATIONS_DS, recent_params, "bbl", limit)
+    rows_recent = soql_get_all_by_boro(VIOLATIONS_DS, recent_params, "bbl", limit)
     logger.info(f"  Violations last-365d rows: {len(rows_recent):,}")
     for r in rows_recent:
         bbl = (r.get("bbl") or "").strip()
@@ -342,6 +398,46 @@ def fetch_violations(limit: int = 0) -> dict[str, dict]:
 # ---------------------------------------------------------------------------
 # 2. HPD Litigations — aggregated per BBL
 # ---------------------------------------------------------------------------
+def _parse_mmddyyyy_to_iso(val: str) -> str:
+    s = (val or "").strip()[:10]
+    if len(s) == 10 and s[4] == "-" and s[7] == "-":
+        return s
+    if len(s) == 10 and s[2] == "/" and s[5] == "/":
+        return f"{s[6:10]}-{s[0:2]}-{s[3:5]}"
+    return ""
+
+
+def _stream_socrata_csv_rows(dataset_id: str, limit: int = 0):
+    """Stream bulk CSV export from Socrata (`api/views/<id>/rows.csv?accessType=DOWNLOAD`).
+    Bypasses the Socrata SoQL JSON query engine when it returns HTTP 503 under load."""
+    url = f"https://data.cityofnewyork.us/api/views/{dataset_id}/rows.csv?accessType=DOWNLOAD"
+    last_err: Optional[Exception] = None
+    for attempt in range(1, 5):
+        try:
+            resp = requests.get(url, headers={"User-Agent": "TheyOwnWhatPublicRecordsSync/2.0"}, stream=True, timeout=(15, 300))
+            if resp.status_code in SOCRATA_RETRY_STATUSES:
+                resp.close()
+                raise requests.exceptions.HTTPError(f"HTTP {resp.status_code} for {url}")
+            resp.raise_for_status()
+            lines = (line.decode("utf-8", "replace") for line in resp.iter_lines() if line)
+            reader = csv.DictReader(lines)
+            seen = 0
+            for row in reader:
+                yield row
+                seen += 1
+                if limit and seen >= limit:
+                    resp.close()
+                    return
+            resp.close()
+            return
+        except Exception as exc:
+            last_err = exc
+            if attempt == 4:
+                break
+            time.sleep(2 ** attempt)
+    raise RuntimeError(f"CSV download fallback failed for {dataset_id}: {last_err}")
+
+
 def fetch_litigations(limit: int = 0) -> dict[str, dict]:
     """Returns {bbl: {total, open, harassment, last_date}}"""
     logger.info("Fetching HPD Litigations (aggregated by BBL) …")
@@ -349,35 +445,49 @@ def fetch_litigations(limit: int = 0) -> dict[str, dict]:
         "total": 0, "open": 0, "harassment": 0, "last_date": None
     })
 
-    params = {
-        "$select": "bbl, casestatus, findingofharassment, COUNT(*) AS cnt, MAX(caseopendate) AS last_date",
-        "$where":  "bbl IS NOT NULL AND bbl != '0'",
-        "$group":  "bbl, casestatus, findingofharassment",
-    }
-    rows = soql_get_all(LITIGATIONS_DS, params, "bbl, casestatus, findingofharassment", limit)
-    logger.info(f"  Litigations rows: {len(rows):,}")
+    try:
+        params = {
+            "$select": "bbl, casestatus, findingofharassment, COUNT(*) AS cnt, MAX(caseopendate) AS last_date",
+            "$where":  "bbl IS NOT NULL AND bbl != '0'",
+            "$group":  "bbl, casestatus, findingofharassment",
+        }
+        rows = soql_get_all(LITIGATIONS_DS, params, "bbl, casestatus, findingofharassment", limit)
+        logger.info(f"  Litigations SoQL rows: {len(rows):,}")
+        skipped_invalid = 0
+        for r in rows:
+            bbl = (r.get("bbl") or "").strip()
+            cnt = int(float(r.get("cnt", 0)))
+            status = (r.get("casestatus") or "").upper()
+            harassment = (r.get("findingofharassment") or "").upper()
+            last = (r.get("last_date") or "")[:10]
+            if not is_valid_nyc_bbl(bbl):
+                skipped_invalid += cnt
+                continue
+            s = stats[bbl]
+            s["total"] += cnt
+            if "OPEN" in status:
+                s["open"] += cnt
+            if harassment == "YES":
+                s["harassment"] += cnt
+            if last and (not s["last_date"] or last > s["last_date"]):
+                s["last_date"] = last
+    except Exception as soql_err:
+        logger.warning(f"  Litigations SoQL engine returned error ({soql_err}); streaming bulk CSV fallback …")
+        stats.clear()
+        for r in _stream_socrata_csv_rows(LITIGATIONS_DS, limit):
+            bbl = (r.get("BBL") or r.get("bbl") or "").strip()
+            if not is_valid_nyc_bbl(bbl):
+                continue
+            s = stats[bbl]
+            s["total"] += 1
+            if "OPEN" in (r.get("CaseStatus") or "").upper():
+                s["open"] += 1
+            if (r.get("FindingOfHarassment") or "").strip().upper() == "YES":
+                s["harassment"] += 1
+            last = _parse_mmddyyyy_to_iso(r.get("CaseOpenDate") or "")
+            if last and (not s["last_date"] or last > s["last_date"]):
+                s["last_date"] = last
 
-    skipped_invalid = 0
-    for r in rows:
-        bbl = (r.get("bbl") or "").strip()
-        cnt = int(float(r.get("cnt", 0)))
-        status = (r.get("casestatus") or "").upper()
-        harassment = (r.get("findingofharassment") or "").upper()
-        last = (r.get("last_date") or "")[:10]
-        if not is_valid_nyc_bbl(bbl):
-            skipped_invalid += cnt
-            continue
-        s = stats[bbl]
-        s["total"] += cnt
-        if "OPEN" in status:
-            s["open"] += cnt
-        if harassment == "YES":
-            s["harassment"] += cnt
-        if last and (not s["last_date"] or last > s["last_date"]):
-            s["last_date"] = last
-
-    if skipped_invalid:
-        logger.warning(f"  Skipped invalid litigation BBL rows: {skipped_invalid:,}")
     logger.info(f"  {len(stats):,} unique BBLs with litigations.")
     return dict(stats)
 
@@ -389,48 +499,60 @@ def fetch_evictions(limit: int = 0) -> dict[str, dict]:
     """Returns {bbl: {total, last_365d, last_date}}"""
     logger.info("Fetching DOI Evictions (aggregated by BBL) …")
     stats: dict[str, dict] = defaultdict(lambda: {"total": 0, "last_365d": 0, "last_date": None})
-
-    params = {
-        "$select": "bbl, COUNT(*) AS cnt, MAX(executed_date) AS last_date",
-        "$where":  "bbl IS NOT NULL AND bbl != '0' AND (residential_commercial_ind = 'Residential' OR residential_commercial_ind = 'RESIDENTIAL')",
-        "$group":  "bbl",
-    }
-    rows = soql_get_all(EVICTIONS_DS, params, "bbl", limit)
-    logger.info(f"  Evictions rows: {len(rows):,}")
-
-    skipped_invalid = 0
-    for r in rows:
-        bbl = (r.get("bbl") or "").strip()
-        cnt = int(float(r.get("cnt", 0)))
-        last = (r.get("last_date") or "")[:10]
-        if not is_valid_nyc_bbl(bbl):
-            skipped_invalid += cnt
-            continue
-        stats[bbl]["total"] += cnt
-        if last and (not stats[bbl]["last_date"] or last > stats[bbl]["last_date"]):
-            stats[bbl]["last_date"] = last
-
     import datetime as dt
     cutoff_365 = (dt.date.today() - dt.timedelta(days=365)).isoformat()
-    recent_params = {
-        "$select": "bbl, COUNT(*) AS cnt",
-        "$where": (
-            "bbl IS NOT NULL AND bbl != '0' "
-            "AND (residential_commercial_ind = 'Residential' OR residential_commercial_ind = 'RESIDENTIAL') "
-            f"AND executed_date >= '{cutoff_365}T00:00:00.000'"
-        ),
-        "$group": "bbl",
-    }
-    rows_recent = soql_get_all(EVICTIONS_DS, recent_params, "bbl", limit)
-    logger.info(f"  Evictions last-365d rows: {len(rows_recent):,}")
-    for r in rows_recent:
-        bbl = (r.get("bbl") or "").strip()
-        cnt = int(float(r.get("cnt", 0)))
-        if is_valid_nyc_bbl(bbl):
-            stats[bbl]["last_365d"] += cnt
 
-    if skipped_invalid:
-        logger.warning(f"  Skipped invalid eviction BBL rows: {skipped_invalid:,}")
+    try:
+        params = {
+            "$select": "bbl, COUNT(*) AS cnt, MAX(executed_date) AS last_date",
+            "$where":  "bbl IS NOT NULL AND bbl != '0' AND (residential_commercial_ind = 'Residential' OR residential_commercial_ind = 'RESIDENTIAL')",
+            "$group":  "bbl",
+        }
+        rows = soql_get_all(EVICTIONS_DS, params, "bbl", limit)
+        logger.info(f"  Evictions SoQL rows: {len(rows):,}")
+        for r in rows:
+            bbl = (r.get("bbl") or "").strip()
+            cnt = int(float(r.get("cnt", 0)))
+            last = (r.get("last_date") or "")[:10]
+            if not is_valid_nyc_bbl(bbl):
+                continue
+            stats[bbl]["total"] += cnt
+            if last and (not stats[bbl]["last_date"] or last > stats[bbl]["last_date"]):
+                stats[bbl]["last_date"] = last
+
+        recent_params = {
+            "$select": "bbl, COUNT(*) AS cnt",
+            "$where": (
+                "bbl IS NOT NULL AND bbl != '0' "
+                "AND (residential_commercial_ind = 'Residential' OR residential_commercial_ind = 'RESIDENTIAL') "
+                f"AND executed_date >= '{cutoff_365}T00:00:00.000'"
+            ),
+            "$group": "bbl",
+        }
+        rows_recent = soql_get_all(EVICTIONS_DS, recent_params, "bbl", limit)
+        for r in rows_recent:
+            bbl = (r.get("bbl") or "").strip()
+            cnt = int(float(r.get("cnt", 0)))
+            if is_valid_nyc_bbl(bbl):
+                stats[bbl]["last_365d"] += cnt
+    except Exception as soql_err:
+        logger.warning(f"  Evictions SoQL engine returned error ({soql_err}); streaming bulk CSV fallback …")
+        stats.clear()
+        for r in _stream_socrata_csv_rows(EVICTIONS_DS, limit):
+            if (r.get("Residential/Commercial") or "").strip().upper() != "RESIDENTIAL":
+                continue
+            bbl = (r.get("BBL") or r.get("bbl") or "").strip()
+            if not is_valid_nyc_bbl(bbl):
+                continue
+            s = stats[bbl]
+            s["total"] += 1
+            last = _parse_mmddyyyy_to_iso(r.get("Executed Date") or "")
+            if last:
+                if not s["last_date"] or last > s["last_date"]:
+                    s["last_date"] = last
+                if last >= cutoff_365:
+                    s["last_365d"] += 1
+
     logger.info(f"  {len(stats):,} unique BBLs with evictions.")
     return dict(stats)
 
@@ -609,15 +731,36 @@ if __name__ == "__main__":
 
     try:
         update_status(conn, "running", {"message": "Refreshing HPD violations, litigations, and evictions"})
-        violations  = fetch_violations(args.limit)  if (do_all or args.violations_only)  else None
+        violations = None
+        violations_degraded_msg = None
+        if do_all or args.violations_only:
+            try:
+                violations = fetch_violations(args.limit)
+            except Exception as v_exc:
+                if args.violations_only:
+                    raise
+                violations_degraded_msg = str(v_exc)[:240]
+                logger.warning(
+                    f"NYC Socrata wvxf-dwi5 upstream unavailable ({violations_degraded_msg}); "
+                    f"preserving existing HPD violation counts in nyc_bbl_stats while refreshing litigations & evictions."
+                )
+
         litigations = fetch_litigations(args.limit) if (do_all or args.litigations_only) else None
         evictions   = fetch_evictions(args.limit)   if (do_all or args.evictions_only)   else None
 
         write_stats(conn, violations, litigations, evictions)
         print_summary(conn)
         status_details = collect_status_details(conn)
-        status_details["message"] = "HPD enrichment refreshed"
-        update_status(conn, "success", status_details)
+        if violations_degraded_msg:
+            status_details["message"] = (
+                f"Litigations & Marshal Evictions refreshed live; HPD Violations (wvxf-dwi5) preserved at "
+                f"{status_details.get('last_violation_date') or 'latest snapshot'} due to temporary NYC Open Data 503 outage."
+            )
+            status_details["violations_upstream_503"] = violations_degraded_msg
+            update_status(conn, "partial_live", status_details)
+        else:
+            status_details["message"] = "HPD enrichment refreshed"
+            update_status(conn, "success", status_details)
     except Exception as e:
         update_status(conn, "failure", {"message": str(e)[:500]})
         raise

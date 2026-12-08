@@ -54,6 +54,7 @@ CITY_TO_OC_JUR: Dict[str, str] = {
     "wi": "us_wi",
     "ar": "us_ar",
     "ct": "us_ct",
+    "atlanta": "us_ga",
 }
 
 _OPERATING_KEYWORDS_RE = re.compile(

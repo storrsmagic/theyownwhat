@@ -8,6 +8,7 @@ import { formatDisplayName } from '../utils/formatName';
 import { buildNetworkHeaderParts } from '../utils/scrollHighlight';
 import { getTypologyMeta } from '../utils/enrichmentBadges';
 import NetworkEnrichmentPanels from './NetworkEnrichmentPanels';
+import InvestigativeDossierModal from './InvestigativeDossierModal';
 import { getCtPropertyUnitCount } from '../utils/jurisdiction';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
 
@@ -258,16 +259,17 @@ export default function NetworkProfileCard({
     isScrolled = false,
     onScrollToTop,
     onJumpToProperties,
+    autoOpenDossier = false,
+    onDossierOpenChange = null,
 }) {
     const networkData = rawNetworkData || {};
-    const [showReport, setShowReport] = useState(false);
-    const [reportLoading, setReportLoading] = useState(false);
-    const [reportContent, setReportContent] = useState(null);
-    const [reportConfig, setReportConfig] = useState(true); // Show config first
-    const [configOptions, setConfigOptions] = useState({ length: 'comprehensive', format: 'markdown', directive: '' });
-    const [isEditing, setIsEditing] = useState(false);
-    const [editedContent, setEditedContent] = useState('');
-    const [saveStatus, setSaveStatus] = useState(null);
+    const [showReport, setShowReport] = useState(Boolean(autoOpenDossier));
+
+    useEffect(() => {
+        if (autoOpenDossier) {
+            setShowReport(true);
+        }
+    }, [autoOpenDossier]);
     const [expandedSigs, setExpandedSigs] = useState({ people: false, corps: false, addresses: false });
 
     // Interactive Transaction & Layout States
@@ -278,69 +280,12 @@ export default function NetworkProfileCard({
 
     const handleOpenReportModal = () => {
         setShowReport(true);
-        if (!reportContent) {
-            setReportConfig(true);
-        } else {
-            setReportConfig(false);
-        }
+        onDossierOpenChange?.(true);
     };
 
-    const handleGenerateReport = async () => {
-        setReportConfig(false);
-        setReportLoading(true);
-        setIsEditing(false);
-        setSaveStatus(null);
-        try {
-            const hasFocusedEntity = initialEntityName && initialEntityName !== managerName;
-            const researchEntities = hasFocusedEntity
-                ? [initialEntityName]
-                : humanPrincipals.slice(0, 3).map(p => p.name).filter(Boolean);
-            const res = await fetch('/api/ai-report', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    entity: managerName,
-                    entity_type: isHuman ? 'owner' : 'business',
-                    force: true,
-                    length: configOptions.length,
-                    directive: configOptions.directive,
-                    research_entities: Array.from(new Set(researchEntities))
-                })
-            });
-            const data = await res.json();
-            if (data.error) throw new Error(data.error);
-            setReportContent(data.content || data.report);
-            setEditedContent(data.content || data.report);
-        } catch (err) {
-            setReportContent("Failed to generate report. " + err.message);
-            setEditedContent("Failed to generate report. " + err.message);
-        } finally {
-            setReportLoading(false);
-        }
-    };
-
-    const handleSaveEdit = async () => {
-        setSaveStatus('saving');
-        try {
-            const res = await fetch('/api/ai-report', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    entity: managerName,
-                    entity_type: isHuman ? 'owner' : 'business',
-                    content: editedContent
-                })
-            });
-            if (!res.ok) throw new Error("Failed to save report.");
-            setReportContent(editedContent);
-            setIsEditing(false);
-            setSaveStatus('saved');
-            setTimeout(() => setSaveStatus(null), 2000);
-        } catch (err) {
-            console.error(err);
-            setSaveStatus('error');
-            setTimeout(() => setSaveStatus(null), 3000);
-        }
+    const handleCloseReportModal = () => {
+        setShowReport(false);
+        onDossierOpenChange?.(false);
     };
 
     const principalCounts = new Map();
@@ -714,21 +659,17 @@ export default function NetworkProfileCard({
                             </button>
                         )}
 
-                        <div className="relative group">
-                            <button
-                                onClick={parcelsCount >= 10 ? handleOpenReportModal : undefined}
-                                disabled={parcelsCount < 10}
-                                className={`flex items-center gap-1 text-[10px] font-bold transition-all uppercase tracking-widest px-2.5 py-1.5 rounded-lg border shrink-0 ${
-                                    parcelsCount >= 10
-                                        ? 'text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-200 cursor-pointer font-extrabold'
-                                        : 'text-slate-400 bg-slate-50 border-slate-200 cursor-not-allowed opacity-50 font-normal'
-                                }`}
-                                title={parcelsCount < 10 ? `AI Reports require 10+ parcels (currently ${parcelsCount})` : ''}
-                            >
-                                <Sparkles size={11} className="shrink-0 text-amber-500" />
-                                <span>AI Report</span>
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={handleOpenReportModal}
+                            className="inline-flex items-center gap-1.5 text-[10.5px] font-black transition-all uppercase tracking-wider px-2.5 py-1.5 rounded-lg border border-slate-900 bg-slate-900 hover:bg-slate-800 text-amber-300 shadow-2xs cursor-pointer shrink-0"
+                        >
+                            <FileText size={12} aria-hidden="true" className="shrink-0 text-amber-400" />
+                            <span>Dossier</span>
+                            {networkData?.has_dossier && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                            )}
+                        </button>
 
                         {onExport && (
                             <button
@@ -1178,166 +1119,17 @@ export default function NetworkProfileCard({
                         })()}
                     </div>
 
-            {/* AI Report Modal */}
-            {showReport && typeof document !== 'undefined' && createPortal(
-                <div className="fixed inset-0 z-[240] bg-slate-900/60 backdrop-blur-md p-2 sm:p-4 flex justify-center items-center" role="dialog" aria-modal="true" aria-labelledby="ai-report-modal-title">
-                    <div className="bg-white text-slate-900 rounded-2xl sm:rounded-3xl w-full max-w-6xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden border border-slate-200">
-                        <div className="p-4 sm:p-6 md:p-8 shrink-0 flex items-center justify-between gap-2 border-b border-slate-100">
-                            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                                <div className="p-2 bg-amber-100 text-amber-600 rounded-xl shrink-0">
-                                        <Sparkles size={20} />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <h3 id="ai-report-modal-title" className="text-base sm:text-xl md:text-2xl font-black tracking-tight leading-tight truncate">Investigative Report</h3>
-                                        <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-widest truncate">{managerName}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                                    {!reportConfig && !reportLoading && reportContent && (
-                                        <>
-                                            {isEditing ? (
-                                                <button
-                                                    onClick={handleSaveEdit}
-                                                    disabled={saveStatus === 'saving'}
-                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
-                                                >
-                                                    {saveStatus === 'saving' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                                                    {saveStatus === 'saving' ? 'Saving...' : 'Save Changes'}
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    onClick={() => setIsEditing(true)}
-                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg transition-colors"
-                                                >
-                                                    <Edit3 size={16} />
-                                                    Edit
-                                                </button>
-                                            )}
-                                            {saveStatus === 'saved' && (
-                                                <span className="flex items-center gap-1 text-xs font-bold text-emerald-600">
-                                                    <CheckCircle size={14} /> Saved
-                                                </span>
-                                            )}
-                                        </>
-                                    )}
-                                    <button
-                                        type="button"
-                                        aria-label="Close investigative report"
-                                        onClick={() => setShowReport(false)}
-                                        className="p-2 hover:bg-slate-100 rounded-full transition-colors ml-1"
-                                    >
-                                        <X size={20} className="text-slate-400" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="p-6 md:p-8 overflow-y-auto flex-1 bg-slate-50/50">
-                                {reportConfig ? (
-                                    <div className="max-w-xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                        <div className="text-center space-y-2 mb-8">
-                                            <div className="inline-flex items-center justify-center p-3 bg-blue-50 text-blue-600 rounded-2xl mb-2">
-                                                <Settings size={28} />
-                                            </div>
-                                            <h4 className="text-xl font-black text-slate-900">Configure Your Report</h4>
-                                            <p className="text-sm text-slate-500">Customize how the AI analyzes the {managerName} network.</p>
-                                        </div>
-
-                                        <div className="space-y-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                                            <div className="space-y-3">
-                                                <label className="block text-sm font-bold text-slate-700 uppercase tracking-wider">Report Depth</label>
-                                                <div className="grid grid-cols-2 gap-3">
-                                                    <button
-                                                        onClick={() => setConfigOptions(prev => ({ ...prev, length: 'concise' }))}
-                                                        className={`p-4 border-2 rounded-xl text-left transition-all ${configOptions.length === 'concise' ? 'border-blue-500 bg-blue-50/50' : 'border-slate-100 hover:border-slate-200 hover:bg-slate-50'}`}
-                                                    >
-                                                        <div className="font-bold text-slate-900 mb-1">One-Pager</div>
-                                                        <div className="text-xs text-slate-500 font-medium">Brief executive summary of key facts.</div>
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setConfigOptions(prev => ({ ...prev, length: 'comprehensive' }))}
-                                                        className={`p-4 border-2 rounded-xl text-left transition-all ${configOptions.length === 'comprehensive' ? 'border-amber-500 bg-amber-50/50' : 'border-slate-100 hover:border-slate-200 hover:bg-slate-50'}`}
-                                                    >
-                                                        <div className="font-bold text-slate-900 mb-1">Comprehensive</div>
-                                                        <div className="text-xs text-slate-500 font-medium">Deep-dive analysis of all available data.</div>
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-3">
-                                                <label className="block text-sm font-bold text-slate-700 uppercase tracking-wider">Custom Directive <span className="text-slate-400 font-normal normal-case">(Optional)</span></label>
-                                                <textarea
-                                                    value={configOptions.directive}
-                                                    onChange={(e) => setConfigOptions(prev => ({ ...prev, directive: e.target.value }))}
-                                                    placeholder="e.g., Focus specifically on code enforcement cases & complaints in Hartford, or look into their connection with [Other Entity]."
-                                                    className="w-full p-4 border-2 border-slate-100 rounded-xl bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-sm resize-none min-h-[100px] font-medium placeholder:font-normal placeholder:text-slate-400"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="flex justify-end gap-3 pt-4">
-                                            {reportContent && (
-                                                <button
-                                                    onClick={() => setReportConfig(false)}
-                                                    className="px-6 py-3 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                                                >
-                                                    Cancel
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={handleGenerateReport}
-                                                className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-amber-400 font-black rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
-                                            >
-                                                <Sparkles size={18} />
-                                                Generate Analysis
-                                            </button>
-                                        </div>
-                                    </div>
-                                ) : reportLoading ? (
-                                    <div className="flex flex-col items-center justify-center h-[400px] gap-6 animate-in fade-in duration-500">
-                                        <div className="relative">
-                                            <div className="absolute inset-0 bg-blue-500 blur-xl opacity-20 rounded-full animate-pulse"></div>
-                                            <div className="p-4 bg-white rounded-2xl shadow-xl relative animate-bounce" style={{ animationDuration: '2s' }}>
-                                                <Loader2 size={40} className="text-blue-600 animate-spin" />
-                                            </div>
-                                        </div>
-                                        <div className="space-y-2 text-center">
-                                            <p className="text-lg font-black text-slate-900">Compiling Report...</p>
-                                            <p className="text-sm text-slate-500 font-medium">Gathering web sources, cross-referencing internal data, and structuring analysis.</p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="max-w-6xl mx-auto">
-                                        {isEditing ? (
-                                            <textarea
-                                                value={editedContent}
-                                                onChange={(e) => setEditedContent(e.target.value)}
-                                                className="w-full h-[60vh] p-6 border-2 border-blue-100 rounded-2xl bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none font-mono text-sm leading-relaxed resize-none shadow-sm"
-                                            />
-                                        ) : (
-                                            <InvestigativeReportView content={reportContent} />
-                                        )}
-                                        <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                                            <div className="flex items-center gap-2 text-xs text-slate-400 font-medium px-4 py-2 bg-slate-100/50 rounded-lg">
-                                                <Info size={14} className="shrink-0 text-amber-500" />
-                                                <span>Source-backed synthesis only. Verify interpretations against cited records and inline source links.</span>
-                                            </div>
-                                            {!isEditing && (
-                                                <button
-                                                    onClick={() => setReportConfig(true)}
-                                                    className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-2"
-                                                >
-                                                    <Settings size={14} /> Reconfigure
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>,
-                    document.body
-                )
-            }
+            {/* Investigative Dossier Modal */}
+            <InvestigativeDossierModal
+                isOpen={showReport}
+                onClose={handleCloseReportModal}
+                jurisdiction="ct"
+                networkKey={String(networkData?.network_id || networkData?.id || managerName || '')}
+                fallbackName={networkData?.parent_brand || managerName}
+                allowCustomPrompt={true}
+                customPromptEntity={managerName}
+                customPromptIsHuman={isHuman}
+            />
 
             {/* Recent Transactions Full Modal */}
             {showTxModal && typeof document !== 'undefined' && createPortal(
