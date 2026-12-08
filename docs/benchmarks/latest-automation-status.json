@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-18T11:31:13Z",
+  "updatedAt": "2026-12-08T10:31:51Z",
   "rotation": {
     "currentCycle": 1,
     "cadencePhase": "initialCoverage",
@@ -9,27 +9,27 @@
     "isDue": false,
     "isOverdue": false,
     "daysSinceLastAdvance": 0.0,
-    "lastRunAt": "2026-11-18T11:31:13Z",
-    "lastAdvancedAt": "2026-11-18T11:31:13Z",
-    "nextDueAt": "2026-11-19T05:31:13Z",
-    "nextCohortIndex": 2,
-    "nextCohortId": "cohort-02-baltimore-boston",
-    "nextCohortLabel": "Northeast & Chesapeake \u2014 Baltimore & Boston",
+    "lastRunAt": "2026-12-08T10:31:51Z",
+    "lastAdvancedAt": "2026-12-08T10:31:51Z",
+    "nextDueAt": "2026-12-09T04:31:51Z",
+    "nextCohortIndex": 3,
+    "nextCohortId": "cohort-03-detroit-miami",
+    "nextCohortLabel": "Great Lakes & South Florida \u2014 Detroit & Miami-Dade",
     "nextJurisdictions": [
-      "BALTIMORE",
-      "BOSTON"
+      "DETROIT",
+      "MIAMI"
     ],
-    "completedInCycleCount": 4,
+    "completedInCycleCount": 6,
     "totalJurisdictionsCount": 22,
     "completedJurisdictionsInCycle": [
       "CT",
       "NYC",
       "NJ",
-      "DC"
+      "DC",
+      "BALTIMORE",
+      "BOSTON"
     ],
     "remainingJurisdictionsInCycle": [
-      "BALTIMORE",
-      "BOSTON",
       "DETROIT",
       "MIAMI",
       "MINNEAPOLIS",
@@ -47,21 +47,21 @@
       "VA",
       "AR"
     ],
-    "historyCount": 2
+    "historyCount": 3
   },
   "latestAdvance": {
-    "timestamp": "2026-11-18T11:31:13Z",
+    "timestamp": "2026-12-08T10:31:51Z",
     "cycle": 1,
-    "cohortId": "cohort-01-nj-dc",
+    "cohortId": "cohort-02-baltimore-boston",
     "jurisdictions": [
-      "NJ",
-      "DC"
+      "BALTIMORE",
+      "BOSTON"
     ],
-    "totalChecks": 25,
-    "passedChecks": 25,
+    "totalChecks": 27,
+    "passedChecks": 27,
     "healedFeeds": [],
     "rolledOverToCycle": null,
-    "reportPath": "docs/benchmarks/2026-11-18-cohort-01-nj-dc-report.md",
+    "reportPath": "docs/benchmarks/2026-12-08-cohort-02-baltimore-boston-report.md",
     "notes": "Automated battery pass"
   }
 }

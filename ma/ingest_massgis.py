@@ -941,6 +941,11 @@ def build_and_save_ma_networks(conn, *, skip_oc_relink: bool = False) -> Tuple[i
             """
         )
     conn.commit()
+    try:
+        from api.landing_cache import invalidate_and_refresh_city_caches
+        invalidate_and_refresh_city_caches(conn, "ma")
+    except Exception as cache_exc:
+        log(f"! Post-MA cache refresh skipped: {cache_exc}")
     del oc_resolved
     gc.collect()
     return n_properties, n_networks

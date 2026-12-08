@@ -2426,7 +2426,7 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             "upstream_update_available": False,
         }), probed_ext_date))
 
-        # Mark completeness & city stats caches stale-while-revalidate
+        # Mark completeness & city stats caches stale-while-revalidate during commit
         cur.execute(
             """
             UPDATE kv_cache
@@ -2437,6 +2437,11 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
         )
     conn.commit()
+    try:
+        from api.landing_cache import invalidate_and_refresh_city_caches
+        invalidate_and_refresh_city_caches(conn, city)
+    except Exception as cache_exc:
+        print(f"! Post-save cache refresh skipped for {city}: {cache_exc}")
     print(f"✓ Data successfully written for {city}.")
 
 def populate_city(conn, city):
@@ -2958,6 +2963,11 @@ def rebuild_city_networks_from_db(conn, city: str):
             (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
         )
     conn.commit()
+    try:
+        from api.landing_cache import invalidate_and_refresh_city_caches
+        invalidate_and_refresh_city_caches(conn, city)
+    except Exception as cache_exc:
+        print(f"! Post-rebuild cache refresh skipped for {city}: {cache_exc}")
     print(f"✓ Rebuilt {len(db_networks):,} networks in {city}_networks (preserved {city}_bbl_stats).")
     return len(db_networks)
 

@@ -1540,11 +1540,13 @@ def rebuild_single_jurisdiction_profiled(conn, jur: str) -> Dict[str, Any]:
     else:
         raise ValueError(f"Unknown jurisdiction kind: {kind}")
 
-    # Invalidate stale per-jurisdiction top-networks kv_cache entry
+    # Invalidate & refresh per-jurisdiction stats/top-networks kv_cache entries
     try:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM kv_cache WHERE key LIKE %s", (f"city_top_nets:%:{jur}:%",))
         conn.commit()
+        from api.landing_cache import invalidate_and_refresh_city_caches
+        invalidate_and_refresh_city_caches(conn, jur, refresh_top_networks=False)
     except Exception:
         conn.rollback()
 

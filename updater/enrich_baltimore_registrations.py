@@ -74,6 +74,12 @@ def update_status(conn, status: str, details: Dict[str, Any], external_last_upda
             """
         )
     conn.commit()
+    if status == "success":
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, "baltimore")
+        except Exception as exc:
+            logger.debug("Post-Baltimore reg cache refresh skipped: %s", exc)
 
 
 def enrich_baltimore_registrations(limit: Optional[int] = None) -> Dict[str, Any]:

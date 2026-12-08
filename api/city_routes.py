@@ -4,6 +4,8 @@ api/city_routes.py
 FastAPI routes for multi-city network data (NYC, DC, Baltimore, LA).
 """
 
+import contextvars
+from contextlib import contextmanager
 import datetime as dt
 import time
 import json
@@ -168,14 +170,31 @@ def _validate_city(city: str):
         raise HTTPException(status_code=400, detail=f"Unsupported city: {city}")
     return c
 
-def _query(sql: str, params=None, *, timeout_ms: int | None = 15000, lock_timeout_ms: int | None = 4000) -> list[dict]:
+_active_conn_var: contextvars.ContextVar = contextvars.ContextVar("_city_routes_active_conn", default=None)
+
+
+@contextmanager
+def using_connection(conn):
+    """Route internal city_routes queries through a caller-managed DB connection."""
+    token = _active_conn_var.set(conn)
     try:
-        conn = db_module.db_pool.getconn()
-    except psycopg2.pool.PoolError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Database is temporarily busy; please retry in a moment.",
-        ) from exc
+        yield
+    finally:
+        _active_conn_var.reset(token)
+
+
+def _query(sql: str, params=None, *, timeout_ms: int | None = 15000, lock_timeout_ms: int | None = 4000) -> list[dict]:
+    active_conn = _active_conn_var.get()
+    if active_conn is not None:
+        conn = active_conn
+    else:
+        try:
+            conn = db_module.db_pool.getconn()
+        except psycopg2.pool.PoolError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Database is temporarily busy; please retry in a moment.",
+            ) from exc
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("SET LOCAL jit = off")
@@ -194,7 +213,8 @@ def _query(sql: str, params=None, *, timeout_ms: int | None = 15000, lock_timeou
         conn.rollback()
         raise
     finally:
-        db_module.db_pool.putconn(conn)
+        if active_conn is None:
+            db_module.db_pool.putconn(conn)
 
 _PLACEHOLDER_OWNER_SQL_PATTERN = (
     r"^\s*[*#_~\-\s]*(?:"
@@ -532,7 +552,7 @@ _bg_refresh_inflight: set[str] = set()
 _bg_refresh_lock = threading.Lock()
 _city_stats_locks: dict[str, threading.Lock] = {}
 STATS_TTL = 86400  # 24 hours (persisted in kv_cache)
-L1_MEM_TTL = 15    # 15s L1 RAM cache so external kv_cache invalidations propagate immediately
+L1_MEM_TTL = 5     # 5s L1 RAM cache so external kv_cache invalidations propagate promptly
 
 
 def _kv_get(cache_key: str) -> tuple[dict | list | None, bool]:
@@ -554,7 +574,8 @@ def _kv_get(cache_key: str) -> tuple[dict | list | None, bool]:
 
 def _kv_set(cache_key: str, payload) -> None:
     try:
-        conn = db_module.db_pool.getconn()
+        active_conn = _active_conn_var.get()
+        conn = active_conn if active_conn is not None else db_module.db_pool.getconn()
         try:
             with conn.cursor() as cur:
                 cur.execute(
@@ -578,7 +599,8 @@ def _kv_set(cache_key: str, payload) -> None:
                 )
             conn.commit()
         finally:
-            db_module.db_pool.putconn(conn)
+            if active_conn is None:
+                db_module.db_pool.putconn(conn)
     except Exception as exc:
         logger.debug("kv_cache write skipped for %s: %s", cache_key, exc)
 
@@ -612,9 +634,10 @@ def city_stats(city: str, force_refresh: bool = False):
             return _stats_cache[cache_key]
         kv_val, is_fresh = _kv_get(cache_key)
         if kv_val is not None:
-            _stats_cache[cache_key] = kv_val
-            _stats_ts[cache_key] = now
-            if not is_fresh:
+            if is_fresh:
+                _stats_cache[cache_key] = kv_val
+                _stats_ts[cache_key] = now
+            else:
                 _spawn_kv_refresh(cache_key, lambda: city_stats(c, force_refresh=True))
             return kv_val
 
@@ -628,8 +651,9 @@ def city_stats(city: str, force_refresh: bool = False):
                 return _stats_cache[cache_key]
             kv_val, is_fresh = _kv_get(cache_key)
             if kv_val is not None:
-                _stats_cache[cache_key] = kv_val
-                _stats_ts[cache_key] = now
+                if is_fresh:
+                    _stats_cache[cache_key] = kv_val
+                    _stats_ts[cache_key] = now
                 return kv_val
 
         # Dynamically inject table names based on whitelisted city.
@@ -1397,13 +1421,20 @@ def city_top_networks(
     force_refresh: bool = Query(False),
 ):
     c = _validate_city(city)
+    limit = int(limit.default if hasattr(limit, "default") else limit)
+    min_buildings = int(min_buildings.default if hasattr(min_buildings, "default") else min_buildings)
+    sort_by = str(sort_by.default if hasattr(sort_by, "default") else sort_by)
+    include_institutional = bool(include_institutional.default if hasattr(include_institutional, "default") else include_institutional)
+    owner_typology = owner_typology.default if hasattr(owner_typology, "default") else owner_typology
+    force_refresh = bool(force_refresh.default if hasattr(force_refresh, "default") else force_refresh)
     allowed_typologies = {
         "institutional_sfr_reit", "corporate_multifamily", "regional_operator",
         "out_of_state_investor", "nonprofit_cdc_housing", "public_housing_authority",
         "hoa_condo_coop", "commercial_or_industrial", "government_or_utility",
         "local_small_owner", "residential_landlords",
     }
-    typ_filter = (owner_typology or "").strip().lower()
+    raw_typ = owner_typology if isinstance(owner_typology, str) else ""
+    typ_filter = raw_typ.strip().lower()
     if typ_filter in ("", "all"):
         typ_filter = ""
     elif typ_filter not in allowed_typologies:
@@ -1433,9 +1464,10 @@ def city_top_networks(
             return _networks_cache[net_cache_key]
         kv_nets, is_fresh = _kv_get(net_cache_key)
         if kv_nets is not None:
-            _networks_cache[net_cache_key] = kv_nets
-            _networks_ts[net_cache_key] = now
-            if not is_fresh:
+            if is_fresh:
+                _networks_cache[net_cache_key] = kv_nets
+                _networks_ts[net_cache_key] = now
+            else:
                 _spawn_kv_refresh(
                     net_cache_key,
                     lambda: city_top_networks(

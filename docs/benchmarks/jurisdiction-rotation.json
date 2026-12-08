@@ -15,14 +15,16 @@
     }
   },
   "currentCycle": 1,
-  "nextCohortIndex": 2,
-  "lastRunAt": "2026-11-18T11:31:13Z",
-  "lastAdvancedAt": "2026-11-18T11:31:13Z",
+  "nextCohortIndex": 3,
+  "lastRunAt": "2026-12-08T10:31:51Z",
+  "lastAdvancedAt": "2026-12-08T10:31:51Z",
   "completedJurisdictionsInCycle": [
     "CT",
     "NYC",
     "NJ",
-    "DC"
+    "DC",
+    "BALTIMORE",
+    "BOSTON"
   ],
   "cohorts": [
     {
@@ -430,6 +432,21 @@
       "healedFeeds": [],
       "rolledOverToCycle": null,
       "reportPath": "docs/benchmarks/2026-11-18-cohort-01-nj-dc-report.md",
+      "notes": "Automated battery pass"
+    },
+    {
+      "timestamp": "2026-12-08T10:31:51Z",
+      "cycle": 1,
+      "cohortId": "cohort-02-baltimore-boston",
+      "jurisdictions": [
+        "BALTIMORE",
+        "BOSTON"
+      ],
+      "totalChecks": 27,
+      "passedChecks": 27,
+      "healedFeeds": [],
+      "rolledOverToCycle": null,
+      "reportPath": "docs/benchmarks/2026-12-08-cohort-02-baltimore-boston-report.md",
       "notes": "Automated battery pass"
     }
   ]

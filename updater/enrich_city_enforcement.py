@@ -311,6 +311,18 @@ def update_status(
             )
         cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix'")
     conn.commit()
+    if status == "success" and source_name.endswith("_ENFORCEMENT"):
+        base = source_name[: -len("_ENFORCEMENT")].replace("_CODE", "").lower()
+        cities_to_refresh = [base]
+        if base == "boston":
+            cities_to_refresh.append("ma")
+        elif base == "minneapolis":
+            cities_to_refresh.append("mn")
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, cities_to_refresh)
+        except Exception as exc:
+            logger.debug("Post-enforcement cache refresh skipped for %s: %s", cities_to_refresh, exc)
 
 
 def fetch_ckan_package_modified(package_id: str) -> Optional[dt.date]:

@@ -1773,10 +1773,10 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
             """
             UPDATE kv_cache
             SET created_at = NOW() - INTERVAL '30 days'
-            WHERE key IN ('completeness_matrix', %s)
+            WHERE key IN ('completeness_matrix', %s, %s)
                OR key LIKE %s
             """,
-            (f"city_stats:v1:{jur}", f"city_top_nets:v1:{jur}:%"),
+            (f"city_stats:v2:{jur}", f"city_stats:v1:{jur}", f"city_top_nets:%:{jur}:%"),
         )
     conn.commit()
     del oc_resolved
@@ -1805,6 +1805,11 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
         },
         ext_date=ingested_ext_date,
     )
+    try:
+        from api.landing_cache import invalidate_and_refresh_city_caches
+        invalidate_and_refresh_city_caches(conn, jur)
+    except Exception as cache_exc:
+        log(f"! Post-build cache refresh skipped for {jur}: {cache_exc}")
     return n_properties, n_networks
 
 

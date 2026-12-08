@@ -198,6 +198,12 @@ def update_status(conn, status: str, details: Dict[str, Any], external_last_upda
             """
         )
     conn.commit()
+    if status == "success":
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, "dc")
+        except Exception as exc:
+            logger.debug("Post-DC license cache refresh skipped: %s", exc)
 
 
 def enrich_dc_rental_licenses(limit: Optional[int] = None, rebuild_networks: bool = True) -> Dict[str, Any]:

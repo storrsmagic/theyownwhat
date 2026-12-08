@@ -14,7 +14,7 @@ import logging
 import os
 import threading
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Iterable, List, Tuple
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -144,6 +144,146 @@ def _code_case_val(net: Dict[str, Any]) -> int:
     return 0
 
 
+_SORT_COL_TO_SORT_BY: Dict[str, str] = {
+    "building_count": "buildings",
+    "unit_count": "units",
+    "display_name": "name",
+    "open_violations": "open_violations",
+    "total_violations": "code_cases",
+    "evictions_total": "evictions",
+    "tax_delinquent_buildings": "tax_delinquent",
+}
+
+
+def _parse_top_nets_cache_key(cache_key: str, expected_city: str) -> Dict[str, Any] | None:
+    """Parse `city_top_nets:v4:{city}:{sort_col}:{limit}:{min_b}:{inst}:{typ}` into kwargs."""
+    parts = cache_key.split(":")
+    if len(parts) < 8 or parts[0] != "city_top_nets" or parts[1] != "v4" or parts[2] != expected_city:
+        return None
+    try:
+        sort_col = parts[3]
+        limit = max(1, min(int(parts[4]), 100))
+        min_buildings = max(0, min(int(parts[5]), 1000))
+        include_inst = bool(int(parts[6]))
+        typ = ":".join(parts[7:])
+    except (TypeError, ValueError):
+        return None
+    return {
+        "limit": limit,
+        "min_buildings": min_buildings,
+        "sort_by": _SORT_COL_TO_SORT_BY.get(sort_col, "buildings"),
+        "include_institutional": include_inst,
+        "owner_typology": None if not typ or typ == "all" else typ,
+    }
+
+
+def invalidate_and_refresh_city_caches(
+    conn,
+    cities: Iterable[str] | str,
+    *,
+    refresh_stats: bool = True,
+    refresh_top_networks: bool = True,
+) -> Dict[str, Any]:
+    """Mark completeness/city kv_cache rows stale-while-revalidate, then eagerly recompute city caches."""
+    raw_list = [cities] if isinstance(cities, str) else list(cities or [])
+    normalized = list(dict.fromkeys(str(c).strip().lower() for c in raw_list if str(c).strip()))
+    summary: Dict[str, Any] = {"cities": normalized, "stats_refreshed": [], "top_nets_refreshed": {}}
+    if not normalized or conn is None:
+        return summary
+
+    existing_top_keys: Dict[str, List[str]] = {}
+    try:
+        with conn.cursor() as cur:
+            _ensure_kv_table(cur)
+            for c in normalized:
+                if refresh_top_networks:
+                    cur.execute(
+                        "SELECT key FROM kv_cache WHERE key LIKE %s ORDER BY key LIMIT 8",
+                        (f"city_top_nets:v4:{c}:%",),
+                    )
+                    existing_top_keys[c] = [r[0] for r in cur.fetchall() if r and r[0]]
+                cur.execute(
+                    """
+                    UPDATE kv_cache
+                    SET created_at = NOW() - INTERVAL '25 hours'
+                    WHERE key IN ('completeness_matrix', %s, %s)
+                       OR key LIKE %s
+                       OR key LIKE %s
+                    """,
+                    (
+                        f"city_stats:v2:{c}",
+                        f"city_stats:v1:{c}",
+                        f"city_top_nets:%:{c}:%",
+                        f"monitor_non_ct:%:{c}:%",
+                    ),
+                )
+        conn.commit()
+    except Exception as exc:
+        logger.debug("kv_cache stale mark skipped for %s: %s", normalized, exc)
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return summary
+
+    if not refresh_stats and not refresh_top_networks:
+        return summary
+
+    try:
+        from api.city_routes import VALID_CITIES, city_stats, city_top_networks, using_connection
+    except Exception as exc:
+        logger.debug("city_routes import skipped during cache refresh: %s", exc)
+        return summary
+
+    with using_connection(conn):
+        for c in normalized:
+            if c not in VALID_CITIES:
+                continue
+            try:
+                with conn.cursor() as cur:
+                    ready = _table_exists(cur, f"{c}_properties") and _table_exists(cur, f"{c}_networks")
+                conn.commit()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                ready = False
+            if not ready:
+                continue
+
+            if refresh_stats:
+                try:
+                    city_stats(c, force_refresh=True)
+                    summary["stats_refreshed"].append(c)
+                except Exception as exc:
+                    logger.warning("Eager city_stats refresh failed for %s: %s", c, exc)
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
+
+            if refresh_top_networks and existing_top_keys.get(c):
+                refreshed_keys = 0
+                for key in existing_top_keys[c]:
+                    kwargs = _parse_top_nets_cache_key(key, c)
+                    if not kwargs:
+                        continue
+                    try:
+                        city_top_networks(c, force_refresh=True, **kwargs)
+                        refreshed_keys += 1
+                    except Exception as exc:
+                        logger.warning("Eager city_top_networks refresh failed for %s (%s): %s", c, key, exc)
+                        try:
+                            conn.rollback()
+                        except Exception:
+                            pass
+                if refreshed_keys:
+                    summary["top_nets_refreshed"][c] = refreshed_keys
+
+    return summary
+
+
 def build_and_store_landing_snapshot(conn=None) -> Dict[str, Any]:
     """Recompute the full landing snapshot from loaded source tables and persist to kv_cache."""
     global _MEM_SNAPSHOT, _MEM_TS
@@ -168,7 +308,7 @@ def build_and_store_landing_snapshot(conn=None) -> Dict[str, Any]:
     if db_module.db_pool is None:
         db_module.init_db_pool()
 
-    from api.city_routes import city_stats, city_top_networks
+    from api.city_routes import VALID_CITIES, city_stats, city_top_networks
 
     stats_by_dataset: Dict[str, Any] = {}
     top_properties: Dict[str, List[Dict[str, Any]]] = {}
@@ -298,6 +438,38 @@ def build_and_store_landing_snapshot(conn=None) -> Dict[str, Any]:
                     top_evictions[d_key] = d_ev
                     if d_cd is not None:
                         top_code[d_key] = d_cd
+
+        standalone_cities: List[Tuple[str, bool]] = []
+        landing_prefixes = set(DATASET_KEY_TO_CITY_PREFIX.values())
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            for prefix in sorted(VALID_CITIES):
+                if prefix in landing_prefixes:
+                    continue
+                if _table_exists(cur, f"{prefix}_networks") and _table_exists(cur, f"{prefix}_properties"):
+                    standalone_cities.append((prefix, _table_exists(cur, f"{prefix}_bbl_stats")))
+
+        def _warm_standalone_city(item: Tuple[str, bool]) -> None:
+            prefix, has_bbl_stats = item
+            try:
+                city_stats(prefix, force_refresh=True)
+            except Exception as exc:
+                logger.warning("Standalone warmup stats failed for %s: %s", prefix, exc)
+            warm_specs = [("buildings", 15, 2), ("buildings", 12, 1)]
+            if has_bbl_stats:
+                warm_specs.append(("code_cases", 5, 1))
+            for sort_by, lim, min_b in warm_specs:
+                try:
+                    city_top_networks(
+                        prefix, limit=lim, min_buildings=min_b, sort_by=sort_by,
+                        include_institutional=False, force_refresh=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Standalone warmup top_nets failed for %s (%s): %s", prefix, sort_by, exc)
+
+        if standalone_cities:
+            with ThreadPoolExecutor(max_workers=min(3, len(standalone_cities))) as pool:
+                for fut in as_completed([pool.submit(_warm_standalone_city, item) for item in standalone_cities]):
+                    fut.result()
 
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             snapshot = {

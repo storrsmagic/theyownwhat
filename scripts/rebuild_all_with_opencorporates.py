@@ -228,8 +228,8 @@ def main() -> int:
                 for jur_slug in [*ALL_CITIES, "nj", "nyc", *(s[0] for s in ALL_STATES)]:
                     if only_set is None or jur_slug in only_set:
                         cur.execute(
-                            "DELETE FROM kv_cache WHERE key = %s OR key LIKE %s",
-                            (f"city_stats:v1:{jur_slug}", f"city_top_nets:v1:{jur_slug}:%"),
+                            "DELETE FROM kv_cache WHERE key IN (%s, %s) OR key LIKE %s",
+                            (f"city_stats:v2:{jur_slug}", f"city_stats:v1:{jur_slug}", f"city_top_nets:%:{jur_slug}:%"),
                         )
             conn_cache.commit()
             from api.landing_cache import build_and_store_landing_snapshot
