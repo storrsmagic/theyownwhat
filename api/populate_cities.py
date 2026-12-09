@@ -16,6 +16,7 @@ from api.shared_utils import (
     compose_address,
     extract_owner_family_key,
     extract_postal_street_zip_key,
+    filter_non_human_entity_aliases,
     get_email_match_key,
     is_excluded_third_party_address,
     is_excluded_third_party_entity,
@@ -2276,11 +2277,16 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             name: count for name, count in owner_counts.items()
             if name not in human_owner_counts
         }
-        source_human_names = [
+        raw_human_names = [
             name for name, _ in sorted(
                 human_owner_counts.items(), key=lambda item: (-item[1], item[0])
             )
         ]
+        source_human_names = filter_non_human_entity_aliases(
+            raw_human_names,
+            display_name=display_name,
+            member_names=[p["owner_name"] for p in group if p.get("owner_name")],
+        )
         primary_human_name = source_human_names[0] if source_human_names else None
 
         network_key = f"network_{city}_{root_bbl.lower().replace(' ', '_')}"
@@ -2437,6 +2443,7 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
         )
     conn.commit()
+    realign_enrichment_keys_after_city_rebuild(conn, city)
     try:
         from api.landing_cache import invalidate_and_refresh_city_caches
         invalidate_and_refresh_city_caches(conn, city)
@@ -2496,6 +2503,140 @@ CITY_OC_STATE_MAP = {
     "minneapolis": "MN",
     "milwaukee": "WI",
 }
+
+
+def realign_enrichment_keys_after_city_rebuild(conn, city: str) -> dict:
+    """Re-align orphaned `network_web_enrichment` and `network_owner_typology` keys after
+    `{city}_networks` is rebuilt (e.g. when a cluster's root BBL changes), using indexed
+    GIN `bbl_list &&` lookups on the old root BBL first and indexed `display_name = ANY(...)`
+    unique-name matches second.
+    """
+    city = city.lower().strip()
+    if not re.fullmatch(r"^[a-z][a-z0-9_]{1,23}$", city):
+        return {}
+    prefix = f"network_{city}_"
+    stats = {"web_realigned": 0, "typology_realigned": 0}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"public.{city}_networks",))
+            if not cur.fetchone()[0]:
+                return stats
+
+            for tbl, stat_key in (
+                ("network_web_enrichment", "web_realigned"),
+                ("network_owner_typology", "typology_realigned"),
+            ):
+                cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"public.{tbl}",))
+                if not cur.fetchone()[0]:
+                    continue
+
+                cur.execute(
+                    f"SELECT network_key, display_name FROM {tbl} WHERE jurisdiction = %s",
+                    (city,),
+                )
+                tbl_rows = cur.fetchall()
+                if not tbl_rows:
+                    continue
+                existing_tbl_keys = {r[0] for r in tbl_rows if r[0]}
+                all_keys = list(existing_tbl_keys)
+                cur.execute(
+                    f"SELECT network_key FROM {city}_networks WHERE network_key = ANY(%s)",
+                    (all_keys,),
+                )
+                live_keys = {r[0] for r in cur.fetchall()}
+                orphaned = [(nk, dn) for nk, dn in tbl_rows if nk and nk not in live_keys]
+                if not orphaned:
+                    continue
+
+                # Pass 1 (GIN indexed `bbl_list &&`): match old root_bbl against live clusters
+                bbl_candidates = []
+                orphan_root_by_key = {}
+                for nk, _dn in orphaned:
+                    if nk.lower().startswith(prefix):
+                        root_bbl = nk[len(prefix):]
+                        if root_bbl:
+                            orphan_root_by_key[nk] = root_bbl.lower()
+                            bbl_candidates.extend((root_bbl, root_bbl.upper(), root_bbl.lower()))
+
+                bbl_to_net = {}
+                if bbl_candidates:
+                    cur.execute(
+                        f"""
+                        SELECT network_key, display_name, member_names, bbl_list
+                        FROM {city}_networks
+                        WHERE bbl_list && %s::text[]
+                        """,
+                        (list(dict.fromkeys(bbl_candidates)),),
+                    )
+                    for n_key, n_disp, n_members, n_bbls in cur.fetchall():
+                        mset = {str(m).strip().upper() for m in (n_members or ()) if m}
+                        if n_disp:
+                            mset.add(str(n_disp).strip().upper())
+                        for b in (n_bbls or ()):
+                            if b:
+                                bbl_to_net[str(b).lower()] = (n_key, mset)
+
+                updates = []
+                remaining = []
+                for nk, dn in orphaned:
+                    dn_up = str(dn or "").strip().upper()
+                    root_l = orphan_root_by_key.get(nk)
+                    hit = bbl_to_net.get(root_l) if root_l else None
+                    if hit and hit[0] not in existing_tbl_keys and (not dn_up or dn_up in hit[1]):
+                        existing_tbl_keys.add(hit[0])
+                        updates.append((hit[0], city, nk))
+                    else:
+                        remaining.append((nk, dn))
+
+                # Pass 2 (btree indexed `display_name = ANY`): unique exact display_name match
+                if remaining:
+                    cand_names = []
+                    for _nk, dn in remaining:
+                        if dn and str(dn).strip():
+                            s = str(dn).strip()
+                            cand_names.extend((s, s.upper()))
+                    if cand_names:
+                        cur.execute(
+                            f"""
+                            SELECT network_key, display_name
+                            FROM {city}_networks
+                            WHERE display_name = ANY(%s)
+                            """,
+                            (list(dict.fromkeys(cand_names)),),
+                        )
+                        by_uname = {}
+                        for n_key, n_disp in cur.fetchall():
+                            u = str(n_disp or "").strip().upper()
+                            if u:
+                                by_uname.setdefault(u, []).append(n_key)
+                        for nk, dn in remaining:
+                            u = str(dn or "").strip().upper()
+                            hits = by_uname.get(u) or []
+                            if len(hits) == 1 and hits[0] not in existing_tbl_keys:
+                                existing_tbl_keys.add(hits[0])
+                                updates.append((hits[0], city, nk))
+
+                if updates:
+                    cur.executemany(
+                        f"""
+                        UPDATE {tbl}
+                           SET network_key = %s
+                         WHERE jurisdiction = %s
+                           AND network_key = %s
+                        """,
+                        updates,
+                    )
+                    stats[stat_key] = len(updates)
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        print(f"! Post-rebuild enrichment key realignment skipped for {city}: {exc}")
+    if stats["web_realigned"] or stats["typology_realigned"]:
+        print(
+            f"  Re-aligned {stats['web_realigned']} dossier/web-enrichment and "
+            f"{stats['typology_realigned']} typology key(s) for {city}."
+        )
+    return stats
 
 
 def rebuild_city_networks_from_db(conn, city: str):
@@ -2866,11 +3007,13 @@ def rebuild_city_networks_from_db(conn, city: str):
             name: count for name, count in owner_counts.items()
             if looks_like_person_owner(name)
         }
+        trusted_human_names = []
         # Fold in licensed/registered human owner contacts (excluding high-cardinality managing agents)
         for p in group:
             for h_norm, h_raw in bbl_contact_humans.get(p['bbl'], ()):
                 if looks_like_person_owner(h_raw):
                     human_owner_counts[h_raw] = human_owner_counts.get(h_raw, 0) + 1
+                    trusted_human_names.append(h_raw)
 
         oc_company_ids = set()
         oc_holding_entities = set()
@@ -2883,6 +3026,7 @@ def rebuild_city_networks_from_db(conn, city: str):
                 for h_raw in info.get("humans", ()):
                     if looks_like_person_owner(h_raw):
                         human_owner_counts[h_raw] = human_owner_counts.get(h_raw, 0) + 1
+                        trusted_human_names.append(h_raw)
                 oc_holding_entities.update(info.get("holding_entities", ()))
                 oc_raw_hq_addrs.update(info.get("raw_hq_addresses", ()))
 
@@ -2890,11 +3034,17 @@ def rebuild_city_networks_from_db(conn, city: str):
             name: count for name, count in owner_counts.items()
             if not looks_like_person_owner(name)
         }
-        source_human_names = [
+        raw_human_names = [
             name for name, _ in sorted(
                 human_owner_counts.items(), key=lambda item: (-item[1], item[0])
             )
         ]
+        source_human_names = filter_non_human_entity_aliases(
+            raw_human_names,
+            display_name=display_name,
+            member_names=[p.get('owner_name') for p in group if p.get('owner_name')] + list(oc_holding_entities),
+            trusted_human_names=trusted_human_names,
+        )
         primary_human_name = source_human_names[0] if source_human_names else None
         network_key = f"network_{city}_{root_bbl.lower().replace(' ', '_')}"
         anchor_type = "corp"
@@ -2963,6 +3113,12 @@ def rebuild_city_networks_from_db(conn, city: str):
             (f"city_stats:v2:{city}", f"city_stats:v1:{city}", f"city_top_nets:%:{city}:%"),
         )
     conn.commit()
+    realign_enrichment_keys_after_city_rebuild(conn, city)
+    try:
+        from updater.post_rebuild_label_audit import audit_jurisdiction_labels
+        audit_jurisdiction_labels(conn, city, limit=250, with_web_audit=False)
+    except Exception as audit_exc:
+        print(f"! Post-rebuild label audit skipped for {city}: {audit_exc}")
     try:
         from api.landing_cache import invalidate_and_refresh_city_caches
         invalidate_and_refresh_city_caches(conn, city)

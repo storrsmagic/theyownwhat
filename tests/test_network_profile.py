@@ -412,6 +412,39 @@ class TestNetworkProfile(unittest.TestCase):
         smiths = [c for c in merged if "SMITH" in (c.get("full_name") or "").upper()]
         self.assertEqual(len(smiths), 3)
 
+    def test_derive_profile_filters_entity_stem_aliases_for_real_officers(self):
+        prof = derive_network_business_profile(
+            "HANTZ WOODLANDS LLC",
+            ["HANTZ WOODLANDS", "HANTZ WOODLANDS LLC", "HANTZ WOODLAND", "HANTZ WOODLAND LLC"],
+            ["1265 PARKVIEW, DETROIT, MI, 48214"],
+            {
+                "primary_human_name": "HANTZ WOODLANDS",
+                "source_human_names": ["HANTZ WOODLANDS", "HANTZ WOODLAND", "SCORE, MICHAEL"],
+            },
+            {
+                "corp_parents": [],
+                "oc_care_of": [],
+                "oc_hq_addresses": [("1265 PARKVIEW, DETROIT, MI, 48214", 14)],
+                "direct_officer_counts": [("MICHAEL SCORE", 3)],
+                "hq_operating_cos": [],
+            },
+        )
+        self.assertEqual(prof["representative_human_name"], "MICHAEL SCORE")
+        self.assertEqual(prof["key_officers"], ["MICHAEL SCORE"])
+
+        dev_prof = derive_network_business_profile(
+            "NEW FAR EAST SIDE DEVELOPMENT",
+            ["NEW FAR EAST SIDE DEVELOPMENT", "NEW FAR EAST SIDE DEVELPOMENT"],
+            ["415 BURNS DRIVE STE 100, DETROIT, MI, 48214"],
+            {
+                "primary_human_name": "NEW FAR EAST SIDE DEVELPOMENT",
+                "source_human_names": ["NEW FAR EAST SIDE DEVELPOMENT"],
+            },
+            {},
+        )
+        self.assertIsNone(dev_prof["representative_human_name"])
+        self.assertEqual(dev_prof["key_officers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,16 +15,18 @@
     }
   },
   "currentCycle": 1,
-  "nextCohortIndex": 3,
-  "lastRunAt": "2026-12-08T10:31:51Z",
-  "lastAdvancedAt": "2026-12-08T10:31:51Z",
+  "nextCohortIndex": 4,
+  "lastRunAt": "2026-12-09T11:13:07Z",
+  "lastAdvancedAt": "2026-12-09T11:13:07Z",
   "completedJurisdictionsInCycle": [
     "CT",
     "NYC",
     "NJ",
     "DC",
     "BALTIMORE",
-    "BOSTON"
+    "BOSTON",
+    "DETROIT",
+    "MIAMI"
   ],
   "cohorts": [
     {
@@ -447,6 +449,21 @@
       "healedFeeds": [],
       "rolledOverToCycle": null,
       "reportPath": "docs/benchmarks/2026-12-08-cohort-02-baltimore-boston-report.md",
+      "notes": "Automated battery pass"
+    },
+    {
+      "timestamp": "2026-12-09T11:13:07Z",
+      "cycle": 1,
+      "cohortId": "cohort-03-detroit-miami",
+      "jurisdictions": [
+        "DETROIT",
+        "MIAMI"
+      ],
+      "totalChecks": 24,
+      "passedChecks": 24,
+      "healedFeeds": [],
+      "rolledOverToCycle": null,
+      "reportPath": "docs/benchmarks/2026-12-09-cohort-03-detroit-miami-report.md",
       "notes": "Automated battery pass"
     }
   ]

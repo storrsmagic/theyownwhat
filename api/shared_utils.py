@@ -1,7 +1,7 @@
 # shared_utils.py
 import re
 from functools import lru_cache
-from typing import Optional, Set
+from typing import List, Optional, Sequence, Set
 
 from api.linking_rules import (
     get_learned_address_aliases,
@@ -255,18 +255,20 @@ def normalize_person_name(name: str) -> str:
 
 BUSINESS_ENTITY_TERMS = {
     'APARTMENT', 'APARTMENTS', 'ASSOC', 'ASSOCIATES', 'ASSOCIATION',
-    'AUTHORITY', 'BANK', 'BOARD', 'BORROWER', 'BUILDERS', 'CENTER', 'CHURCH',
+    'AUTHORITY', 'BANK', 'BOARD', 'BORROWER', 'BUILDERS', 'CDC', 'CENTER', 'CHURCH',
     'CLUB', 'COM', 'COMMONS', 'COMMONWEALTH', 'COMMUNITY', 'CONDOMINIUM',
     'CONDOMINIUMS', 'CONDO', 'CONDOS', 'COOPERATIVE', 'COUNCIL', 'COUNTY',
-    'CO', 'COMPANY', 'CORP', 'CORPORATION', 'DBA', 'DEVELOPMENT', 'DISTRIBUTORS',
+    'CO', 'COMPANY', 'CORP', 'CORPORATION', 'DBA', 'DEPT', 'DEVEL', 'DEVELOP',
+    'DEVELOPMENT', 'DEVELP', 'DEVELPOMENT', 'DISTRIBUTORS',
     'ENT', 'ENTERPRISE', 'ENTERPRISES', 'ESTATE', 'ESTATES', 'FOUNDATION',
     'FUND', 'GARDENS', 'GOVERNMENT', 'GROUP', 'HDFC', 'HOLDCO', 'HOLDING',
     'HOLDINGS', 'HOMES', 'HOSPITAL', 'HOUSING', 'INC', 'INCORPORATED',
-    'INVESTMENT', 'INVESTMENTS', 'LDHA', 'LLC', 'LLLP', 'LLP', 'LP', 'LPS',
-    'LTD', 'MANAGEMENT', 'MANOR', 'MINISTRY', 'MUNICIPAL', 'MUSEUM', 'MUTUAL',
-    'OPCO', 'PARTNER', 'PARTNERS', 'PARTNERSHIP', 'PC', 'PLAZA', 'PLLC',
-    'PORTFOLIO', 'PROJECT', 'PROPCO', 'PROPERTIES', 'PROPERTY', 'REAL',
-    'REALTY', 'REDEVELOPMENT', 'RENEWAL', 'RESIDENTIAL', 'SCHOOL', 'SERVICES',
+    'INVESTMENT', 'INVESTMENTS', 'LDHA', 'LDHALLC', 'LDHALP', 'LLC', 'LLLP',
+    'LLP', 'LOFTS', 'LP', 'LPS', 'LTD', 'MANAGEMENT', 'MANOR', 'MINISTRY',
+    'MUNICIPAL', 'MUSEUM', 'MUTUAL', 'OPCO', 'PARTNER', 'PARTNERS',
+    'PARTNERSHIP', 'PC', 'PLAZA', 'PLLC', 'PORTFOLIO', 'PRESERVATION',
+    'PROJECT', 'PROPCO', 'PROPERTIES', 'PROPERTY', 'REAL', 'REALTY',
+    'REDEVELOPMENT', 'RENEWAL', 'RESIDENTIAL', 'SCHOOL', 'SERVICES',
     'SFR', 'SOCIETY', 'STATE', 'TA', 'TOWERS', 'TRUST', 'UNIVERSITY', 'VENTURES',
     'VILLAGE',
 }
@@ -353,17 +355,19 @@ _PERSON_FIDUCIARY_ROLE_RE = re.compile(r"\b(?:TRUSTEES?|TRST|TTES?|TRS|TS|TT)\b"
 NON_PERSON_COMPLEX_OR_PREPOSITION_TOKENS = {
     'THE', 'AT', 'OF', 'IN', 'ON', 'FOR', 'BY', 'DBA', 'TA', 'AKA', 'FKA',
     'ENT', 'BLDRS', 'BUILDERS', 'HOMES', 'GARDENS', 'VILLAGE', 'VILLAS',
-    'ESTATES', 'HEIGHTS', 'WOODS', 'RIDGE', 'SPRINGS', 'MEADOWS', 'MANOR',
-    'COURT', 'SQUARE', 'SQ', 'PLAZA', 'TERRACE', 'TER', 'TOWERS', 'GLEN',
-    'OAKS', 'CEDARS', 'COMMONS', 'CROSSING', 'POINTE', 'LANDING', 'HARBOR',
-    'PARK', 'RESORT', 'CLUB', 'URBAN', 'METRO', 'GLOBAL', 'NATIONAL',
-    'AMERICAN', 'REGIONAL', 'SYSTEM', 'SYSTEMS', 'SOLUTIONS',
+    'ESTATES', 'HEIGHTS', 'WOODS', 'WOODLANDS', 'RIDGE', 'SPRINGS', 'MEADOWS',
+    'MANOR', 'COURT', 'SQUARE', 'SQ', 'PLACE', 'PLAZA', 'TERRACE', 'TER',
+    'TOWERS', 'GLEN', 'OAKS', 'CEDARS', 'COMMONS', 'CROSSING', 'POINTE',
+    'LANDING', 'HARBOR', 'PARK', 'RESORT', 'CLUB', 'URBAN', 'METRO', 'GLOBAL',
+    'NATIONAL', 'AMERICAN', 'REGIONAL', 'SYSTEM', 'SYSTEMS', 'SOLUTIONS',
+    'LOFT', 'OUTDOOR', 'SEWERAGE', 'WATER',
     'SAME', 'ABOVE', 'BELOW', 'DITTO', 'SEE', 'ATTACHED', 'SCHEDULE',
     'LISTED', 'NONE', 'UNKNOWN', 'OWNER', 'OWNERS', 'TENANT', 'OCCUPANT',
 }
 
 
 _TRADE_NAME_RAW_RE = re.compile(r"\b(?:T/A|D/B/A|A/K/A|F/K/A)\b")
+_DIRECTIONAL_SIDE_RE = re.compile(r"\b(?:EAST|WEST|NORTH|SOUTH)\s+SIDE\b")
 _PERSON_ALPHA_TOKEN_RE = re.compile(r"[A-Z][A-Z-]*")
 
 
@@ -378,13 +382,15 @@ def looks_like_person_owner(name: str) -> bool:
     cleaned = normalize_business_name(name)
     if not cleaned or any(char.isdigit() for char in cleaned):
         return False
+    if _DIRECTIONAL_SIDE_RE.search(cleaned):
+        return False
     parts = cleaned.split()
     organization_fragments = (
         'PROPERT', 'APARTMENT', 'COMMONWEALTH', 'DISTRICT', 'DEPARTMENT',
         'HOUSING', 'CONDOMIN', 'COOPERAT', 'ASSOCIAT', 'FOUNDATION', 'BANK',
         'LIMITED', ' TOWER', 'CONVENT', 'BOSTON BAY', 'PORTFOLIO', 'INCORP',
-        'LLLP', ' SFR ', 'HEALTH SYSTEM', 'NEIGHBOR', 'HOPE BAY',
-        'RIVERWAY MOSAIC',
+        'LLLP', 'LDHALLC', 'LDHALP', ' SFR ', 'HEALTH SYSTEM', 'NEIGHBOR',
+        'HOPE BAY', 'RIVERWAY MOSAIC',
     )
     if any(fragment in cleaned for fragment in organization_fragments):
         return False
@@ -394,6 +400,117 @@ def looks_like_person_owner(name: str) -> bool:
     if not 2 <= len(core_parts) <= 5:
         return False
     return all(_PERSON_ALPHA_TOKEN_RE.fullmatch(part) for part in core_parts)
+
+
+_ENTITY_ALIAS_STRIP_RE = re.compile(
+    r"(?:,?\s+(?:L\.?L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
+    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?C\.?|CO\.?|COMPANY|"
+    r"L\.?D\.?H\.?A\.?(?:\s+L\.?P\.?|\s+L\.?L\.?C\.?)?|DEVELOPMENT|DEV))+\s*$",
+    re.IGNORECASE,
+)
+_INC_OR_CORP_ENTITY_RE = re.compile(
+    r"\b(?:INC\.?|INCORPORATED|CORP\.?|CORPORATION|LTD\.?|LIMITED|L\.?D\.?H\.?A\.?|CO\.?|COMPANY|DEVELOPMENT)\b",
+    re.IGNORECASE,
+)
+_NON_PERSONAL_STEM_TOKENS = frozenset({"WOODLAND", "INTRA", "MAXIMUS"})
+
+
+def _entity_stem_keys(name: str) -> set[str]:
+    up = re.sub(r"[^A-Z0-9\s]+", " ", str(name or "").upper())
+    up = re.sub(r"\s+", " ", up).strip()
+    if not up:
+        return set()
+    prev = None
+    while prev != up:
+        prev = up
+        up = _ENTITY_ALIAS_STRIP_RE.sub("", up).strip()
+    if not up:
+        return set()
+    keys = {up}
+    # Collapse leading single-letter initials (e.g. `D R HORTON` <-> `DR HORTON`)
+    toks = up.split()
+    if len(toks) >= 3 and len(toks[0]) == 1 and len(toks[1]) == 1:
+        keys.add("".join(toks[:2]) + " " + " ".join(toks[2:]))
+    return keys
+
+
+def _has_leading_initials(name: str) -> bool:
+    toks = re.sub(r"[^A-Z0-9\s]+", " ", str(name or "").upper()).split()
+    return len(toks) >= 3 and len(toks[0]) == 1 and len(toks[1]) == 1
+
+
+def filter_non_human_entity_aliases(
+    human_names: Sequence[str],
+    display_name: Optional[str] = None,
+    member_names: Sequence[str] = (),
+    trusted_human_names: Sequence[str] = (),
+) -> List[str]:
+    """Filter candidate human names with `looks_like_person_owner` and drop suffix-truncated
+    deed aliases of corporate members (e.g. `HANTZ WOODLAND` vs `HANTZ WOODLAND LLC`,
+    `D R HORTON` vs `D R HORTON INC`) while keeping genuine personal owners (`JOHN SMITH`).
+    """
+    valid_candidates: List[str] = []
+    seen_raw: set[str] = set()
+    for raw in human_names or ():
+        s = " ".join(str(raw or "").strip().split())
+        if not s or s.upper() in seen_raw:
+            continue
+        if not looks_like_person_owner(s) or is_excluded_third_party_entity(s):
+            continue
+        seen_raw.add(s.upper())
+        valid_candidates.append(s)
+
+    if not valid_candidates:
+        return []
+
+    trusted_norms = {
+        normalize_person_name(h)
+        for h in (trusted_human_names or ())
+        if h and looks_like_person_owner(h) and not is_excluded_third_party_entity(h)
+    }
+
+    corp_members = [
+        m for m in [display_name, *(member_names or ())]
+        if m and not looks_like_person_owner(m)
+    ]
+    all_entity_stems: set[str] = set()
+    inc_corp_stems: set[str] = set()
+    for m in corp_members:
+        stems = _entity_stem_keys(m)
+        all_entity_stems.update(stems)
+        if _INC_OR_CORP_ENTITY_RE.search(str(m)):
+            inc_corp_stems.update(stems)
+
+    if not all_entity_stems:
+        return valid_candidates
+
+    non_alias_candidates = [
+        h for h in valid_candidates
+        if not (_entity_stem_keys(h) & all_entity_stems)
+    ]
+    non_alias_trusted = trusted_norms - {
+        normalize_person_name(h)
+        for h in valid_candidates
+        if (_entity_stem_keys(h) & all_entity_stems)
+    }
+    has_other_human = bool(non_alias_candidates) or bool(non_alias_trusted)
+
+    kept: List[str] = []
+    for h in valid_candidates:
+        h_norm = normalize_person_name(h)
+        if h_norm in trusted_norms:
+            kept.append(h)
+            continue
+        stems = _entity_stem_keys(h)
+        if not (stems & all_entity_stems):
+            kept.append(h)
+            continue
+        toks = set(re.sub(r"[^A-Z\s]+", " ", h.upper()).split())
+        is_inc_initial_alias = bool(stems & inc_corp_stems) and _has_leading_initials(h)
+        if has_other_human or is_inc_initial_alias or bool(toks & _NON_PERSONAL_STEM_TOKENS):
+            continue
+        kept.append(h)
+    return kept
 
 
 def normalize_owner_name(name: str) -> str:
@@ -1303,7 +1420,9 @@ THIRD_PARTY_ENTITY_REGEX_BODY = (
     r"WMATA|WASHINGTON\s+METROPOLITAN\s+AREA\s+TRANSIT|SEPTA|MBTA|NJ\s+TRANSIT|NEW\s+JERSEY\s+TRANSIT|"
     r"MASS(?:ACHUSETTS)?\s+BAY\s+TRANS(?:P(?:ORTATION)?)?\s+AUTH(?:ORITY)?|TRANSIT\s+ADMIN(?:ISTRATION)?|MDOT|RTA\s*/\s*METRA|"
     r"AMTRAK|NATIONAL\s+RAILROAD|RAILROAD\s+PASSENGER|RAILROAD\s+MUSEUM|CSX\s+TRANSPORTATION|NORFOLK\s+SOUTHERN|CONRAIL|CONSOLIDATED\s+RAIL|METRO[- ]NORTH|CENTRAL\s+LINES\s+LLC|BOSTON\s*(?:&|AND)\s*MAINE\s+CORP|PAN\s+AM\s+(?:SOUTHERN|RAILWAYS)|"
-    r"TRANSIT\s+AUTHOR(?:ITY)?|TRANSPORTATION\s+AUTH(?:ORITY)?|TRANSIT\s+AGENCY|PORT\s+AUTHORITY|TURNPIKE\s+AUTH(?:ORITY|OR)?|HIGHWAY\s+AUTHORITY|CONVENTION\s+CENTER\s+AUTH(?:ORITY)?|"
+    r"TRANSIT\s+AUTHOR(?:ITY)?|TRANSPORTATION\s+AUTH(?:ORITY)?|TRANSIT\s+AGENCY|PORT\s+AUTHORITY|BRIDGE\s+AUTHORITY|TURNPIKE\s+AUTH(?:ORITY|OR)?|HIGHWAY\s+AUTHORITY|CONVENTION\s+CENTER\s+AUTH(?:ORITY)?|"
+    r"DETROIT\s+WATER\s+(?:AND|&)\s+SEWERAGE|WATER\s+(?:AND|&)\s+SEWERAGE\s+(?:DEPT|DEPARTMENT)|"
+    r"DEVELOPMENT\s+DEPARTMENT,\s+CITY|PLANNING\s+(?:AND|&)\s+DEVELOPMENT\s+DEPARTMENT|CHRISTIAN\s+CDC|"
     r"INTERNATIONAL\s+BRIDGE\s+CO|RAILROAD\s+COMPANY|RAILWAY\s+COMPANY|"
     r"POTOMAC\s+ELECTRIC\s+POWER|PEPCO|BALTIMORE\s+GAS|BALTO\.?\s+GAS|GREEN\s+MOUNTAIN\s+POWER|"
     r"EVERSOURCE|BOSTON\s+EDISON|WESTERN\s+MASS(?:ACHUSETTS)?\s+ELECTRIC|FITCHBURG\s+GAS\s*(?:\+|AND|&)\s*ELECTRIC|"

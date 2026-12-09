@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T10:31:51Z",
+  "updatedAt": "2026-12-09T11:13:07Z",
   "rotation": {
     "currentCycle": 1,
     "cadencePhase": "initialCoverage",
@@ -9,17 +9,17 @@
     "isDue": false,
     "isOverdue": false,
     "daysSinceLastAdvance": 0.0,
-    "lastRunAt": "2026-12-08T10:31:51Z",
-    "lastAdvancedAt": "2026-12-08T10:31:51Z",
-    "nextDueAt": "2026-12-09T04:31:51Z",
-    "nextCohortIndex": 3,
-    "nextCohortId": "cohort-03-detroit-miami",
-    "nextCohortLabel": "Great Lakes & South Florida \u2014 Detroit & Miami-Dade",
+    "lastRunAt": "2026-12-09T11:13:07Z",
+    "lastAdvancedAt": "2026-12-09T11:13:07Z",
+    "nextDueAt": "2026-12-10T05:13:07Z",
+    "nextCohortIndex": 4,
+    "nextCohortId": "cohort-04-minneapolis-ct-muni-a",
+    "nextCohortLabel": "Upper Midwest & CT Municipal Engines A \u2014 Minneapolis & CT Core Scrapers",
     "nextJurisdictions": [
-      "DETROIT",
-      "MIAMI"
+      "MINNEAPOLIS",
+      "CT_MUNI_COHORT_A"
     ],
-    "completedInCycleCount": 6,
+    "completedInCycleCount": 8,
     "totalJurisdictionsCount": 22,
     "completedJurisdictionsInCycle": [
       "CT",
@@ -27,11 +27,11 @@
       "NJ",
       "DC",
       "BALTIMORE",
-      "BOSTON"
+      "BOSTON",
+      "DETROIT",
+      "MIAMI"
     ],
     "remainingJurisdictionsInCycle": [
-      "DETROIT",
-      "MIAMI",
       "MINNEAPOLIS",
       "CT_MUNI_COHORT_A",
       "PHILADELPHIA",
@@ -47,21 +47,21 @@
       "VA",
       "AR"
     ],
-    "historyCount": 3
+    "historyCount": 4
   },
   "latestAdvance": {
-    "timestamp": "2026-12-08T10:31:51Z",
+    "timestamp": "2026-12-09T11:13:07Z",
     "cycle": 1,
-    "cohortId": "cohort-02-baltimore-boston",
+    "cohortId": "cohort-03-detroit-miami",
     "jurisdictions": [
-      "BALTIMORE",
-      "BOSTON"
+      "DETROIT",
+      "MIAMI"
     ],
-    "totalChecks": 27,
-    "passedChecks": 27,
+    "totalChecks": 24,
+    "passedChecks": 24,
     "healedFeeds": [],
     "rolledOverToCycle": null,
-    "reportPath": "docs/benchmarks/2026-12-08-cohort-02-baltimore-boston-report.md",
+    "reportPath": "docs/benchmarks/2026-12-09-cohort-03-detroit-miami-report.md",
     "notes": "Automated battery pass"
   }
 }

@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from api.shared_utils import (
+    filter_non_human_entity_aliases,
     is_excluded_third_party_address,
     is_excluded_third_party_entity,
     looks_like_person_owner,
@@ -787,10 +788,26 @@ def derive_network_business_profile(
     members = [str(m).strip() for m in (member_names or ()) if m and str(m).strip()]
     addrs = [str(a).strip() for a in (member_addresses or ()) if a and str(a).strip()]
 
-    primary_human = signals.get("primary_human_name")
-    source_humans = [str(h).strip() for h in (signals.get("source_human_names") or ()) if h]
-    if not primary_human and display_name and looks_like_person_owner(display_name):
-        primary_human = display_name
+    raw_primary_human = signals.get("primary_human_name")
+    raw_source_humans = [str(h).strip() for h in (signals.get("source_human_names") or ()) if h]
+    if not raw_primary_human and display_name and looks_like_person_owner(display_name):
+        raw_primary_human = display_name
+    trusted_oc_humans: List[str] = []
+    for off_nm, _cnt in (enrich.get("direct_officer_counts") or ()):
+        if off_nm:
+            trusted_oc_humans.append(str(off_nm))
+    for op_co in (enrich.get("hq_operating_cos") or ()):
+        for off_nm in (op_co.get("officers") or ()):
+            if off_nm:
+                trusted_oc_humans.append(str(off_nm))
+    filtered_humans = filter_non_human_entity_aliases(
+        ([raw_primary_human] if raw_primary_human else []) + raw_source_humans,
+        display_name=display_name,
+        member_names=members,
+        trusted_human_names=trusted_oc_humans,
+    )
+    primary_human = filtered_humans[0] if filtered_humans else None
+    source_humans = filtered_humans
 
     corp_members = [m for m in members if not looks_like_person_owner(m)]
     business_count = len(corp_members)
@@ -1142,7 +1159,7 @@ def derive_network_business_profile(
     op_tokens = _extract_brand_tokens(operator_name or "")
     officer_scores: Dict[str, float] = defaultdict(float)
     for off_nm, cnt in (enrich.get("direct_officer_counts") or ()):
-        if off_nm:
+        if off_nm and looks_like_person_owner(str(off_nm)):
             officer_scores[str(off_nm)] += 2.0 * min(float(cnt or 0), 50.0)
     for op_co in hq_operating_cos:
         op_co_toks = _extract_brand_tokens(op_co.get("name") or "")
@@ -1152,7 +1169,7 @@ def derive_network_business_profile(
         )
         weight = 6.0 if (matches_winner or op_co.get("shares_hq")) else 2.0
         for off_nm in (op_co.get("officers") or ()):
-            if off_nm:
+            if off_nm and looks_like_person_owner(str(off_nm)):
                 officer_scores[str(off_nm)] += weight
 
     key_officers, officer_count = _dedupe_human_officers(
@@ -1162,6 +1179,14 @@ def derive_network_business_profile(
         officer_scores=officer_scores,
         max_officers=4,
     )
+    if key_officers:
+        key_officers = filter_non_human_entity_aliases(
+            key_officers,
+            display_name=display_name,
+            member_names=members,
+            trusted_human_names=trusted_oc_humans,
+        )
+        officer_count = max(officer_count, len(key_officers)) if key_officers else 0
     representative_human_name = key_officers[0] if key_officers else primary_human
 
     # 8. Sample affiliated property-holding entities (excluding duplicates of operator/operating_entities)
@@ -1421,7 +1446,7 @@ def fetch_batch_network_oc_profiles(
         if all_officer_norms:
             try:
                 op_rows = query_fn(
-                    """
+                    r"""
                     SELECT
                         o.name_norm,
                         c.company_number,

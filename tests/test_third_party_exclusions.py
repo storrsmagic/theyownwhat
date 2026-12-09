@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import unittest
 
@@ -914,6 +915,81 @@ class ThirdPartyExclusionTests(unittest.TestCase):
         ]
         groups = run_union_find_clustering(properties, "philadelphia")
         self.assertEqual(len(groups), 3)
+
+    def test_detroit_and_miami_public_agency_exclusions_and_person_guards(self):
+        from api.city_routes import INSTITUTIONAL_NETWORK_PATTERN
+        from api.shared_utils import filter_non_human_entity_aliases, looks_like_person_owner
+
+        inst_re = re.compile(INSTITUTIONAL_NETWORK_PATTERN, re.IGNORECASE)
+        for non_landlord in (
+            "WINDSOR-DETROIT BRIDGE AUTHORITY",
+            "DETROIT WATER AND SEWERAGE DEPT",
+            "DETROIT WATER AND SEWERAGE",
+            "DEVELOPMENT DEPARTMENT, CITY et al",
+            "PLANNING AND DEVELOPMENT DEPARTMENT",
+            "CENTRAL DETROIT CHRISTIAN CDC",
+        ):
+            with self.subTest(non_landlord=non_landlord):
+                self.assertTrue(is_excluded_third_party_entity(non_landlord), non_landlord)
+                self.assertIsNotNone(inst_re.search(non_landlord), non_landlord)
+
+        for city_inst in (
+            "SOUTH FLA WATER MGMT",
+            "SO FLA WATER MANAGEMENT",
+            "MATER ACADEMY FOUNDATION INC",
+        ):
+            with self.subTest(city_inst=city_inst):
+                self.assertIsNotNone(inst_re.search(city_inst), city_inst)
+
+        for non_person in (
+            "HANTZ WOODLANDS",
+            "NEW FAR EAST SIDE DEVELPOMENT",
+            "ELIZABETH STREET LOFTS",
+            "GREENHOUSE PRESERVATION II LDHALLC",
+            "DETROIT WATER AND SEWERAGE DEPT",
+            "GANNETT OUTDOOR",
+            "KINGSTON PLACE",
+            "CENTRAL DETROIT CHRISTIAN CDC",
+        ):
+            with self.subTest(non_person=non_person):
+                self.assertFalse(looks_like_person_owner(non_person), non_person)
+
+        # Suffix-truncated corporate deed aliases must not beat verified officers or pose as humans
+        self.assertEqual(
+            filter_non_human_entity_aliases(
+                ["HANTZ WOODLANDS", "HANTZ WOODLAND", "SCORE, MICHAEL"],
+                display_name="HANTZ WOODLANDS LLC",
+                member_names=["HANTZ WOODLANDS LLC", "HANTZ WOODLAND LLC"],
+                trusted_human_names=["SCORE, MICHAEL"],
+            ),
+            ["SCORE, MICHAEL"],
+        )
+        self.assertEqual(
+            filter_non_human_entity_aliases(
+                ["D R HORTON", "D.R. HORTON"],
+                display_name="D R HORTON INC",
+                member_names=["D R HORTON INC", "DR HORTON INC"],
+            ),
+            [],
+        )
+        self.assertEqual(
+            filter_non_human_entity_aliases(
+                ["INTRA MAXIMUS", "MCLESKEY, DARIN"],
+                display_name="MLK HOMES DETROIT LDHA LLC",
+                member_names=["MLK HOMES DETROIT LDHA LLC", "INTRA MAXIMUS LLC"],
+                trusted_human_names=["MCLESKEY, DARIN"],
+            ),
+            ["MCLESKEY, DARIN"],
+        )
+        # Genuine personal owner alongside personal single-member LLC must still be preserved
+        self.assertEqual(
+            filter_non_human_entity_aliases(
+                ["JOHN SMITH"],
+                display_name="JOHN SMITH LLC",
+                member_names=["JOHN SMITH", "JOHN SMITH LLC"],
+            ),
+            ["JOHN SMITH"],
+        )
 
 
 if __name__ == "__main__":

@@ -153,6 +153,34 @@ class TestCityKvCacheCoherence(unittest.TestCase):
         self.assertIn("standalone_cities", landing_src)
         self.assertIn("landing_prefixes = set(DATASET_KEY_TO_CITY_PREFIX.values())", landing_src)
 
+    def test_realign_enrichment_keys_after_city_rebuild_sql_and_safety(self):
+        import api.populate_cities as populate_cities
+
+        fake_cur = MagicMock()
+        # Call sequence per table:
+        # 1) to_regclass(miami_networks) -> True
+        # 2) to_regclass(network_web_enrichment) -> True; fetchall -> 1 orphan
+        # 3) miami_networks WHERE network_key = ANY(...) -> empty (orphaned)
+        # 4) miami_networks WHERE bbl_list && ... -> matches new key
+        # 5) to_regclass(network_owner_typology) -> True; fetchall -> empty
+        fake_cur.fetchone.side_effect = [(True,), (True,), (True,)]
+        fake_cur.fetchall.side_effect = [
+            [("network_miami_1679190332600", "D R HORTON INC")],
+            [],
+            [("network_miami_1679190332500", "D R HORTON INC", ["D R HORTON INC"], ["1679190332600", "1679190332500"])],
+            [],
+        ]
+        fake_conn = MagicMock()
+        fake_conn.cursor.return_value.__enter__.return_value = fake_cur
+
+        stats = populate_cities.realign_enrichment_keys_after_city_rebuild(fake_conn, "MIAMI")
+        self.assertEqual(stats, {"web_realigned": 1, "typology_realigned": 0})
+        fake_cur.executemany.assert_called_once()
+        sql, params = fake_cur.executemany.call_args.args
+        self.assertIn("UPDATE network_web_enrichment", sql)
+        self.assertEqual(params, [("network_miami_1679190332500", "miami", "network_miami_1679190332600")])
+        self.assertEqual(populate_cities.realign_enrichment_keys_after_city_rebuild(fake_conn, "bad-city!"), {})
+
 
 if __name__ == "__main__":
     unittest.main()

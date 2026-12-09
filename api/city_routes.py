@@ -33,6 +33,7 @@ from api.network_profile import (
 from api.shared_utils import (
     THIRD_PARTY_ENTITY_REGEX_BODY,
     THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN,
+    filter_non_human_entity_aliases,
     is_business_owned_parcel,
     is_excluded_third_party_address,
     is_excluded_third_party_entity,
@@ -53,8 +54,13 @@ VALID_CITIES = {
 RELIABLE_UNIT_CITIES = {"nyc", "baltimore", "philadelphia", "miami", "minneapolis", "nj", "fl", "ny", "ca", "mn"}
 # Python `re` pattern (\b word boundaries) exported for Python callers & battery checks;
 # PostgreSQL `!~*` queries use INSTITUTIONAL_NETWORK_SQL_PATTERN (\y word boundaries).
-INSTITUTIONAL_NETWORK_PATTERN = THIRD_PARTY_ENTITY_REGEX_BODY
-INSTITUTIONAL_NETWORK_SQL_PATTERN = THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN
+_CITY_EXTRA_INSTITUTIONAL_BODY = (
+    r"|\b(?:(?:SOUTH\s+FLA|SO\s+FLA|SOUTH\s+FLORIDA)\s+WATER\s+(?:MGMT|MANAGEMENT)|MATER\s+ACADEMY)\b"
+)
+INSTITUTIONAL_NETWORK_PATTERN = THIRD_PARTY_ENTITY_REGEX_BODY + _CITY_EXTRA_INSTITUTIONAL_BODY
+INSTITUTIONAL_NETWORK_SQL_PATTERN = (
+    THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN + _CITY_EXTRA_INSTITUTIONAL_BODY.replace(r"\b", r"\y")
+)
 BALTIMORE_PROPERTY_LAYER_URL = "https://baltegis.baltimorecity.gov/mapping/rest/services/CityView/RealProperty_OB/FeatureServer/0/query"
 NYC_HPD_VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json"
 NYC_HPD_VIOLATIONS_PAGE = "https://data.cityofnewyork.us/Housing-Development/Housing-Maintenance-Code-Violations/wvxf-dwi5"
@@ -414,6 +420,38 @@ def _resolve_network_business_profiles(city: str, rows: list[dict], compute_miss
             )
             existing_web = profiles.get(nk) or {}
             profiles[nk] = {**derived, **{k: v for k, v in existing_web.items() if v is not None}}
+
+    for r in rows:
+        nk = r.get("network_key")
+        prof = profiles.get(nk) if nk else None
+        if not prof:
+            continue
+        trusted_execs = [prof["parent_primary_executive"]] if prof.get("parent_primary_executive") else ()
+        raw_officers = [o for o in (prof.get("key_officers") or ()) if o]
+        clean_officers = filter_non_human_entity_aliases(
+            raw_officers,
+            display_name=r.get("display_name"),
+            member_names=r.get("member_names") or (),
+            trusted_human_names=trusted_execs,
+        )
+        prof["key_officers"] = clean_officers
+        prof["officer_count"] = len(clean_officers)
+        rep = prof.get("representative_human_name")
+        if rep:
+            if prof.get("parent_primary_executive") and rep == prof.get("parent_primary_executive"):
+                pass
+            else:
+                clean_reps = filter_non_human_entity_aliases(
+                    [rep],
+                    display_name=r.get("display_name"),
+                    member_names=r.get("member_names") or (),
+                    trusted_human_names=[*trusted_execs, *clean_officers],
+                )
+                prof["representative_human_name"] = (
+                    clean_reps[0] if clean_reps else (clean_officers[0] if clean_officers else prof.get("parent_primary_executive"))
+                )
+        elif clean_officers:
+            prof["representative_human_name"] = clean_officers[0]
     return profiles
 
 
@@ -451,23 +489,36 @@ def _parse_jsonish(value, fallback=None):
     return fallback
 
 
-def _network_identity(display_name, member_names, connection_signals=None):
+def _network_identity(display_name, member_names, connection_signals=None, trusted_human_names=()):
     signals = _parse_jsonish(connection_signals, {})
-    source_human_names = dedupe_human_name_list(
-        [name for name in (signals.get("source_human_names") or []) if name],
-        max_names=25,
+    raw_primary = signals.get("primary_human_name")
+    raw_sources = [name for name in (signals.get("source_human_names") or []) if name]
+    if not raw_sources:
+        raw_sources = sorted({
+            name for name in (member_names or [])
+            if looks_like_person_owner(name)
+        })
+    if not raw_primary and looks_like_person_owner(display_name):
+        raw_primary = display_name
+
+    combined = ([raw_primary] if raw_primary else []) + raw_sources
+    filtered = filter_non_human_entity_aliases(
+        combined,
+        display_name=display_name,
+        member_names=member_names or (),
+        trusted_human_names=trusted_human_names,
     )
-    if not source_human_names:
-        source_human_names = dedupe_human_name_list(
-            sorted({
-                name for name in (member_names or [])
-                if looks_like_person_owner(name)
-            }),
-            max_names=25,
+    source_human_names = dedupe_human_name_list(filtered, max_names=25)
+    primary_human_name = None
+    if raw_primary:
+        prim_kept = filter_non_human_entity_aliases(
+            [raw_primary],
+            display_name=display_name,
+            member_names=member_names or (),
+            trusted_human_names=[*trusted_human_names, *filtered],
         )
-    primary_human_name = signals.get("primary_human_name")
-    if not primary_human_name and looks_like_person_owner(display_name):
-        primary_human_name = display_name
+        if prim_kept:
+            primary_human_name = prim_kept[0]
     if not primary_human_name and source_human_names:
         primary_human_name = source_human_names[0]
     return {
@@ -2069,7 +2120,6 @@ def city_network_detail(city: str, network_key: str):
             conn_signals = json.loads(conn_signals)
         except Exception:
             conn_signals = {}
-    identity = _network_identity(net["display_name"], net["member_names"], conn_signals)
     detail_profiles = _resolve_network_business_profiles(
         c, [{**net, "connection_signals": conn_signals}], compute_missing=True
     )
@@ -2149,11 +2199,23 @@ def city_network_detail(city: str, network_key: str):
     # + DON HANKEY -> 1 canonical principal with unioned entities), while keeping incompatible
     # middle initials (e.g. JOHN A SMITH vs JOHN B SMITH) strictly separate.
     formatted_contacts = dedupe_network_contacts(formatted_contacts)
-    if conn_signals.get("source_human_names"):
-        conn_signals = {
-            **conn_signals,
-            "source_human_names": dedupe_human_name_list(conn_signals.get("source_human_names") or [], max_names=25),
-        }
+    trusted_contact_humans = [
+        ct.get("full_name")
+        for ct in formatted_contacts
+        if ct.get("full_name") and (ct.get("contact_type") or "").upper() in {"HEADOFFICER", "INDIVIDUALOWNER", "JOINTOWNER", "CORPORATE_PRINCIPAL"}
+    ]
+    identity = _network_identity(
+        net["display_name"],
+        net["member_names"],
+        conn_signals,
+        trusted_human_names=trusted_contact_humans,
+    )
+    conn_signals = {
+        **conn_signals,
+        "source_human_names": identity["source_human_names"],
+        "primary_human_name": identity["primary_human_name"],
+        "principal_status": identity["principal_status"],
+    }
 
     sibling_portfolios = _find_sibling_portfolios(
         c,

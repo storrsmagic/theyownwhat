@@ -15,7 +15,8 @@ from scripts.ingest_state_corporate_registries import (
 
 class TestCorporateRegistryManifest(unittest.TestCase):
     def test_all_loaded_registries_classified_honestly(self):
-        self.assertEqual(len(CORPORATE_REGISTRY_MANIFEST), 23)
+        self.assertEqual(len(CORPORATE_REGISTRY_MANIFEST), 24)
+        self.assertEqual(CORPORATE_REGISTRY_MANIFEST["us_ga"]["refresh_mode"], "snapshot_frozen")
         for jur, entry in CORPORATE_REGISTRY_MANIFEST.items():
             mode = entry["refresh_mode"]
             self.assertIn(mode, ("live_full", "live_partial", "snapshot_frozen"), jur)
@@ -43,10 +44,10 @@ class TestCorporateRegistryManifest(unittest.TestCase):
         self.assertEqual(summary["live_partial_states"], ["CO", "NY"])
         self.assertEqual(
             summary["snapshot_frozen_states"],
-            ["AR", "CA", "IL", "MA", "MD", "MI", "MN", "MT", "NC", "NJ", "OH", "VA", "VT", "WI"],
+            ["AR", "CA", "GA", "IL", "MA", "MD", "MI", "MN", "MT", "NC", "NJ", "OH", "VA", "VT", "WI"],
         )
         self.assertEqual(summary["frozen_holding_haven_states"], ["DE", "NV", "WY"])
-        self.assertEqual(len(summary["registries"]), 23)
+        self.assertEqual(len(summary["registries"]), 24)
         self.assertIn("2026-11-17", summary["summary_note"])
 
     def test_unknown_jurisdiction_fails_closed_as_snapshot_frozen(self):
