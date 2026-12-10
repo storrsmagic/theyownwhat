@@ -2,10 +2,293 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import {
     X, Building2, MapPin, ExternalLink, Copy, Check, FolderPlus,
-    Loader2, List as ListIcon, AlertCircle, Gavel, Navigation, ChevronRight
+    Loader2, List as ListIcon, AlertCircle, Gavel, Navigation, ChevronRight,
+    FileText, Search, Download
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PropertyPublicDetails, { formatCurrencyValue } from './property_public_details.jsx';
+
+const ACTDATASCOUT_CT_TOWNS = {
+    'BERLIN': 'https://www.actdatascout.com/RealProperty/Connecticut/Berlin',
+    'KENT': 'https://www.actdatascout.com/RealProperty/Connecticut/Kent',
+    'NEW HARTFORD': 'https://www.actdatascout.com/RealProperty/Connecticut/NewHartford',
+    'NORWALK': 'https://www.actdatascout.com/RealProperty/Connecticut/Norwalk',
+    'SHARON': 'https://www.actdatascout.com/RealProperty/Connecticut/Sharon',
+    'WEST HARTFORD': 'https://www.actdatascout.com/RealProperty/Connecticut/WestHartford',
+};
+
+const DEAD_OR_MIGRATED_VGSI_SLUGS = new Set([
+    'avonct', 'berlinct', 'bloomfieldct', 'kentct', 'lebanonct',
+    'lymect', 'mansfieldct', 'newhartfordct', 'norwalkct', 'sharonct',
+    'stoningtonct', 'westhartfordct', 'westhavenct', 'wethersfieldct', 'windhamct',
+]);
+
+const MAPGEO_CT_TOWNS = {
+    'BLOOMFIELD': 'bloomfieldct.mapgeo.io',
+    'CROMWELL': 'cromwellct.mapgeo.io',
+    'LYME': 'lymect.mapgeo.io',
+    'WEST HARTFORD': 'westhartfordct.mapgeo.io',
+    'WETHERSFIELD': 'wethersfieldct.mapgeo.io',
+};
+
+const AXISGIS_CT_TOWNS = {
+    'LEBANON': 'https://next.axisgis.com/LebanonCT/',
+    'MANSFIELD': 'https://next.axisgis.com/MansfieldCT/',
+    'STONINGTON': 'https://next.axisgis.com/StoningtonCT/',
+    'WINDHAM': 'https://next.axisgis.com/WindhamCT/',
+};
+
+const MYTAXBILL_CT_TOWNS = new Set([
+    'BERLIN', 'BLOOMFIELD', 'BRIDGEPORT', 'BRISTOL', 'CLINTON', 'CROMWELL',
+    'DANBURY', 'EAST HAMPTON', 'EAST HARTFORD', 'EAST HAVEN', 'ENFIELD', 'ESSEX',
+    'FAIRFIELD', 'FARMINGTON', 'GLASTONBURY', 'GREENWICH', 'GROTON', 'GUILFORD',
+    'HAMDEN', 'HARTFORD', 'KENT', 'LEBANON', 'MANCHESTER', 'MANSFIELD',
+    'MERIDEN', 'MIDDLETOWN', 'NEW BRITAIN', 'NEW CANAAN', 'NEW HARTFORD',
+    'NEW HAVEN', 'NEWINGTON', 'NEWTOWN', 'NORWALK', 'NORWICH', 'OLD LYME',
+    'OLD SAYBROOK', 'PLAINVILLE', 'RIDGEFIELD', 'ROCKY HILL', 'SHARON', 'SHELTON',
+    'SIMSBURY', 'STAMFORD', 'STONINGTON', 'STRATFORD', 'SUFFIELD', 'TORRINGTON',
+    'VERNON', 'WALLINGFORD', 'WATERBURY', 'WATERTOWN', 'WEST HARTFORD',
+    'WEST HAVEN', 'WESTPORT', 'WETHERSFIELD', 'WILTON', 'WINDHAM', 'WINDSOR',
+    'WINDSOR LOCKS',
+]);
+
+const PRC_CT_TOWNCODES = {
+    'MANSFIELD': '078',
+};
+
+function isUsableVgsiParcelUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return false;
+    const trimmed = rawUrl.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return false;
+    try {
+        const u = new URL(trimmed);
+        const host = u.hostname.toLowerCase();
+        if (!host.includes('vgsi.com')) return true;
+        if (host.includes('images.vgsi.com') || u.pathname.toLowerCase().includes('/photos/')) return false;
+        const firstSeg = u.pathname.split('/').filter(Boolean)[0]?.toLowerCase() || '';
+        return Boolean(firstSeg) && !DEAD_OR_MIGRATED_VGSI_SLUGS.has(firstSeg);
+    } catch {
+        return false;
+    }
+}
+
+function buildFallbackOfficialRecords({
+    property,
+    details,
+    cityName,
+    propertyAddress,
+    imageUrl,
+    ctStateParcelFallback,
+    hasExactCoords,
+}) {
+    const records = [];
+    const seen = new Set();
+    const pushRecord = (rec) => {
+        if (!rec?.url || seen.has(rec.url)) return;
+        seen.add(rec.url);
+        records.push(rec);
+    };
+
+    const upperCity = (cityName || '').trim().toUpperCase();
+    const townTitle = cityName ? cityName.trim() : 'Municipal';
+    const propId = property?.id || details?.id;
+    const camaLink = String(details?.cama_site_link || property?.cama_site_link || '').trim();
+    const rawLink = String(details?.link || property?.link || '').trim();
+    const acct = String(details?.account_number || property?.account_number || '').trim();
+    const serial = String(details?.serial_number || property?.serial_number || '').trim();
+
+    if (/^https?:\/\//i.test(camaLink) && isUsableVgsiParcelUrl(camaLink)) {
+        const lower = camaLink.toLowerCase();
+        const platform = lower.includes('vgsi.com')
+            ? 'Vision Appraisal'
+            : lower.includes('mapxpress.net')
+                ? 'MapXpress'
+                : lower.includes('propertyrecordcards.com')
+                    ? 'PropertyRecordCards'
+                    : 'Municipal Assessor';
+        pushRecord({
+            id: 'direct_cama_card',
+            kind: 'direct',
+            label: `${townTitle} Assessor Parcel Card (${platform})`,
+            subtitle: 'Direct link to the official municipal CAMA property record card',
+            url: camaLink,
+            is_direct: true,
+        });
+    }
+
+    if (upperCity === 'HARTFORD') {
+        if (acct) {
+            pushRecord({
+                id: 'hartford_assessor_summary',
+                kind: 'direct',
+                label: `Hartford Assessor Property Card (Acct #${acct})`,
+                subtitle: 'Official City of Hartford Assessor parcel summary & valuation card',
+                url: `http://assessor1.hartford.gov/Summary.asp?AccountNumber=${encodeURIComponent(acct)}`,
+                is_direct: true,
+            });
+        }
+        if (rawLink && !/^https?:\/\//i.test(rawLink)) {
+            const formattedPid = (!rawLink.includes('-') && rawLink.length === 9)
+                ? `${rawLink.slice(0, 3)}-${rawLink.slice(3, 6)}-${rawLink.slice(6)}`
+                : rawLink;
+            pushRecord({
+                id: 'hartford_assessor_parcel',
+                kind: 'direct',
+                label: `Hartford Assessor Parcel Lookup (${formattedPid})`,
+                subtitle: 'Official City of Hartford Assessor parcel search results',
+                url: `http://assessor1.hartford.gov/SearchResults.asp?SearchParcel=${encodeURIComponent(formattedPid)}&SearchSubmitted=yes&cmdGo=Go`,
+                is_direct: true,
+            });
+        }
+    }
+
+    if (upperCity === 'NEW HAVEN' && camaLink.includes('-') && !/^https?:\/\//i.test(camaLink)) {
+        const pid = camaLink.split('-')[1]?.trim();
+        if (pid) {
+            pushRecord({
+                id: 'newhaven_vgsi_card',
+                kind: 'direct',
+                label: 'New Haven Assessor Parcel Card (Vision)',
+                subtitle: `Direct Vision Government Solutions parcel record (PID ${pid})`,
+                url: `https://gis.vgsi.com/newhavenct/Parcel.aspx?Pid=${encodeURIComponent(pid)}`,
+                is_direct: true,
+            });
+        }
+    }
+
+    // Derive MapXpress direct parcel record from assessor photo URL if CAMA link was blank
+    if (imageUrl && /\.mapxpress\.net\/AGS_MAP\/bldgphotos\//i.test(imageUrl)) {
+        const m = imageUrl.match(/https?:\/\/([^/]+\.mapxpress\.net)\/AGS_MAP\/bldgphotos\/([A-Za-z0-9_-]+?)-\d+\.[A-Za-z0-9]+/i);
+        if (m) {
+            const [, mxDomain, mxUid] = m;
+            pushRecord({
+                id: 'mapxpress_from_photo',
+                kind: 'direct',
+                label: `${townTitle} Assessor Property Card (MapXpress)`,
+                subtitle: `Direct municipal CAMA parcel detail (ID ${mxUid || acct || serial})`,
+                url: `https://${mxDomain}/PAGES/detail.asp?UNIQUE_ID=${encodeURIComponent(mxUid)}`,
+                is_direct: true,
+            });
+        }
+    }
+
+    const mapgeoDomain = MAPGEO_CT_TOWNS[upperCity];
+    if (mapgeoDomain) {
+        if (rawLink && !/^https?:\/\//i.test(rawLink)) {
+            pushRecord({
+                id: 'mapgeo_parcel_card',
+                kind: 'direct',
+                label: `${townTitle} Official GIS Parcel Record (MapGeo)`,
+                subtitle: 'Opens this exact parcel card, deed book/page & tax map PDFs on town GIS',
+                url: `https://${mapgeoDomain}/datasets/properties?previewId=${encodeURIComponent(rawLink)}`,
+                is_direct: true,
+            });
+        } else {
+            pushRecord({
+                id: 'mapgeo_portal',
+                kind: 'search_portal',
+                label: `${townTitle} Official GIS Portal (MapGeo)`,
+                subtitle: 'Official municipal GIS parcel & tax map viewer',
+                url: `https://${mapgeoDomain}/`,
+                is_direct: false,
+                copy_value: propertyAddress || '',
+                copy_label: 'Street Address',
+                search_hint: propertyAddress
+                    ? `Paste "${propertyAddress}" into the MapGeo search bar at top-left to open this parcel.`
+                    : `Search by street address in the ${townTitle} MapGeo viewer.`,
+            });
+        }
+    }
+
+    if (upperCity === 'WEST HARTFORD' && rawLink && !/^https?:\/\//i.test(rawLink)) {
+        const tokens = rawLink.split(/\s+/).filter(Boolean);
+        if (tokens.length >= 3) {
+            const cvCode = ['PRO', ...tokens].join('|');
+            pushRecord({
+                id: 'westhartford_cityview',
+                kind: 'direct',
+                label: 'West Hartford CityView Property & Permits Record',
+                subtitle: `Direct Town of West Hartford CityView parcel dossier (${cvCode})`,
+                url: `https://cv.westhartfordct.gov/CityViewPortal/Property/PropertyReview?searchKey=code&searchValue=${cvCode}`,
+                is_direct: true,
+            });
+        }
+    }
+
+    if (MYTAXBILL_CT_TOWNS.has(upperCity) && propId && /^\d+$/.test(String(propId)) && propertyAddress) {
+        pushRecord({
+            id: 'official_tax_bill_pdf',
+            kind: 'pdf',
+            label: `View / Download Official ${townTitle} Tax Bill (PDF)`,
+            subtitle: 'Fetches the certified municipal Real Estate tax & assessment bill PDF directly',
+            url: `/api/properties/${propId}/official-tax-bill`,
+            is_direct: true,
+        });
+    }
+
+    if (PRC_CT_TOWNCODES[upperCity] && !records.some(r => r.id === 'direct_cama_card')) {
+        const towncode = PRC_CT_TOWNCODES[upperCity];
+        const copyKey = propertyAddress || rawLink;
+        pushRecord({
+            id: 'prc_search_portal',
+            kind: 'search_portal',
+            label: `${townTitle} Assessor Field Card Search`,
+            subtitle: 'Official municipal PropertyRecordCards search portal',
+            url: `https://www.propertyrecordcards.com/SearchMaster.aspx?towncode=${encodeURIComponent(towncode)}`,
+            is_direct: false,
+            copy_value: copyKey,
+            copy_label: propertyAddress ? 'Street Address' : 'Parcel ID',
+            search_hint: copyKey
+                ? `PropertyRecordCards requires a session search. Click Copy (or open the link to auto-copy "${copyKey}") and enter the street number & name.`
+                : `Search by street number and name on ${townTitle}'s Assessor SearchMaster page.`,
+        });
+    }
+
+    if (ACTDATASCOUT_CT_TOWNS[upperCity]) {
+        const copyKey = propertyAddress || rawLink;
+        pushRecord({
+            id: 'actdatascout_search_portal',
+            kind: 'search_portal',
+            label: `${townTitle} Assessor Field Card Search (ActDataScout)`,
+            subtitle: 'Migrated from Vision (VGSI) — search-only assessor database',
+            url: ACTDATASCOUT_CT_TOWNS[upperCity],
+            is_direct: false,
+            copy_value: copyKey,
+            copy_label: propertyAddress ? 'Street Address' : 'Parcel ID',
+            search_hint: copyKey
+                ? `${townTitle} migrated its Vision (VGSI) database to ActDataScout, which blocks direct parcel URLs. Click Copy (or click this card to auto-copy "${copyKey}"), then paste into the Street Address search box.`
+                : `${townTitle} migrated from Vision (VGSI) to ActDataScout, which requires searching on the portal page.`,
+        });
+    }
+
+    if (AXISGIS_CT_TOWNS[upperCity]) {
+        const copyKey = propertyAddress || rawLink;
+        pushRecord({
+            id: 'axisgis_portal',
+            kind: 'search_portal',
+            label: `${townTitle} Official GIS Parcel Viewer (AxisGIS)`,
+            subtitle: 'Interactive municipal tax map & assessor property card viewer',
+            url: AXISGIS_CT_TOWNS[upperCity],
+            is_direct: false,
+            copy_value: copyKey,
+            copy_label: propertyAddress ? 'Street Address' : 'Parcel ID',
+            search_hint: copyKey
+                ? `AxisGIS does not expose static parcel URLs. Copy "${copyKey}" and paste it into the AxisGIS search bar to view/download the parcel PDF card.`
+                : `Search for this parcel in the ${townTitle} AxisGIS viewer.`,
+        });
+    }
+
+    pushRecord({
+        id: 'ct_state_cama_map',
+        kind: 'state_gis',
+        label: 'CT Official Statewide CAMA & Parcel Layer',
+        subtitle: 'Connecticut OPM GIS parcel boundary & CAMA attributes centered on this lot',
+        url: ctStateParcelFallback,
+        is_direct: hasExactCoords,
+    });
+
+    return records;
+}
 
 function shouldAppendUnitLabel(address, unitLabel) {
     if (!unitLabel) return false;
@@ -58,6 +341,8 @@ export default function PropertyDetailsModal({
     const [evictions, setEvictions] = React.useState([]);
     const [photoFailed, setPhotoFailed] = React.useState(false);
     const [copied, setCopied] = React.useState(false);
+    const [copiedRecordKey, setCopiedRecordKey] = React.useState(null);
+    const [fetchedOfficialRecords, setFetchedOfficialRecords] = React.useState(null);
 
     const details = property?.details || {};
     const cityName = property
@@ -77,6 +362,8 @@ export default function PropertyDetailsModal({
     React.useEffect(() => {
         setPhotoFailed(false);
         setCopied(false);
+        setCopiedRecordKey(null);
+        setFetchedOfficialRecords(null);
         setShowGroupSelector(false);
     }, [property]);
 
@@ -186,6 +473,17 @@ export default function PropertyDetailsModal({
                     if (!cancelled && Array.isArray(rows)) setEvictions(rows);
                 })
                 .catch(err => console.error('Failed to fetch eviction data', err));
+
+            if (!Array.isArray(property.official_records) || property.official_records.length === 0) {
+                fetch(`/api/properties/${evictionId}/official-records`)
+                    .then(res => (res.ok ? res.json() : null))
+                    .then((payload) => {
+                        if (!cancelled && Array.isArray(payload?.official_records) && payload.official_records.length > 0) {
+                            setFetchedOfficialRecords(payload.official_records);
+                        }
+                    })
+                    .catch(() => {});
+            }
         } else {
             setEvictions([]);
         }
@@ -276,11 +574,31 @@ export default function PropertyDetailsModal({
 
     const rawLat = Number(property.latitude ?? details.latitude);
     const rawLon = Number(property.longitude ?? details.longitude);
-    const ctStateParcelFallback = (Number.isFinite(rawLat) && Number.isFinite(rawLon) && rawLat !== 0 && rawLon !== 0)
+    const hasExactCoords = Number.isFinite(rawLat) && Number.isFinite(rawLon) && rawLat !== 0 && rawLon !== 0;
+    const ctStateParcelFallback = hasExactCoords
         ? `https://geodata.ct.gov/datasets/ctmaps::connecticut-cama-and-parcel-layer/explore?location=${rawLat.toFixed(6)},${rawLon.toFixed(6)},18`
         : 'https://geodata.ct.gov/datasets/ctmaps::connecticut-cama-and-parcel-layer/explore';
 
-    const gisUrl = getCamaUrl(details.cama_site_link || property.cama_site_link) || getValidExternalUrl(
+    const officialRecords = (
+        (Array.isArray(property.official_records) && property.official_records.length > 0 && property.official_records) ||
+        (Array.isArray(fetchedOfficialRecords) && fetchedOfficialRecords.length > 0 && fetchedOfficialRecords) ||
+        buildFallbackOfficialRecords({
+            property,
+            details,
+            cityName,
+            propertyAddress,
+            imageUrl,
+            ctStateParcelFallback,
+            hasExactCoords,
+        })
+    );
+
+    const primaryDirectRecord = officialRecords.find(r => r.is_direct && r.kind === 'direct')
+        || officialRecords.find(r => r.is_direct && r.kind !== 'pdf')
+        || officialRecords[0]
+        || null;
+    const taxBillPdfRecord = officialRecords.find(r => r.kind === 'pdf') || null;
+    const gisUrl = primaryDirectRecord?.url || getCamaUrl(details.cama_site_link || property.cama_site_link) || getValidExternalUrl(
         property.gis_url,
         details.gis_url,
         property.vision_url,
@@ -288,6 +606,20 @@ export default function PropertyDetailsModal({
         details.link,
         property.link
     ) || ctStateParcelFallback;
+
+    const handleCopyRecordSearchKey = (value, keyId, e) => {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        if (!value) return;
+        navigator.clipboard?.writeText(value).then(() => {
+            setCopiedRecordKey(keyId);
+            window.setTimeout(() => {
+                setCopiedRecordKey((prev) => (prev === keyId ? null : prev));
+            }, 1800);
+        }).catch(() => {});
+    };
 
     const formattedHeadlineAddress = propertyAddress
         ? `${propertyAddress}${appendUnit ? ` #${String(unitLabel).replace(/^#+/, '').trim()}` : ''}`
@@ -555,14 +887,47 @@ export default function PropertyDetailsModal({
                         {(showPhotoCard || mapEmbedUrl) && (
                             <div className={`grid grid-cols-1 ${showPhotoCard && mapEmbedUrl ? 'sm:grid-cols-2' : ''} gap-3`}>
                                 {showPhotoCard && (
-                                    <div className="relative h-48 sm:h-52 bg-slate-100 rounded-xl overflow-hidden border border-slate-200">
-                                        <img
-                                            src={imageUrl}
-                                            alt={formattedHeadlineAddress}
-                                            className="h-full w-full object-cover"
-                                            loading="lazy"
-                                            onError={() => setPhotoFailed(true)}
-                                        />
+                                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-100 flex flex-col">
+                                        <div className="relative h-48 sm:h-52 w-full bg-slate-100">
+                                            <img
+                                                src={imageUrl}
+                                                alt={formattedHeadlineAddress}
+                                                className="h-full w-full object-cover"
+                                                loading="lazy"
+                                                onError={() => setPhotoFailed(true)}
+                                            />
+                                        </div>
+                                        <div className="flex items-center justify-between px-3 py-1.5 bg-slate-50 border-t border-slate-200/70 gap-2">
+                                            <span className="text-[10px] font-medium text-slate-500 truncate">
+                                                Municipal Assessor Photo
+                                            </span>
+                                            <div className="flex items-center gap-2.5 shrink-0">
+                                                {primaryDirectRecord?.url && (
+                                                    <a
+                                                        href={primaryDirectRecord.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick={() => {
+                                                            if (!primaryDirectRecord.is_direct && primaryDirectRecord.copy_value) {
+                                                                handleCopyRecordSearchKey(primaryDirectRecord.copy_value, primaryDirectRecord.id);
+                                                            }
+                                                        }}
+                                                        className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-0.5"
+                                                    >
+                                                        Source Record <ExternalLink size={9} aria-hidden="true" />
+                                                    </a>
+                                                )}
+                                                <a
+                                                    href={imageUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-[10px] font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-0.5"
+                                                    title="Open original assessor photograph"
+                                                >
+                                                    Photo <ExternalLink size={9} aria-hidden="true" />
+                                                </a>
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
 
@@ -605,6 +970,143 @@ export default function PropertyDetailsModal({
                                         )}
                                     </div>
                                 )}
+                            </div>
+                        )}
+
+                        {/* Official Municipal & State Source Records */}
+                        {officialRecords.length > 0 && (
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                        <Building2 size={13} aria-hidden="true" /> Official Source Records
+                                    </h3>
+                                    <span className="text-[10px] font-semibold text-slate-400">
+                                        {officialRecords.some(r => r.kind === 'pdf') ? 'Direct GIS + Tax Bill PDF' : 'Municipal & State GIS'}
+                                    </span>
+                                </div>
+
+                                <div className="space-y-2">
+                                    {officialRecords.map((rec, idx) => {
+                                        const recKey = rec.id || `rec-${idx}`;
+                                        const isPdf = rec.kind === 'pdf';
+                                        const isSearchPortal = !rec.is_direct && rec.kind === 'search_portal';
+                                        const isCopied = copiedRecordKey === recKey;
+
+                                        return (
+                                            <div
+                                                key={recKey}
+                                                className={`rounded-xl border transition-colors ${
+                                                    isPdf
+                                                        ? 'bg-emerald-50/75 border-emerald-200'
+                                                        : isSearchPortal
+                                                            ? 'bg-amber-50/60 border-amber-200'
+                                                            : 'bg-slate-50/80 border-slate-200 hover:border-blue-200'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                                                    <a
+                                                        href={rec.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick={() => {
+                                                            if (isSearchPortal && rec.copy_value) {
+                                                                handleCopyRecordSearchKey(rec.copy_value, recKey);
+                                                            }
+                                                        }}
+                                                        className="flex items-start gap-2.5 min-w-0 flex-1 group"
+                                                    >
+                                                        <div className={`mt-0.5 p-1.5 rounded-lg shrink-0 ${
+                                                            isPdf
+                                                                ? 'bg-emerald-100 text-emerald-700'
+                                                                : isSearchPortal
+                                                                    ? 'bg-amber-100 text-amber-700'
+                                                                    : 'bg-blue-100 text-blue-700'
+                                                        }`}>
+                                                            {isPdf ? (
+                                                                <FileText size={14} aria-hidden="true" />
+                                                            ) : isSearchPortal ? (
+                                                                <Search size={14} aria-hidden="true" />
+                                                            ) : (
+                                                                <Building2 size={14} aria-hidden="true" />
+                                                            )}
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                <span className={`text-xs sm:text-sm font-bold group-hover:underline ${
+                                                                    isPdf
+                                                                        ? 'text-emerald-900'
+                                                                        : isSearchPortal
+                                                                            ? 'text-amber-950'
+                                                                            : 'text-slate-900'
+                                                                }`}>
+                                                                    {rec.label}
+                                                                </span>
+                                                                {isSearchPortal && (
+                                                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200">
+                                                                        Guided Search
+                                                                    </span>
+                                                                )}
+                                                                {isPdf && (
+                                                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                                        Official PDF
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {rec.subtitle && (
+                                                                <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
+                                                                    {rec.subtitle}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <ExternalLink
+                                                            size={13}
+                                                            className="mt-1 text-slate-400 group-hover:text-slate-700 shrink-0"
+                                                            aria-hidden="true"
+                                                        />
+                                                    </a>
+
+                                                    {isPdf && (
+                                                        <a
+                                                            href={`${rec.url}?download=true`}
+                                                            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition-colors"
+                                                            title="Download official municipal tax bill PDF"
+                                                        >
+                                                            <Download size={12} aria-hidden="true" />
+                                                            <span className="hidden sm:inline">Download</span>
+                                                        </a>
+                                                    )}
+                                                </div>
+
+                                                {isSearchPortal && rec.search_hint && (
+                                                    <div className="px-3.5 py-2 border-t border-amber-200/70 bg-white/75 rounded-b-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                        <p className="text-[11px] text-amber-900 leading-snug">
+                                                            {rec.search_hint}
+                                                        </p>
+                                                        {rec.copy_value && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => handleCopyRecordSearchKey(rec.copy_value, recKey, e)}
+                                                                className="self-start sm:self-center shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors"
+                                                            >
+                                                                {isCopied ? (
+                                                                    <>
+                                                                        <Check size={12} className="text-emerald-700" aria-hidden="true" />
+                                                                        <span>Copied!</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <Copy size={12} aria-hidden="true" />
+                                                                        <span>Copy {rec.copy_label || 'Address'}</span>
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
 
@@ -805,16 +1307,34 @@ export default function PropertyDetailsModal({
                     </div>
 
                     {/* Sticky Footer Actions */}
-                    <div className="px-4 sm:px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-slate-200/80 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+                    <div className="px-4 sm:px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-slate-200/80 bg-slate-50 flex items-center justify-end gap-2 shrink-0 flex-wrap">
+                        {taxBillPdfRecord && (
+                            <a
+                                href={taxBillPdfRecord.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 sm:flex-initial justify-center px-3 py-2 bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-bold rounded-xl shadow-2xs transition-colors inline-flex items-center gap-1.5"
+                                title="View or download the official municipal Real Estate tax bill PDF"
+                            >
+                                <FileText size={14} className="shrink-0" aria-hidden="true" />
+                                <span>Tax Bill PDF</span>
+                            </a>
+                        )}
                         {gisUrl && (
                             <a
                                 href={gisUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={() => {
+                                    if (primaryDirectRecord && !primaryDirectRecord.is_direct && primaryDirectRecord.copy_value) {
+                                        handleCopyRecordSearchKey(primaryDirectRecord.copy_value, primaryDirectRecord.id);
+                                    }
+                                }}
                                 className="flex-1 sm:flex-initial justify-center px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold rounded-xl shadow-2xs transition-colors inline-flex items-center gap-1.5"
+                                title={primaryDirectRecord?.label || 'Open official municipal parcel record'}
                             >
                                 <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
-                                <span>Official Record</span>
+                                <span>{primaryDirectRecord && !primaryDirectRecord.is_direct ? 'Assessor Search' : 'Official Record'}</span>
                             </a>
                         )}
                         {mapSearchUrl && (

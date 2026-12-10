@@ -618,10 +618,27 @@ def main() -> int:
     args = parser.parse_args()
 
     conn = psycopg2.connect(_resolve_db_url())
+    try:
+        from api.upstream_discovery import (
+            build_unified_upstream_catalog,
+            diagnose_and_heal_upstream,
+            install_runtime_url_rewriter,
+        )
+
+        install_runtime_url_rewriter(conn)
+    except Exception:
+        build_unified_upstream_catalog = None  # type: ignore[assignment]
+        diagnose_and_heal_upstream = None  # type: ignore[assignment]
     session = requests.Session()
     session.headers.update(HTTP_HEADERS)
     report: Dict[str, Any] = {}
     failures = 0
+
+    target_feed_keys = {
+        "oh": ["CLEVELAND_BUILDING_VIOLATIONS", "COLUMBUS_CODE_ENFORCEMENT", "CINCINNATI_CODE_ENFORCEMENT"],
+        "nc": ["CHARLOTTE_CODE_ENFORCEMENT"],
+        "va": ["NORFOLK_CODE_VIOLATIONS"],
+    }
 
     try:
         if "detroit_fix" in args.targets:
@@ -632,9 +649,23 @@ def main() -> int:
             try:
                 report[target] = fn(conn, session)
             except Exception as exc:
-                failures += 1
                 logger.exception("✘ [%s] Code violation enrichment failed: %s", target.upper(), exc)
                 conn.rollback()
+                healed = False
+                if build_unified_upstream_catalog and diagnose_and_heal_upstream:
+                    cat = build_unified_upstream_catalog()
+                    for fkey in target_feed_keys.get(target, []):
+                        if fkey in cat:
+                            h = diagnose_and_heal_upstream(conn, cat[fkey], auto_apply=True, session=session)
+                            logger.info("  [GUARDIAN] %s -> %s (%s)", fkey, h.get("failure_class"), h.get("diagnosis"))
+                            healed = healed or bool(h.get("auto_healed"))
+                    if healed:
+                        try:
+                            report[target] = fn(conn, session)
+                            continue
+                        except Exception:
+                            conn.rollback()
+                failures += 1
         print("\n=== OH / NC / VA CODE VIOLATION ENRICHMENT REPORT ===")
         print(json.dumps(report, indent=2, default=str))
     finally:

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T08:21:52Z",
+  "updated_at": "2026-12-09T08:47:13Z",
   "rules": [
     {
       "rule_type": "address_alias",
@@ -24,8 +24,8 @@
           "buildings": 19
         }
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "address_alias",
@@ -1080,6 +1080,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "1410 SPRING HILL ROAD MCLEAN VA",
+      "rule_value": "FEDERAL HOME LOAN MORTGAGE",
+      "scope": "global",
+      "discovered_in": "detroit",
+      "evidence": {
+        "jur": "detroit",
+        "parcels": 18,
+        "officer_concentration": 0.0,
+        "family_concentration": 0.667,
+        "top_officer": ""
+      },
+      "active": true,
+      "updated_at": "2026-12-08T08:06:18Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "1417 13 STREET WEST BILLINGS MT",
       "rule_value": "MUTCHLER PROPERTIES LLC",
       "scope": "global",
@@ -1141,6 +1157,22 @@
       },
       "active": false,
       "updated_at": "2026-11-19T06:13:35Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "15476 NORTHWEST 77 COURT MIAMI LAKES FL",
+      "rule_value": "ESNEY DIAZ",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 29,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.083,
+        "top_officer": "ESNEY DIAZ"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -1416,6 +1448,22 @@
     },
     {
       "rule_type": "ra_allowlist",
+      "rule_key": "3500 PIEDMONT ROAD ATLANTA GA",
+      "rule_value": "GRAND ESTATES MHP MANAGEMENT LLC",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 45,
+        "officer_concentration": 0.9,
+        "family_concentration": 0.1,
+        "top_officer": "GRAND ESTATES MHP MANAGEMENT LLC"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
       "rule_key": "3500 VICKSBURG LANE NORTH PLYMOUTH MN",
       "rule_value": "ALI SAJJAD",
       "scope": "global",
@@ -1669,6 +1717,22 @@
       },
       "active": false,
       "updated_at": "2026-11-19T05:51:41Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "6340 SUNSET DRIVE MIAMI FL",
+      "rule_value": "ANNETTE IRAOLA",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 21,
+        "officer_concentration": 0.786,
+        "family_concentration": 0.062,
+        "top_officer": "ANNETTE IRAOLA"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
     },
     {
       "rule_type": "ra_allowlist",
@@ -1928,6 +1992,20 @@
     },
     {
       "rule_type": "third_party_hub_block",
+      "rule_key": "11 EAST FAYETTE STREET",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "baltimore",
+      "evidence": {
+        "jur": "baltimore",
+        "distinct_owner_families": 70,
+        "disjoint_external_oc_hqs": 8
+      },
+      "active": true,
+      "updated_at": "2026-12-08T08:00:11Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
       "rule_key": "1111 14 STREET NORTHWEST WASHINGTON DC",
       "rule_value": "BLOCK_HUB",
       "scope": "global",
@@ -1935,10 +2013,10 @@
       "evidence": {
         "jur": "dc",
         "distinct_owner_families": 43,
-        "disjoint_external_oc_hqs": 8
+        "disjoint_external_oc_hqs": 9
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:13:01Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:50:06Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -1951,8 +2029,8 @@
         "distinct_owner_families": 32,
         "disjoint_external_oc_hqs": 26
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2007,8 +2085,8 @@
         "distinct_owner_families": 35,
         "disjoint_external_oc_hqs": 9
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:13:01Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:50:06Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2049,8 +2127,22 @@
         "distinct_owner_families": 47,
         "disjoint_external_oc_hqs": 41
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "12555 ORANGE DRIVE DAVIE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 54,
+        "disjoint_external_oc_hqs": 15
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2105,8 +2197,8 @@
         "distinct_owner_families": 47,
         "disjoint_external_oc_hqs": 28
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2147,8 +2239,8 @@
         "distinct_owner_families": 107,
         "disjoint_external_oc_hqs": 37
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2172,11 +2264,11 @@
       "discovered_in": "detroit",
       "evidence": {
         "jur": "detroit",
-        "distinct_owner_families": 46,
-        "disjoint_external_oc_hqs": 11
+        "distinct_owner_families": 103,
+        "disjoint_external_oc_hqs": 10
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:15:53Z"
+      "active": true,
+      "updated_at": "2026-12-08T08:06:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2203,8 +2295,8 @@
         "distinct_owner_families": 110,
         "disjoint_external_oc_hqs": 49
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2242,11 +2334,11 @@
       "discovered_in": "baltimore",
       "evidence": {
         "jur": "baltimore",
-        "distinct_owner_families": 52,
+        "distinct_owner_families": 53,
         "disjoint_external_oc_hqs": 23
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2264,17 +2356,31 @@
     },
     {
       "rule_type": "third_party_hub_block",
+      "rule_key": "3401 SOUTHWEST 160 AVENUE MIRAMAR",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 31,
+        "disjoint_external_oc_hqs": 11
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
       "rule_key": "3595 SHERIDAN STREET HOLLYWOOD",
       "rule_value": "BLOCK_HUB",
       "scope": "global",
       "discovered_in": "fl",
       "evidence": {
         "jur": "fl",
-        "distinct_owner_families": 63,
-        "disjoint_external_oc_hqs": 14
+        "distinct_owner_families": 37,
+        "disjoint_external_oc_hqs": 12
       },
-      "active": false,
-      "updated_at": "2026-11-19T05:51:41Z"
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2301,8 +2407,8 @@
         "distinct_owner_families": 30,
         "disjoint_external_oc_hqs": 8
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:13:01Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:50:06Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2369,10 +2475,38 @@
       "evidence": {
         "jur": "detroit",
         "distinct_owner_families": 117,
-        "disjoint_external_oc_hqs": 16
+        "disjoint_external_oc_hqs": 12
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:15:53Z"
+      "active": true,
+      "updated_at": "2026-12-08T08:06:18Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "5411 RAVENSWOOD ROAD FORT LAUDERDALE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 30,
+        "disjoint_external_oc_hqs": 30
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "5485 WILES ROAD COCONUT CREEK",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 33,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2387,6 +2521,20 @@
       },
       "active": true,
       "updated_at": "2026-12-07T01:14:15Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "645 WEST HALLANDALE BEACH BOULEVARD",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 34,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2413,8 +2561,8 @@
         "distinct_owner_families": 37,
         "disjoint_external_oc_hqs": 8
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:13:01Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:50:06Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2427,8 +2575,8 @@
         "distinct_owner_families": 55,
         "disjoint_external_oc_hqs": 47
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:14:32Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:56:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2438,11 +2586,11 @@
       "discovered_in": "detroit",
       "evidence": {
         "jur": "detroit",
-        "distinct_owner_families": 113,
-        "disjoint_external_oc_hqs": 10
+        "distinct_owner_families": 114,
+        "disjoint_external_oc_hqs": 11
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:15:53Z"
+      "active": true,
+      "updated_at": "2026-12-08T08:06:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2452,11 +2600,11 @@
       "discovered_in": "detroit",
       "evidence": {
         "jur": "detroit",
-        "distinct_owner_families": 119,
-        "disjoint_external_oc_hqs": 15
+        "distinct_owner_families": 113,
+        "disjoint_external_oc_hqs": 10
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:15:53Z"
+      "active": true,
+      "updated_at": "2026-12-08T08:06:18Z"
     },
     {
       "rule_type": "third_party_hub_block",
@@ -2567,8 +2715,8 @@
         "distinct_owner_families": 26,
         "disjoint_external_oc_hqs": 8
       },
-      "active": false,
-      "updated_at": "2026-12-04T07:11:54Z"
+      "active": true,
+      "updated_at": "2026-12-08T07:41:00Z"
     },
     {
       "rule_type": "third_party_hub_block",

@@ -264,11 +264,46 @@ def probe_arcgis_watermark(base_url: str, where: str = "1=1", timeout: int = 20)
     return out
 
 
-def probe_group_watermarks(probes: Dict[str, Tuple[str, str]]) -> Tuple[Dict[str, Dict[str, Any]], Optional[str]]:
+def probe_group_watermarks(
+    probes: Dict[str, Tuple[str, str]],
+    conn=None,
+    *,
+    auto_heal: bool = True,
+) -> Tuple[Dict[str, Dict[str, Any]], Optional[str]]:
     fps: Dict[str, Dict[str, Any]] = {}
     dates: List[str] = []
     for key, (url, where) in probes.items():
-        fp = probe_arcgis_watermark(url, where)
+        eff_url = url
+        if conn is not None:
+            try:
+                from api.upstream_discovery import resolve_effective_url
+
+                eff_url = resolve_effective_url(conn, key, url)
+            except Exception:
+                eff_url = url
+        fp = probe_arcgis_watermark(eff_url, where)
+        if not fp.get("ok") and conn is not None and auto_heal:
+            try:
+                from api.upstream_discovery import diagnose_and_heal_upstream
+
+                heal = diagnose_and_heal_upstream(
+                    conn,
+                    {"source_key": key, "kind": "arcgis", "url": eff_url, "label": key},
+                    auto_apply=True,
+                )
+                log(f"  [GUARDIAN] {key} failed ({heal.get('failure_class')}): {heal.get('diagnosis')}")
+                if heal.get("auto_healed") and heal.get("healed_url"):
+                    log(f"  [GUARDIAN] Auto-healed {key} -> {heal['healed_url']}! Re-probing...")
+                    fp = probe_arcgis_watermark(heal["healed_url"], where)
+                    fp["auto_healed_url"] = heal["healed_url"]
+                elif heal.get("candidates"):
+                    top = heal["candidates"][0]
+                    log(
+                        f"  [GUARDIAN] Discovered candidate for {key} (conf={top.get('confidence')}): "
+                        f"{top.get('url')} — queued for maintainer approval."
+                    )
+            except Exception as exc:
+                log(f"  [GUARDIAN] Discovery check warning for {key}: {exc}")
         fps[key] = fp
         if fp.get("last_edit_date"):
             dates.append(fp["last_edit_date"])
@@ -355,7 +390,7 @@ def save_status_with_watermarks(
 def refresh_federal_subsidies_local(conn, *, only_if_changed: bool, probe_only: bool, work_dir: str) -> bool:
     t0 = time.time()
     log("▶ Probing 4 nationwide federal HUD/USDA subsidy & REAC layers...")
-    fps, max_ext_date = probe_group_watermarks(FEDERAL_SUBSIDY_PROBES)
+    fps, max_ext_date = probe_group_watermarks(FEDERAL_SUBSIDY_PROBES, conn=conn, auto_heal=not probe_only)
     for k, fp in fps.items():
         log(f"    {k:18s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
 
@@ -395,7 +430,7 @@ def refresh_federal_subsidies_local(conn, *, only_if_changed: bool, probe_only: 
 def refresh_syracuse_ny_local(conn, *, only_if_changed: bool, probe_only: bool, work_dir: str) -> bool:
     t0 = time.time()
     log("▶ Probing City of Syracuse NY Code Violations V2 & Rental Registry...")
-    fps, max_ext_date = probe_group_watermarks(SYRACUSE_PROBES)
+    fps, max_ext_date = probe_group_watermarks(SYRACUSE_PROBES, conn=conn, auto_heal=not probe_only)
     for k, fp in fps.items():
         log(f"    {k:26s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
 
@@ -430,7 +465,7 @@ def refresh_syracuse_ny_local(conn, *, only_if_changed: bool, probe_only: bool, 
 def refresh_rochester_ny_local(conn, *, only_if_changed: bool, probe_only: bool, work_dir: str) -> bool:
     t0 = time.time()
     log("▶ Probing City of Rochester NY NBD Code Enforcement...")
-    fps, max_ext_date = probe_group_watermarks(ROCHESTER_CODE_PROBES)
+    fps, max_ext_date = probe_group_watermarks(ROCHESTER_CODE_PROBES, conn=conn, auto_heal=not probe_only)
     for k, fp in fps.items():
         log(f"    {k:26s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
 
@@ -543,7 +578,7 @@ def refresh_county_parcels_local(
     for grp_key, jur, status_key, gz_name, runner in group_specs:
         t0 = time.time()
         log(f"▶ Probing county parcel roll `{grp_key}` ({jur.upper()})...")
-        fps, max_ext_date = probe_group_watermarks(COUNTY_PARCEL_PROBES[grp_key])
+        fps, max_ext_date = probe_group_watermarks(COUNTY_PARCEL_PROBES[grp_key], conn=conn, auto_heal=not probe_only)
         for k, fp in fps.items():
             log(f"    {k:18s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
         # A watermark on a frozen annual layer never changes, so also look for a newer
@@ -619,7 +654,7 @@ def refresh_county_parcels_local(
 def refresh_mt_statewide_local(conn, *, only_if_changed: bool, probe_only: bool, work_dir: str, rebuild_changed: bool) -> bool:
     t0 = time.time()
     log("▶ Probing Montana Statewide MSDI / DOR ORION Cadastral (56 counties)...")
-    fps, max_ext_date = probe_group_watermarks(MT_STATEWIDE_PROBES)
+    fps, max_ext_date = probe_group_watermarks(MT_STATEWIDE_PROBES, conn=conn, auto_heal=not probe_only)
     for k, fp in fps.items():
         log(f"    {k:18s}: ok={fp['ok']} count={fp['count']} edit_date={fp['last_edit_date']} err={fp['error']}")
 
@@ -767,6 +802,15 @@ def main() -> int:
 
     conn = psycopg2.connect(_resolve_db_url())
     try:
+        try:
+            from api.upstream_discovery import install_runtime_url_rewriter
+
+            n_ov = install_runtime_url_rewriter(conn)
+            if n_ov:
+                log(f"Loaded {n_ov} active runtime upstream URL override(s).")
+        except Exception as exc:
+            log(f"(runtime URL override hook warning: {exc})")
+
         if args.seed_watermarks:
             seed_watermarks_from_current_upstream(conn, args.layers)
             return 0

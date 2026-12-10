@@ -40,6 +40,8 @@ lunch/
 insights.json
 statewide.json
 *.html
+!frontend/index.html
+!frontend/public/maintenance.html
 
 # Environments & Ephemeral Build Artifacts
 build/

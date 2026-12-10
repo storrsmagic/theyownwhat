@@ -1298,6 +1298,22 @@ def main():
     start = time.time()
     conn = get_db_connection()
     try:
+        try:
+            from api.upstream_discovery import (
+                build_unified_upstream_catalog,
+                diagnose_and_heal_upstream,
+                install_runtime_url_rewriter,
+            )
+
+            install_runtime_url_rewriter(conn)
+        except Exception:
+            build_unified_upstream_catalog = None  # type: ignore[assignment]
+            diagnose_and_heal_upstream = None  # type: ignore[assignment]
+
+        city_feed_keys = {
+            "boston": ["BOSTON_BUILDING_VIOLATIONS", "BOSTON_PUBLIC_WORKS_VIOLATIONS"],
+            "minneapolis": ["MINNEAPOLIS_CASE_VIOLATIONS"],
+        }
         city_runners = [
             ("boston", "BOSTON_ENFORCEMENT", enrich_boston, "Boston"),
             ("baltimore", "BALTIMORE_ENFORCEMENT", enrich_baltimore, "Baltimore"),
@@ -1312,9 +1328,35 @@ def main():
                     logger.info("%s enforcement enrichment complete: %s", label, json.dumps(details, default=str))
                 except Exception as exc:
                     logger.exception("%s enforcement enrichment failed: %s", label, exc)
+                    diag_notes = []
                     try:
                         conn.rollback()
-                        update_status(conn, status_key, "city_enforcement", "failure", {"error": str(exc)}, None)
+                        if build_unified_upstream_catalog and diagnose_and_heal_upstream:
+                            cat = build_unified_upstream_catalog()
+                            healed_any = False
+                            for fkey in city_feed_keys.get(city_arg, []):
+                                if fkey in cat:
+                                    h = diagnose_and_heal_upstream(conn, cat[fkey], auto_apply=True)
+                                    diag_notes.append({
+                                        "source_key": fkey,
+                                        "failure_class": h.get("failure_class"),
+                                        "diagnosis": h.get("diagnosis"),
+                                        "auto_healed": h.get("auto_healed", False),
+                                        "healed_url": h.get("healed_url"),
+                                    })
+                                    healed_any = healed_any or bool(h.get("auto_healed"))
+                            if healed_any:
+                                details = runner_fn(conn, limit=args.limit)
+                                logger.info("%s enforcement succeeded after auto-healing upstream: %s", label, details)
+                                continue
+                        update_status(
+                            conn,
+                            status_key,
+                            "city_enforcement",
+                            "failure",
+                            {"error": str(exc), "upstream_diagnosis": diag_notes},
+                            None,
+                        )
                     except Exception as status_exc:
                         logger.error("Failed to record failure status for %s: %s", status_key, status_exc)
     finally:

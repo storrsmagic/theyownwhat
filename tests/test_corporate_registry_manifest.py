@@ -64,6 +64,17 @@ class TestCorporateRegistryManifest(unittest.TestCase):
         sig = inspect.signature(BulkOCStagingWriter.__init__)
         self.assertIs(sig.parameters["replace_all"].default, False)
 
+    def test_freshness_modal_handles_manifest_refresh_mode_tokens(self):
+        from pathlib import Path
+        modal_path = Path(__file__).resolve().parents[1] / "frontend" / "src" / "components" / "FreshnessModal.jsx"
+        src = modal_path.read_text(encoding="utf-8")
+        # Ensure detail strip & registry dropdown read `refresh_mode` (not stale `.mode` only)
+        self.assertIn("currentCorpPolicy.refresh_mode", src)
+        self.assertIn("r.refresh_mode", src)
+        # Ensure PolicyBadge handles both manifest tokens (`live_full`/`live_partial`) and matrix tokens
+        self.assertIn("mode === 'live_full'", src)
+        self.assertIn("mode === 'live_partial'", src)
+
 
 if __name__ == "__main__":
     unittest.main()

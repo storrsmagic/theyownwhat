@@ -436,7 +436,7 @@ def run_nightly_other_cities_update():
         ("Multi-city enforcement enrichment (DC/Balt/Boston/Mpls/Philly)", run_city_enforcement_enrichment),
         ("Detroit enforcement and compliance enrichment", run_detroit_enrichment),
         ("Official Maryland eviction event ingest", run_maryland_eviction_ingest),
-        ("Business-only municipal tax delinquency enrichment (Baltimore/NYC/Philly/Miami)", lambda: run_source_only([sys.executable, "updater/enrich_tax_delinquency.py", "--cities", "baltimore", "nyc", "philadelphia", "miami"], check=False, timeout=1200)),
+        ("Business-only live municipal tax delinquency enrichment (Baltimore/NYC/Miami + stale purge)", lambda: run_source_only([sys.executable, "updater/enrich_tax_delinquency.py", "--cities", "baltimore", "nyc", "miami"], check=False, timeout=1200)),
         ("OH (CLE/CMH/CIN), Charlotte NC & Norfolk VA code violation enrichment", lambda: run_source_only([sys.executable, "updater/enrich_oh_nc_va_violations.py"], check=False, timeout=1200)),
         ("DC CAMA enrichment", lambda: run_source_only([sys.executable, "scripts/enrich_dc_cama.py"], check=False, timeout=900)),
     ]
@@ -763,16 +763,47 @@ def run_nightly_reviewer_report_evaluation():
     logger.info("=" * 80)
 
 
+def run_daily_upstream_and_dossier_guardian():
+    """Autonomous daily upstream failure diagnostician, replacement hunter, CT portal
+    migration detector, and drifted-dossier refresher. Runs on the independent daily
+    daemon thread before the 06:15 UTC cache warmup and 08:00 UTC digest so broken or
+    migrated bulk/enrichment URLs self-heal even during multi-hour rebuilds."""
+    logger.info("=" * 80)
+    logger.info("Starting Daily Autonomous Upstream Self-Healing & Dossier Freshness Guardian")
+    logger.info("=" * 80)
+    try:
+        cmd = [
+            sys.executable,
+            "updater/dossier_and_enrichment_guardian.py",
+            "--ct-portal-sample", "35",
+            "--citation-sample", "20",
+            "--max-dossier-refreshes", "12",
+        ]
+        res = run_source_only(cmd, check=False, timeout=1800)
+        if getattr(res, "returncode", 1) == 0:
+            logger.info("✓ Autonomous upstream self-healing & dossier guardian finished cleanly.")
+        else:
+            logger.warning(
+                "⚠ Autonomous upstream & dossier guardian exited with code %s.",
+                getattr(res, "returncode", "unknown"),
+            )
+    except Exception as e:
+        logger.error("✘ Autonomous upstream & dossier guardian crashed: %s", e)
+    logger.info("=" * 80)
+
+
 def _daily_report_thread():
-    """Independent daemon thread for daily usage report, automated feedback processing & daily landing cache warmup.
+    """Independent daemon thread for daily usage report, automated feedback processing,
+    autonomous upstream self-healing/dossier guardian & daily landing cache warmup.
     Runs on its own schedule.Scheduler() instance so it is never blocked by long-running
     nightly syncs that monopolize the main schedule loop for hours."""
     daily_schedule = schedule.Scheduler()
     daily_schedule.every(15).minutes.do(run_automated_feedback_sweep)
+    daily_schedule.every().day.at("06:00").do(run_daily_upstream_and_dossier_guardian)
     daily_schedule.every().day.at("06:15").do(run_daily_landing_cache_refresh)
     daily_schedule.every().day.at("06:45").do(run_nightly_reviewer_report_evaluation)
     daily_schedule.every().day.at("08:00").do(run_daily_usage_report)
-    logger.info("[Daily Report & Cache Thread] Started — automated feedback every 15m, landing cache 06:15 UTC, nightly eval 06:45 UTC, daily digest 08:00 UTC")
+    logger.info("[Daily Report & Cache Thread] Started — feedback every 15m, upstream/dossier guardian 06:00 UTC, landing cache 06:15 UTC, nightly eval 06:45 UTC, daily digest 08:00 UTC")
     while True:
         daily_schedule.run_pending()
         time.sleep(30)
@@ -836,6 +867,7 @@ def run_nightly_lightweight_freshness_sync():
     logger.info("=" * 80)
     for label, cmd in [
         ("Lightweight State & City Refresher", [sys.executable, "updater/lightweight_state_refresher.py"]),
+        ("Autonomous Upstream Self-Healing & Dossier Guardian", [sys.executable, "updater/dossier_and_enrichment_guardian.py", "--ct-portal-sample", "35", "--citation-sample", "20", "--max-dossier-refreshes", "12"]),
         ("OpenCorporates Completeness Sync", [sys.executable, "scripts/sync_opencorporates_scheduled.py", "--sync-status-only"]),
         ("Landing Snapshot Refresh", [sys.executable, "-m", "api.landing_cache"]),
     ]:
@@ -1000,6 +1032,35 @@ def run_weekly_spot_county_parcels_and_geocodes_refresh():
 run_monthly_spot_county_parcels_and_geocodes_refresh = run_weekly_spot_county_parcels_and_geocodes_refresh
 
 
+def run_nightly_azure_blob_backup():
+    """Stream encrypted/gzipped PostgreSQL backup to Azure Blob Storage (Cool/Archive)."""
+    logger.info("=" * 80)
+    logger.info("Starting Nightly Azure Blob Off-Site Database Backup")
+    logger.info("=" * 80)
+    if not (os.environ.get("AZURE_STORAGE_CONNECTION_STRING") or "").strip():
+        dotenv_file = os.path.join(os.path.dirname(__file__), "..", ".env")
+        has_dotenv_key = False
+        if os.path.isfile(dotenv_file):
+            with open(dotenv_file, "r", encoding="utf-8", errors="ignore") as fh:
+                has_dotenv_key = any(line.startswith("AZURE_STORAGE_CONNECTION_STRING=") and len(line.split("=", 1)[1].strip()) > 10 for line in fh)
+        if not has_dotenv_key:
+            logger.info("Skipping Azure Blob backup: AZURE_STORAGE_CONNECTION_STRING is not configured.")
+            return
+    try:
+        res = run_source_only(
+            [sys.executable, "scripts/backup_db_to_azure_blob.py"],
+            check=False,
+            timeout=NETWORK_REBUILD_TIMEOUT,
+        )
+        if getattr(res, "returncode", 1) == 0:
+            logger.info("✓ Nightly Azure Blob database backup completed cleanly.")
+        else:
+            logger.warning("⚠ Nightly Azure Blob database backup exited with code %s.", getattr(res, "returncode", "unknown"))
+    except Exception as e:
+        logger.error("✘ Nightly Azure Blob database backup failed: %s", e)
+    logger.info("=" * 80)
+
+
 def main():
     """Main scheduler loop"""
     logger.info("Vision Data Updater Service Starting")
@@ -1022,6 +1083,7 @@ def main():
     schedule.every().day.at("03:45").do(run_nightly_nj_update)
     schedule.every().day.at("04:00").do(run_nightly_other_cities_update)
     schedule.every().day.at("04:30").do(run_nightly_lightweight_freshness_sync)
+    schedule.every().day.at("04:45").do(run_nightly_azure_blob_backup)
     schedule.every().day.at("05:15").do(run_nightly_network_linking_optimization)
     schedule.every().day.at("05:50").do(run_post_rebuild_representative_label_audit)
     schedule.every().saturday.at("01:30").do(run_weekly_statewide_and_opencorporates_update)
@@ -1043,6 +1105,7 @@ def main():
     logger.info("  - Nightly NJ update (BHI + networks): 3:45 AM daily")
     logger.info("  - Nightly multi-city source-only hook: 4:00 AM daily")
     logger.info("  - Nightly all-jurisdiction lightweight freshness & landing snapshot sync: 4:30 AM daily")
+    logger.info("  - Nightly off-site PostgreSQL backup to Azure Blob Storage: 4:45 AM daily")
     logger.info("  - Nightly 5-Jurisdiction Recursive Network-Linking & Performance Optimizer (best-available Gemini -> salmun@storrsmagic.org): 5:15 AM daily")
     logger.info("  - Nightly Post-Rebuild Representative-Label & Grounded External-Source Audit: 5:50 AM daily")
     logger.info("  - Weekly OpenCorporates SFTP poll & 9-Statewide GIS rotation (VT/CO/WI/NY/NC/AR/FL/MA/VA): 1:30 AM Saturday")

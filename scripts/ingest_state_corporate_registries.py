@@ -1878,6 +1878,23 @@ def main() -> None:
     conn = psycopg2.connect(DATABASE_URL)
     try:
         ensure_opencorporates_tables(conn)
+        try:
+            from api.upstream_discovery import (
+                build_unified_upstream_catalog,
+                diagnose_and_heal_upstream,
+                install_runtime_url_rewriter,
+            )
+
+            install_runtime_url_rewriter(conn)
+        except Exception:
+            build_unified_upstream_catalog = None  # type: ignore[assignment]
+            diagnose_and_heal_upstream = None  # type: ignore[assignment]
+
+        corp_feed_map = {
+            "pa": "PA_DOS_CORPORATIONS_BULK",
+            "ny": "NY_DOS_CORPORATIONS_BULK",
+            "co": "CO_SOS_ENTITIES_BULK",
+        }
         any_company_update = False
         failed_states = []
         for st in args.states:
@@ -1914,6 +1931,18 @@ def main() -> None:
                     ingest_irs_eo_bmf(conn, only_if_changed=args.only_if_changed)
             except Exception as exc:
                 conn.rollback()
+                fkey = corp_feed_map.get(st)
+                if fkey and build_unified_upstream_catalog and diagnose_and_heal_upstream:
+                    try:
+                        cat = build_unified_upstream_catalog()
+                        if fkey in cat:
+                            h = diagnose_and_heal_upstream(conn, cat[fkey], auto_apply=True)
+                            print(
+                                f"  [GUARDIAN] {fkey} diagnosis ({h.get('failure_class')}): {h.get('diagnosis')}",
+                                file=sys.stderr,
+                            )
+                    except Exception:
+                        pass
                 print(f"✗ [{st.upper()}] Corporate registry ingest failed: {exc}", file=sys.stderr)
                 failed_states.append((st, str(exc)))
 

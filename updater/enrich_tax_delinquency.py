@@ -63,6 +63,25 @@ logger = logging.getLogger("enrich-tax-delinquency")
 
 HTTP_HEADERS = {"User-Agent": "TheyOwnWhatPublicRecordsSync/1.0"}
 
+# Only surface current/live tax-delinquency records; reject frozen multi-year snapshots
+# (e.g. Philadelphia Jun 2022, Clayton County Jul 2020, Cook County 2014).
+MAX_TAX_DELINQUENCY_AGE_DAYS = 730  # 24 months
+
+
+def is_fresh_tax_delinquency_date(
+    as_of: Optional[dt.date],
+    *,
+    today: Optional[dt.date] = None,
+    max_age_days: int = MAX_TAX_DELINQUENCY_AGE_DAYS,
+) -> bool:
+    """Return True iff `as_of` is a known date within `max_age_days` of today."""
+    if as_of is None:
+        return False
+    if isinstance(as_of, dt.datetime):
+        as_of = as_of.date()
+    ref_day = today or dt.date.today()
+    return as_of >= (ref_day - dt.timedelta(days=int(max_age_days)))
+
 LEGACY_BBL_STATS_CITIES = (
     "nyc", "baltimore", "philadelphia", "miami", "chicago",
     "boston", "detroit", "dc", "minneapolis", "nj",
@@ -275,7 +294,14 @@ def _write_tax_delinquency_rows(
     rows: List[Tuple[str, bool, Optional[float], Optional[int], str, dt.date, str]],
     reset_bbl_prefix: Optional[str] = None,
 ) -> int:
-    """Atomically reset prior tax_delinquent flags for `city` and upsert verified business-owned rows."""
+    """Atomically reset prior tax_delinquent flags for `city` and upsert verified, fresh business-owned rows."""
+    fresh_rows = [r for r in rows if is_fresh_tax_delinquency_date(r[5])]
+    if len(fresh_rows) < len(rows):
+        logger.info(
+            "  [%s] Filtered out %d stale/undated tax delinquency row(s) (>%d days old).",
+            city.upper(), len(rows) - len(fresh_rows), MAX_TAX_DELINQUENCY_AGE_DAYS,
+        )
+    rows = fresh_rows
     tbl = f"{city}_bbl_stats"
     is_partition = _table_has_column(conn, tbl, "jurisdiction")
     with conn.cursor() as cur:
@@ -382,6 +408,86 @@ def _record_status(
         for c in invalidate_cities:
             cur.execute("DELETE FROM kv_cache WHERE key LIKE %s", (f"city_top_nets:%:{c}:%",))
     conn.commit()
+    if invalidate_cities:
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, list(invalidate_cities))
+        except Exception as exc:
+            logger.debug("Post-tax-delinquency cache refresh skipped for %s: %s", invalidate_cities, exc)
+
+
+def purge_stale_tax_delinquency_rows(
+    conn,
+    *,
+    max_age_days: int = MAX_TAX_DELINQUENCY_AGE_DAYS,
+) -> Dict[str, Any]:
+    """Clear undated or stale (>max_age_days) tax_delinquent rows across all *_bbl_stats tables and data_source_status."""
+    cutoff = dt.date.today() - dt.timedelta(days=int(max_age_days))
+    purged_by_table: Dict[str, int] = {}
+    affected_cities: Set[str] = set()
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT table_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND column_name = 'tax_delinquent'
+              AND table_name LIKE '%\\_bbl\\_stats' ESCAPE '\\'
+              AND table_name <> 'us_bbl_stats'
+            ORDER BY table_name
+            """
+        )
+        tables = [r[0] for r in cur.fetchall()]
+        for tbl in tables:
+            cur.execute(
+                f"""
+                UPDATE public.{tbl}
+                SET tax_delinquent = FALSE,
+                    tax_delinquent_amount = NULL,
+                    tax_delinquent_years = NULL,
+                    tax_delinquent_status = NULL,
+                    tax_delinquent_as_of = NULL,
+                    tax_delinquent_source = NULL
+                WHERE COALESCE(tax_delinquent, FALSE) = TRUE
+                  AND (tax_delinquent_as_of IS NULL OR tax_delinquent_as_of < %s)
+                """,
+                (cutoff,),
+            )
+            if cur.rowcount:
+                purged_by_table[tbl] = int(cur.rowcount)
+                affected_cities.add(tbl[:-len("_bbl_stats")])
+
+        cur.execute(
+            """
+            DELETE FROM data_source_status
+            WHERE source_name LIKE '%%\\_TAX\\_DELINQUENCY' ESCAPE '\\'
+              AND (external_last_updated IS NULL OR external_last_updated < %s)
+            RETURNING source_name
+            """,
+            (cutoff,),
+        )
+        removed_sources = [r[0] for r in cur.fetchall()]
+        for src in removed_sources:
+            affected_cities.add(src[:-len("_TAX_DELINQUENCY")].lower())
+    conn.commit()
+
+    if affected_cities:
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, sorted(affected_cities))
+        except Exception as exc:
+            logger.debug("Post-purge cache refresh skipped for %s: %s", sorted(affected_cities), exc)
+
+    logger.info(
+        "✓ Purged stale tax delinquency rows (cutoff=%s): tables=%s, removed_sources=%s",
+        cutoff.isoformat(), purged_by_table, removed_sources,
+    )
+    return {
+        "cutoff": cutoff.isoformat(),
+        "purged_by_table": purged_by_table,
+        "removed_sources": removed_sources,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -910,6 +1016,27 @@ def enrich_philadelphia(conn, session: requests.Session) -> Dict[str, Any]:
 
     as_of_dt = dt.date(int(max_ym[:4]), int(max_ym[4:6]), 28)
     source_label = f"Philadelphia Dept. of Revenue ({as_of_dt.strftime('%b %Y')} Snapshot)"
+    if not is_fresh_tax_delinquency_date(as_of_dt):
+        _write_tax_delinquency_rows(conn, "philadelphia", [])
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM data_source_status WHERE source_name = 'PHILADELPHIA_TAX_DELINQUENCY'")
+        conn.commit()
+        try:
+            from api.landing_cache import invalidate_and_refresh_city_caches
+            invalidate_and_refresh_city_caches(conn, ["philadelphia"])
+        except Exception:
+            pass
+        logger.info(
+            "⏭ [PHILADELPHIA] Public tax delinquency snapshot is frozen at %s (>%d days old); cleared stale flags.",
+            as_of_dt.isoformat(), MAX_TAX_DELINQUENCY_AGE_DAYS,
+        )
+        return {
+            "city": "philadelphia",
+            "status": "skipped_stale_snapshot",
+            "source_name": source_label,
+            "as_of": as_of_dt.isoformat(),
+            "business_parcels_delinquent": 0,
+        }
     written = _write_tax_delinquency_rows(conn, "philadelphia", list(upsert_by_bbl.values()))
     total_amt = round(sum((r[2] or 0.0) for r in upsert_by_bbl.values()), 2)
     summary = {
@@ -1252,9 +1379,14 @@ def main() -> int:
     parser.add_argument(
         "--cities",
         nargs="+",
-        default=["baltimore", "nyc", "philadelphia", "miami", "chicago"],
+        default=["baltimore", "nyc", "miami", "chicago"],
         choices=["baltimore", "nyc", "philadelphia", "miami", "chicago"],
         help="Target jurisdictions to process",
+    )
+    parser.add_argument(
+        "--purge-stale-only",
+        action="store_true",
+        help="Only purge undated/stale (>24mo) tax delinquency rows across all tables and exit",
     )
     args = parser.parse_args()
 
@@ -1266,6 +1398,10 @@ def main() -> int:
 
     try:
         ensure_tax_delinquency_columns(conn)
+        report["stale_purge"] = purge_stale_tax_delinquency_rows(conn)
+        if args.purge_stale_only:
+            print(json.dumps(report, indent=2, default=str))
+            return 0
         runners = {
             "baltimore": enrich_baltimore,
             "nyc": enrich_nyc,

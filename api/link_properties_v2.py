@@ -146,7 +146,8 @@ def link_properties():
                             mail_links += 1
 
             if bid or pid:
-                batch_updates.append((owner_norm, bid, pid, prop_id))
+                target_owner_norm = owner_business_norm if bid else owner_norm
+                batch_updates.append((target_owner_norm, bid, pid, prop_id))
             
             if len(batch_updates) >= BATCH_SIZE:
                 with conn.cursor() as write_cursor:

@@ -119,20 +119,58 @@ function getPercent(num, denom) {
     return Math.round((Number(num || 0) / Number(denom || 0)) * 100);
 }
 
+function isValidPublicUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function formatSourceHost(url) {
+    if (!isValidPublicUrl(url)) return '';
+    try {
+        return new URL(url.trim()).hostname.replace(/^www\./i, '');
+    } catch {
+        return '';
+    }
+}
+
 function humanizeSourceName(name) {
     if (!name) return 'Unnamed Source';
     const raw = String(name).trim();
-    if (!raw.includes('_') || /[a-z]/.test(raw)) return raw;
+    if (!raw.includes('_') || /\s/.test(raw)) return raw;
     const acronyms = new Set([
         'CT', 'NY', 'NYC', 'NYS', 'MA', 'FL', 'IL', 'VA', 'NC', 'MN', 'OH', 'MT', 'AR', 'WI', 'CO', 'VT', 'NJ', 'PA', 'DC', 'MD', 'MI', 'CA', 'GA',
         'SOS', 'SOTS', 'DOS', 'HPD', 'PLUTO', 'DOI', 'BHI', 'DCA', 'DBPR', 'OPA', 'LI', 'DLCP', 'DOB', 'DHCD', 'GIS', 'CAMA', 'NHPD', 'HUD', 'USDA',
-        'OC', 'LLC', 'FDOR', 'NAL', 'VGIN', 'VCGI', 'MSDI', 'ORPTS', 'BSEED', 'DAH', 'ISD', 'SAM', 'DFI', 'SCC', 'LARA', 'IRS', 'REAC',
+        'OC', 'LLC', 'FDOR', 'NAL', 'VGIN', 'VCGI', 'MSDI', 'ORPTS', 'BSEED', 'DAH', 'ISD', 'SAM', 'DFI', 'SCC', 'LARA', 'IRS', 'REAC', 'FTA',
     ]);
     return raw
         .split('_')
         .filter(Boolean)
         .map((part) => (acronyms.has(part.toUpperCase()) ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()))
         .join(' ');
+}
+
+function collectFeedLinks(dataset) {
+    const out = [];
+    const seen = new Set();
+    const pushLink = (rawUrl, rawLabel) => {
+        if (!isValidPublicUrl(rawUrl)) return;
+        const url = rawUrl.trim();
+        const dedupeKey = url.replace(/\/+$/, '').toLowerCase();
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+        const host = formatSourceHost(url);
+        const label = rawLabel ? humanizeSourceName(rawLabel) : (host || 'Public Data Source');
+        out.push({ label, url, host });
+    };
+
+    if (Array.isArray(dataset?.sources)) {
+        dataset.sources.forEach((s) => {
+            if (s && typeof s === 'object') {
+                pushLink(s.url, s.source || s.label);
+            }
+        });
+    }
+    pushLink(dataset?.source_url, null);
+    return out;
 }
 
 function getLatestDate(rows) {
@@ -309,7 +347,14 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
               )
             : rows;
 
-        const corpRank = (mode) => (mode === 'live_auto' ? 3 : mode === 'partial_live' ? 2 : mode ? 1 : 0);
+        const corpRank = (mode) =>
+            mode === 'live_auto' || mode === 'live_full'
+                ? 3
+                : mode === 'partial_live' || mode === 'live_partial'
+                    ? 2
+                    : mode
+                        ? 1
+                        : 0;
 
         filtered.sort((a, b) => {
             let va;
@@ -467,7 +512,16 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
         ? DATASET_META[selectedDataset] || { label: selectedDataset, subtitle: '', short: selectedDataset }
         : null;
     const systemFreshness = detailPayload?.system_freshness || matrixPayload?.system_freshness || {};
+    const systemSourceUrls = detailPayload?.system_source_urls || matrixPayload?.system_source_urls || {};
     const corpSummary = detailPayload?.corporate_registry_summary || matrixPayload?.corporate_registry_summary || null;
+
+    const primaryPortalUrl = useMemo(() => {
+        if (!selectedDataset) return null;
+        const fromSummary = summaryRows.find((r) => isValidPublicUrl(r.portal_url))?.portal_url;
+        if (fromSummary) return fromSummary.trim();
+        const fromMatrix = availableDatasets.find((d) => d.key === selectedDataset)?.portal_url;
+        return isValidPublicUrl(fromMatrix) ? fromMatrix.trim() : null;
+    }, [selectedDataset, summaryRows, availableDatasets]);
 
     const currentCorpPolicy = useMemo(() => {
         if (!selectedDataset || !corpSummary?.registries) return null;
@@ -761,7 +815,7 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
                                             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                                             <span>Matrix</span>
                                         </button>
-                                        <div className="flex items-center gap-1.5 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                                             <MapPin className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
                                             <h3 className="text-lg font-black text-slate-950 tracking-tight truncate">
                                                 {currentMeta.label}
@@ -770,6 +824,20 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
                                                 <span className="hidden sm:inline text-xs font-semibold text-slate-400 truncate">
                                                     &middot; {currentMeta.subtitle}
                                                 </span>
+                                            )}
+                                            {primaryPortalUrl && (
+                                                <a
+                                                    href={primaryPortalUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 hover:text-blue-800 transition-colors shrink-0"
+                                                >
+                                                    <span>Public Portal</span>
+                                                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                                    <span className="sr-only">
+                                                        {' '}for {currentMeta.label} ({formatSourceHost(primaryPortalUrl)}, opens in new tab)
+                                                    </span>
+                                                </a>
                                             )}
                                         </div>
                                     </div>
@@ -815,28 +883,71 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
                                 {currentCorpPolicy && (
                                     <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                                            <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
                                                 <span className="font-bold text-slate-700">Corporate Registry:</span>
-                                                <PolicyBadge mode={currentCorpPolicy.mode} snapshotDate={corpSummary?.snapshot_date} />
-                                                <span className="text-slate-500">{currentCorpPolicy.source}</span>
+                                                <PolicyBadge
+                                                    mode={currentCorpPolicy.refresh_mode || currentCorpPolicy.mode}
+                                                    snapshotDate={currentCorpPolicy.snapshot_date || corpSummary?.snapshot_date}
+                                                />
+                                                {isValidPublicUrl(currentCorpPolicy.source_url) ? (
+                                                    <a
+                                                        href={currentCorpPolicy.source_url.trim()}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-900 hover:underline min-w-0 max-w-full"
+                                                    >
+                                                        <span className="truncate">
+                                                            {currentCorpPolicy.live_registry_name || currentCorpPolicy.source || currentCorpPolicy.label || 'State Registry'}
+                                                        </span>
+                                                        <ExternalLink className="h-3 w-3 shrink-0 opacity-65" aria-hidden="true" />
+                                                        <span className="sr-only"> (opens in new tab)</span>
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-slate-500 truncate">
+                                                        {currentCorpPolicy.live_registry_name || currentCorpPolicy.source || currentCorpPolicy.label}
+                                                    </span>
+                                                )}
                                             </div>
                                             {corpSummary?.registries?.length > 0 && (
                                                 <button
                                                     type="button"
+                                                    aria-expanded={showPolicyDetails}
                                                     onClick={() => setShowPolicyDetails((v) => !v)}
-                                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer shrink-0"
                                                 >
-                                                    <span>{showPolicyDetails ? 'Hide all states' : 'All 24 registries'}</span>
-                                                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showPolicyDetails ? 'rotate-180' : ''}`} />
+                                                    <span>{showPolicyDetails ? 'Hide all states' : `All ${corpSummary.registries.length} registries`}</span>
+                                                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showPolicyDetails ? 'rotate-180' : ''}`} aria-hidden="true" />
                                                 </button>
                                             )}
                                         </div>
+                                        {currentCorpPolicy.cadence && (
+                                            <p className="mt-1.5 text-[11px] text-slate-500">
+                                                {currentCorpPolicy.cadence}
+                                                {currentCorpPolicy.coverage_note ? ` — ${currentCorpPolicy.coverage_note}` : ''}
+                                            </p>
+                                        )}
                                         {showPolicyDetails && corpSummary?.registries && (
                                             <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                                                 {corpSummary.registries.map((r) => (
                                                     <div key={r.state} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
-                                                        <span className="font-bold text-slate-800">{r.state}</span>
-                                                        <PolicyBadge mode={r.mode} snapshotDate={corpSummary.snapshot_date} />
+                                                        {isValidPublicUrl(r.source_url) ? (
+                                                            <a
+                                                                href={r.source_url.trim()}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                                                            >
+                                                                <span>{r.state}</span>
+                                                                <ExternalLink className="h-3 w-3 opacity-55 shrink-0" aria-hidden="true" />
+                                                                <span className="sr-only"> — {r.label} (opens in new tab)</span>
+                                                            </a>
+                                                        ) : (
+                                                            <span className="font-bold text-slate-800">{r.state}</span>
+                                                        )}
+                                                        <PolicyBadge
+                                                            mode={r.refresh_mode || r.mode}
+                                                            snapshotDate={r.snapshot_date || corpSummary.snapshot_date}
+                                                        />
                                                     </div>
                                                 ))}
                                             </div>
@@ -847,9 +958,21 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
                                 {/* CT-Only System DB Freshness */}
                                 {selectedDataset === 'CT' && (
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                                        <MiniDatePill label="CT Principals DB" value={systemFreshness.principals_last_updated} />
-                                        <MiniDatePill label="CT Business DB" value={systemFreshness.businesses_last_updated} />
-                                        <MiniDatePill label="Hartford Code" value={systemFreshness.hartford_ce_last_updated} />
+                                        <MiniDatePill
+                                            label="CT Principals DB"
+                                            value={systemFreshness.principals_last_updated}
+                                            href={systemSourceUrls.principals_last_updated}
+                                        />
+                                        <MiniDatePill
+                                            label="CT Business DB"
+                                            value={systemFreshness.businesses_last_updated}
+                                            href={systemSourceUrls.businesses_last_updated}
+                                        />
+                                        <MiniDatePill
+                                            label="Hartford Code"
+                                            value={systemFreshness.hartford_ce_last_updated}
+                                            href={systemSourceUrls.hartford_ce_last_updated}
+                                        />
                                     </div>
                                 )}
 
@@ -905,15 +1028,16 @@ const FreshnessModal = ({ isOpen, onClose, activeDataset = null }) => {
                                                         {pagedLocalities.map((row) => (
                                                             <tr key={`${selectedDataset}-${row.displayName}`} className="hover:bg-slate-50/80 transition-colors">
                                                                 <td className="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">
-                                                                    {row.portal_url ? (
+                                                                    {isValidPublicUrl(row.portal_url) ? (
                                                                         <a
-                                                                            href={row.portal_url}
+                                                                            href={row.portal_url.trim()}
                                                                             target="_blank"
                                                                             rel="noopener noreferrer"
                                                                             className="inline-flex items-center gap-1 text-blue-700 hover:underline"
                                                                         >
                                                                             <span>{row.displayName}</span>
                                                                             <ExternalLink className="h-3 w-3 opacity-45 shrink-0" aria-hidden="true" />
+                                                                            <span className="sr-only"> public data portal (opens in new tab)</span>
                                                                         </a>
                                                                     ) : (
                                                                         row.displayName
@@ -1018,7 +1142,7 @@ function FeatureCheck({ available }) {
 }
 
 function CorpModeDot({ mode }) {
-    if (mode === 'live_auto') {
+    if (mode === 'live_auto' || mode === 'live_full') {
         return (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1026,7 +1150,7 @@ function CorpModeDot({ mode }) {
             </span>
         );
     }
-    if (mode === 'partial_live') {
+    if (mode === 'partial_live' || mode === 'live_partial') {
         return (
             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10.5px] font-bold text-sky-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
@@ -1059,10 +1183,23 @@ function KpiCard({ icon: Icon, label, value }) {
     );
 }
 
-function MiniDatePill({ label, value }) {
+function MiniDatePill({ label, value, href }) {
     return (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-            <span className="font-bold text-slate-500">{label}</span>
+            {isValidPublicUrl(href) ? (
+                <a
+                    href={href.trim()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                >
+                    <span>{label}</span>
+                    <ExternalLink className="h-3 w-3 opacity-55 shrink-0" aria-hidden="true" />
+                    <span className="sr-only"> public data source (opens in new tab)</span>
+                </a>
+            ) : (
+                <span className="font-bold text-slate-500">{label}</span>
+            )}
             <span className="font-semibold text-slate-800 tabular-nums">
                 {value ? formatDateTime(value, true) : '—'}
             </span>
@@ -1108,14 +1245,14 @@ function PctPill({ value }) {
 }
 
 function PolicyBadge({ mode, snapshotDate }) {
-    if (mode === 'live_auto') {
+    if (mode === 'live_full' || mode === 'live_auto') {
         return (
             <span className="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
                 Live Auto-Refresh
             </span>
         );
     }
-    if (mode === 'partial_live') {
+    if (mode === 'live_partial' || mode === 'partial_live') {
         return (
             <span className="inline-flex items-center rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10.5px] font-bold text-sky-800">
                 Partial Live (Entities Live)
@@ -1137,6 +1274,9 @@ function StatusBadge({ status }) {
     if (s === 'success' || s === 'complete') {
         cls = 'bg-emerald-50 text-emerald-700';
         Icon = CheckCircle;
+    } else if (s === 'partial_live') {
+        cls = 'bg-sky-50 text-sky-700';
+        Icon = CheckCircle;
     } else if (s === 'running') {
         cls = 'bg-blue-50 text-blue-700';
         Icon = RefreshCw;
@@ -1156,6 +1296,7 @@ function StatusBadge({ status }) {
 }
 
 function FeedCard({ dataset }) {
+    const [expandedSources, setExpandedSources] = useState(false);
     const details = dataset.details || {};
     const stats = [
         ['Properties', dataset.properties_count || details.properties_count || details.properties_loaded || details.deduped_buildings],
@@ -1171,35 +1312,97 @@ function FeedCard({ dataset }) {
 
     const refreshed = dataset.last_refreshed_at ? formatDateTime(dataset.last_refreshed_at) : null;
     const extDate = dataset.external_last_updated ? formatDateTime(dataset.external_last_updated) : null;
+    const links = useMemo(() => collectFeedLinks(dataset), [dataset]);
+    const feedTitle = humanizeSourceName(dataset.source_name);
+    const visibleLinks = expandedSources ? links : links.slice(0, 3);
 
     return (
         <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-col justify-between gap-2.5">
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <h5 className="text-xs font-extrabold text-slate-900 leading-snug break-words">
-                        {humanizeSourceName(dataset.source_name)}
-                    </h5>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-400">
-                        {extDate ? `Source ${extDate}` : null}
-                        {extDate && refreshed ? ' · ' : null}
-                        {refreshed ? `Refreshed ${refreshed}` : null}
-                        {!extDate && !refreshed ? (dataset.source_type || 'Public feed') : null}
-                    </p>
+            <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                        <h5 className="text-xs font-extrabold text-slate-900 leading-snug break-words">
+                            {feedTitle}
+                        </h5>
+                        <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                            {extDate ? `Source ${extDate}` : null}
+                            {extDate && refreshed ? ' · ' : null}
+                            {refreshed ? `Refreshed ${refreshed}` : null}
+                            {!extDate && !refreshed ? (dataset.source_type || 'Public feed') : null}
+                        </p>
+                    </div>
+                    <StatusBadge status={dataset.status || 'success'} />
                 </div>
-                <StatusBadge status={dataset.status || 'success'} />
+
+                {stats.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                        {stats.map(([label, val]) => (
+                            <span
+                                key={label}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200/80 px-2 py-0.5 text-[11px]"
+                            >
+                                <span className="font-medium text-slate-500">{label}:</span>
+                                <span className="font-bold text-slate-800 tabular-nums">{Number(val).toLocaleString()}</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
             </div>
 
-            {stats.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                    {stats.map(([label, val]) => (
-                        <span
-                            key={label}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200/80 px-2 py-0.5 text-[11px]"
+            {links.length > 0 && (
+                <div className="border-t border-slate-100 pt-2 text-[11px]">
+                    {links.length === 1 ? (
+                        <a
+                            href={links[0].url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900 hover:underline max-w-full"
                         >
-                            <span className="font-medium text-slate-500">{label}:</span>
-                            <span className="font-bold text-slate-800 tabular-nums">{Number(val).toLocaleString()}</span>
-                        </span>
-                    ))}
+                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{links[0].label}</span>
+                            {links[0].host && links[0].label.toLowerCase() !== links[0].host.toLowerCase() && (
+                                <span className="text-[10.5px] font-medium text-slate-400 shrink-0">
+                                    ({links[0].host})
+                                </span>
+                            )}
+                            <span className="sr-only">
+                                {' '}— public data source for {feedTitle} (opens in new tab)
+                            </span>
+                        </a>
+                    ) : (
+                        <div className="space-y-1">
+                            <ul className="space-y-1">
+                                {visibleLinks.map((item) => (
+                                    <li key={item.url} className="min-w-0">
+                                        <a
+                                            href={item.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900 hover:underline max-w-full"
+                                        >
+                                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                            <span className="truncate">{item.label}</span>
+                                            <span className="sr-only">
+                                                {' '}— public data source for {feedTitle} (opens in new tab)
+                                            </span>
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                            {links.length > 3 && (
+                                <button
+                                    type="button"
+                                    aria-expanded={expandedSources}
+                                    onClick={() => setExpandedSources((v) => !v)}
+                                    className="inline-flex items-center gap-1 pt-0.5 text-[10.5px] font-bold text-slate-500 hover:text-blue-700 cursor-pointer"
+                                >
+                                    <span>
+                                        {expandedSources ? 'Show fewer sources' : `+${links.length - 3} more sources`}
+                                    </span>
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
         </article>

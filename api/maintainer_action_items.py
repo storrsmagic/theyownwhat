@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from psycopg2.extras import RealDictCursor
 
 from api.audit_review_routes import _authorize_request, load_review_state, sign_review_token
@@ -317,6 +318,16 @@ def _data_source_items(conn) -> List[Dict[str, Any]]:
     items = []
     for r in rows:
         det = _as_dict(r.get("details"))
+        up_diag = det.get("upstream_diagnosis")
+        diag_lines: List[str] = []
+        if isinstance(up_diag, dict) and up_diag.get("diagnosis"):
+            diag_lines.append(f"Root-cause diagnosis ({up_diag.get('failure_class')}): {up_diag['diagnosis']}")
+        elif isinstance(up_diag, list):
+            for entry in up_diag:
+                if isinstance(entry, dict) and entry.get("diagnosis"):
+                    diag_lines.append(
+                        f"Root-cause diagnosis [{entry.get('source_key')}] ({entry.get('failure_class')}): {entry['diagnosis']}"
+                    )
         items.append({
             "id": f"source-{str(r['source_name']).lower().replace('_', '-')}",
             "kind": "data_source",
@@ -324,8 +335,8 @@ def _data_source_items(conn) -> List[Dict[str, Any]]:
             "status": r["refresh_status"],
             "jurisdiction": str(det.get("jurisdiction") or det.get("state") or "").upper(),
             "title": f"Data source refresh failed: {r['source_name']}",
-            "summary": str(det.get("error") or det.get("message") or det.get("note") or "")[:400],
-            "details": [f"Type: {r['source_type']}", f"Last attempt: {_iso(r['last_refreshed_at'])}"],
+            "summary": (diag_lines[0] if diag_lines else str(det.get("error") or det.get("message") or det.get("note") or ""))[:400],
+            "details": diag_lines + [f"Type: {r['source_type']}", f"Last attempt: {_iso(r['last_refreshed_at'])}"],
             "createdAt": _iso(r.get("last_refreshed_at")),
             "snapshot": None, "refresh": None,
             "links": [l for l in [_link("Upstream source", det.get("source_url") or det.get("url") or det.get("portal_url") or "", "source")] if l],
@@ -333,10 +344,152 @@ def _data_source_items(conn) -> List[Dict[str, Any]]:
     return items
 
 
+def _upstream_incident_items(conn) -> List[Dict[str, Any]]:
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SELECT to_regclass('public.upstream_health_incidents') AS t")
+        if not (cur.fetchone() or {}).get("t"):
+            return []
+        cur.execute(
+            """
+            SELECT *
+            FROM upstream_health_incidents
+            WHERE resolution_status IN ('needs_approval', 'diagnosed_blocked', 'open')
+            ORDER BY
+                CASE WHEN resolution_status = 'needs_approval' THEN 0 ELSE 1 END,
+                last_checked_at DESC
+            LIMIT 50
+            """
+        )
+        rows = cur.fetchall()
+
+    base = public_base_url()
+    signed_tok = sign_review_token("*")
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        skey = str(r["source_key"])
+        ev = _as_dict(r.get("candidate_evidence"))
+        cand_url = str(r.get("candidate_url") or "").strip()
+        f_cls = str(r.get("failure_class") or "unknown")
+        details = [
+            f"Failure class: {f_cls}",
+            f"Failed URL: {r.get('failed_url')}",
+        ]
+        if cand_url:
+            conf_str = f"{float(r['candidate_confidence']):.2f}" if r.get("candidate_confidence") is not None else "n/a"
+            details.append(
+                f"Discovered replacement ({r.get('candidate_method') or 'catalog'}, confidence {conf_str}): "
+                f"{r.get('candidate_title') or cand_url}"
+            )
+            if ev.get("row_count") is not None or ev.get("last_edit_date"):
+                details.append(
+                    f"Live candidate verification: rows={ev.get('row_count', 'verified')} · "
+                    f"last_edit={ev.get('last_edit_date') or 'n/a'} · "
+                    f"schema_coverage={ev.get('schema_coverage', 1.0)}"
+                )
+            if ev.get("missing_fields"):
+                details.append(f"Schema differences to review: missing {ev['missing_fields']}")
+
+        links = [
+            _link("Failed upstream URL", str(r.get("failed_url") or ""), "source"),
+            _link("Discovered replacement URL", cand_url, "source") if cand_url else None,
+        ]
+        if cand_url:
+            approve_href = (
+                f"{base}/api/maintainer/upstream-incidents/resolve?"
+                + urlencode({"source_key": skey, "action": "approve", "token": signed_tok})
+            )
+            links.append(_link("Approve & Activate Replacement URL", approve_href, "action"))
+        dismiss_href = (
+            f"{base}/api/maintainer/upstream-incidents/resolve?"
+            + urlencode({"source_key": skey, "action": "dismiss", "token": signed_tok})
+        )
+        links.append(_link("Dismiss incident", dismiss_href, "action"))
+
+        title_prefix = "Replacement source discovered" if cand_url else "Upstream access diagnosed"
+        items.append({
+            "id": f"upstream-{skey.lower().replace('_', '-')}",
+            "kind": "data_source",
+            "severity": "high" if cand_url else "medium",
+            "status": str(r.get("resolution_status") or "open"),
+            "jurisdiction": str(r.get("jurisdiction") or "ALL").upper(),
+            "title": f"{title_prefix}: {r.get('label') or skey}",
+            "summary": str(r.get("diagnosis") or "")[:450],
+            "details": details,
+            "createdAt": _iso(r.get("first_detected_at") or r.get("last_checked_at")),
+            "snapshot": None,
+            "refresh": None,
+            "links": [l for l in links if l],
+        })
+    return items
+
+
+def _discovered_source_items(conn) -> List[Dict[str, Any]]:
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SELECT to_regclass('public.discovered_source_opportunities') AS t")
+        if not (cur.fetchone() or {}).get("t"):
+            return []
+        cur.execute(
+            """
+            SELECT *
+            FROM discovered_source_opportunities
+            WHERE status = 'new' AND impact_score >= 65
+            ORDER BY is_nationwide DESC, impact_score DESC, discovered_at DESC
+            LIMIT 8
+            """
+        )
+        rows = cur.fetchall()
+
+    base = public_base_url()
+    signed_tok = sign_review_token("*")
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        oid = int(r["id"])
+        jurs = list(r.get("applicable_jurisdictions") or [])
+        join_fields = r.get("detected_join_fields") if isinstance(r.get("detected_join_fields"), list) else []
+        scope_label = (
+            f"ALL ({len(jurs)} jdxs)"
+            if r.get("is_nationwide")
+            else (", ".join(jurs[:4]) or str(r.get("primary_jurisdiction") or "ALL"))
+        )
+        details = [
+            f"Category: {r.get('category')} · Provider: {r.get('provider_type')} · Impact score: {r.get('impact_score')}/100",
+            f"Join strategy: {r.get('join_strategy')} ({', '.join(join_fields[:4]) or 'verified'})",
+            f"Live verification: rows={r.get('row_count') if r.get('row_count') is not None else 'verified sample'} · last_edit={r.get('last_edit_date') or 'n/a'}",
+            f"Applicable jurisdictions: {scope_label}",
+        ]
+        queue_href = (
+            f"{base}/api/maintainer/discovered-sources/resolve?"
+            + urlencode({"opportunity_id": oid, "action": "queue", "token": signed_tok})
+        )
+        dismiss_href = (
+            f"{base}/api/maintainer/discovered-sources/resolve?"
+            + urlencode({"opportunity_id": oid, "action": "dismiss", "token": signed_tok})
+        )
+        items.append({
+            "id": f"new-source-{oid}",
+            "kind": "data_source",
+            "severity": "medium" if r.get("is_nationwide") or int(r.get("impact_score") or 0) >= 85 else "low",
+            "status": "discovered_opportunity",
+            "jurisdiction": "ALL" if r.get("is_nationwide") else str(r.get("primary_jurisdiction") or "ALL").upper(),
+            "title": f"New open-data source discovered [{r.get('category')}]: {r.get('title')}",
+            "summary": str(r.get("cross_jdx_note") or "")[:450],
+            "details": details,
+            "createdAt": _iso(r.get("discovered_at")),
+            "snapshot": None,
+            "refresh": None,
+            "links": [l for l in [
+                _link("Inspect live endpoint", str(r.get("url") or ""), "source"),
+                _link("Queue for Integration", queue_href, "action"),
+                _link("Dismiss", dismiss_href, "action"),
+            ] if l],
+        })
+    return items
+
+
 def collect_action_items(conn) -> Dict[str, Any]:
     items: List[Dict[str, Any]] = []
     errors: List[str] = []
-    for fn in (_review_report_items, _user_feedback_items, _label_candidate_items, _data_source_items):
+    for fn in (_review_report_items, _user_feedback_items, _label_candidate_items, _upstream_incident_items, _discovered_source_items, _data_source_items):
         try:
             items.extend(fn(conn))
         except Exception as exc:  # keep partial results
@@ -376,5 +529,199 @@ def get_maintainer_action_items(request: Request, token: str = Query("")):
     conn = _connect()
     try:
         return collect_action_items(conn)
+    finally:
+        conn.close()
+
+
+@router.get("/api/maintainer/upstream-health")
+def get_maintainer_upstream_health(request: Request, token: str = Query("")):
+    ok, _, err = _authorize_request(request, token, expected_item_key="*")
+    if not ok:
+        raise HTTPException(status_code=403, detail=err)
+    from api.upstream_discovery import ensure_upstream_discovery_tables
+
+    conn = _connect()
+    try:
+        ensure_upstream_discovery_tables(conn)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM upstream_url_overrides ORDER BY updated_at DESC")
+            overrides = [dict(r) for r in cur.fetchall()]
+            cur.execute("SELECT * FROM upstream_health_incidents ORDER BY last_checked_at DESC LIMIT 100")
+            incidents = [dict(r) for r in cur.fetchall()]
+        return {"ok": True, "active_overrides": overrides, "incidents": incidents}
+    finally:
+        conn.close()
+
+
+@router.get("/api/maintainer/upstream-incidents/resolve")
+def resolve_maintainer_upstream_incident(
+    request: Request,
+    source_key: str = Query(...),
+    action: str = Query("approve"),
+    override_url: str = Query(""),
+    token: str = Query(""),
+):
+    ok, _, err = _authorize_request(request, token, expected_item_key="*")
+    if not ok:
+        raise HTTPException(status_code=403, detail=err)
+
+    from api.source_freshness import trigger_group_refresh
+    from api.upstream_discovery import (
+        apply_url_override,
+        build_unified_upstream_catalog,
+        ensure_upstream_discovery_tables,
+    )
+
+    act = (action or "").strip().lower()
+    if act not in ("approve", "dismiss"):
+        raise HTTPException(status_code=400, detail="action must be 'approve' or 'dismiss'")
+
+    conn = _connect()
+    try:
+        ensure_upstream_discovery_tables(conn)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM upstream_health_incidents WHERE source_key = %s", (source_key,))
+            inc = cur.fetchone()
+        if not inc:
+            raise HTTPException(status_code=404, detail=f"Incident '{source_key}' not found")
+
+        if act == "dismiss":
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE upstream_health_incidents
+                       SET resolution_status = 'dismissed',
+                           resolved_at = NOW(),
+                           last_checked_at = NOW()
+                     WHERE source_key = %s
+                    """,
+                    (source_key,),
+                )
+            conn.commit()
+            msg = f"Dismissed upstream incident for {source_key}."
+        else:
+            new_url = (override_url or inc.get("candidate_url") or "").strip()
+            if not new_url:
+                raise HTTPException(status_code=400, detail="No candidate_url or override_url available to approve.")
+            ev = _as_dict(inc.get("candidate_evidence"))
+            apply_url_override(
+                conn,
+                source_key=source_key,
+                source_kind=str(inc.get("source_kind") or "arcgis"),
+                original_url=str(inc["failed_url"]),
+                active_url=new_url,
+                discovery_method=str(inc.get("candidate_method") or "maintainer_approved"),
+                confidence=float(inc.get("candidate_confidence") or 1.0),
+                active_meta=ev,
+                auto_applied=False,
+                approved_by="maintainer_dashboard",
+                notes=str(inc.get("diagnosis") or ""),
+            )
+            cat = build_unified_upstream_catalog()
+            spec = cat.get(source_key) or {}
+            refresh_res = None
+            if spec.get("group") or spec.get("refresh_cmd"):
+                t_key = spec.get("group") or f"approved_{source_key.lower()}"
+                refresh_res = trigger_group_refresh(
+                    conn,
+                    t_key,
+                    reason=f"Maintainer approved replacement URL for {source_key}: {new_url}",
+                    custom_cmd=spec.get("refresh_cmd"),
+                )
+            msg = f"Activated replacement URL for {source_key} -> {new_url}" + (
+                f" ({refresh_res.get('message')})" if isinstance(refresh_res, dict) else ""
+            )
+
+        if "text/html" in (request.headers.get("accept") or ""):
+            dash = f"{admin_dashboard_url()}/#tow"
+            return HTMLResponse(
+                f"<!doctype html><html><head><meta charset='utf-8'><title>Upstream Incident Updated</title>"
+                f"<style>body{{font-family:system-ui,sans-serif;max-width:680px;margin:48px auto;padding:24px;line-height:1.5}}"
+                f".card{{border:1px solid #cbd5e1;border-radius:12px;padding:20px;background:#f8fafc}}"
+                f"a.btn{{display:inline-block;margin-top:16px;padding:10px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:600}}</style></head>"
+                f"<body><div class='card'><h2>Upstream Guardian Updated</h2><p>{msg}</p>"
+                f"<a class='btn' href='{dash}'>Return to Admin Dashboard</a></div></body></html>"
+            )
+        return {"ok": True, "source_key": source_key, "action": act, "message": msg}
+    finally:
+        conn.close()
+
+
+@router.get("/api/maintainer/discovered-sources")
+def get_maintainer_discovered_sources(request: Request, token: str = Query("")):
+    ok, _, err = _authorize_request(request, token, expected_item_key="*")
+    if not ok:
+        raise HTTPException(status_code=403, detail=err)
+    from api.new_source_scout import ensure_new_source_scout_tables
+
+    conn = _connect()
+    try:
+        ensure_new_source_scout_tables(conn)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT * FROM discovered_source_opportunities
+                ORDER BY
+                    CASE WHEN status = 'new' THEN 0 WHEN status = 'queued_for_integration' THEN 1 ELSE 2 END,
+                    is_nationwide DESC,
+                    impact_score DESC,
+                    discovered_at DESC
+                LIMIT 100
+                """
+            )
+            rows = [dict(r) for r in cur.fetchall()]
+        return {"ok": True, "count": len(rows), "opportunities": rows}
+    finally:
+        conn.close()
+
+
+@router.get("/api/maintainer/discovered-sources/resolve")
+def resolve_maintainer_discovered_source(
+    request: Request,
+    opportunity_id: int = Query(...),
+    action: str = Query("queue"),
+    token: str = Query(""),
+):
+    ok, _, err = _authorize_request(request, token, expected_item_key="*")
+    if not ok:
+        raise HTTPException(status_code=403, detail=err)
+    from api.new_source_scout import ensure_new_source_scout_tables
+
+    act = (action or "").strip().lower()
+    status_map = {"queue": "queued_for_integration", "integrate": "integrated", "dismiss": "dismissed"}
+    if act not in status_map:
+        raise HTTPException(status_code=400, detail="action must be 'queue', 'integrate', or 'dismiss'")
+
+    conn = _connect()
+    try:
+        ensure_new_source_scout_tables(conn)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                UPDATE discovered_source_opportunities
+                   SET status = %s,
+                       reviewed_at = NOW()
+                 WHERE id = %s
+                RETURNING id, title, url, status
+                """,
+                (status_map[act], opportunity_id),
+            )
+            row = cur.fetchone()
+        conn.commit()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Opportunity #{opportunity_id} not found")
+
+        msg = f"Updated discovered source #{opportunity_id} ({row['title']}) -> {row['status']}."
+        if "text/html" in (request.headers.get("accept") or ""):
+            dash = f"{admin_dashboard_url()}/#tow"
+            return HTMLResponse(
+                f"<!doctype html><html><head><meta charset='utf-8'><title>Discovered Source Updated</title>"
+                f"<style>body{{font-family:system-ui,sans-serif;max-width:680px;margin:48px auto;padding:24px;line-height:1.5}}"
+                f".card{{border:1px solid #cbd5e1;border-radius:12px;padding:20px;background:#f8fafc}}"
+                f"a.btn{{display:inline-block;margin-top:16px;padding:10px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:600}}</style></head>"
+                f"<body><div class='card'><h2>New-Source Opportunity Updated</h2><p>{msg}</p>"
+                f"<a class='btn' href='{dash}'>Return to Admin Dashboard</a></div></body></html>"
+            )
+        return {"ok": True, **dict(row), "message": msg}
     finally:
         conn.close()

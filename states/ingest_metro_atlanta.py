@@ -1082,30 +1082,9 @@ def enrich_metro_atlanta_overlays(conn) -> Dict[str, int]:
             cla_code_matched += 1
     log(f"  ✓ Matched {dek_code_matched:,} DeKalb + {cla_code_matched:,} Clayton code enforcement cases")
 
-    # 4. Clayton County Tax Delinquent Parcels — STRICT business-owned privacy filter
-    tax_matched = 0
-    for pid_raw in _sharded_arcgis_fetch(
-        "Clayton Delinquent Parcels",
-        CLAYTON_DELINQ_URL,
-        "FID,PARCELID",
-        lambda f: source_text((f.get("attributes") or {}).get("PARCELID")),
-        oid_field="FID",
-        geo_mode="none",
-        page_size=2000,
-        shards=1,
-    ):
-        if not pid_raw:
-            continue
-        pid_compact = re.sub(r"\s+", "", pid_raw)
-        bbl = f"GA-CLA-{pid_compact}"
-        own = owner_by_bbl.get(bbl)
-        if own and is_business_owned_parcel(own):
-            st = stats[bbl]
-            st["tax_delinquent"] = True
-            st["tax_delinquent_status"] = "Delinquent Parcel List"
-            st["tax_delinquent_source"] = "Clayton County GIS Delinquent Parcels"
-            tax_matched += 1
-    log(f"  ✓ Matched {tax_matched:,} business-owned Clayton tax-delinquent parcels (individual owners excluded)")
+    # 4. Clayton County Tax Delinquent Parcels: skipped because ArcGIS `delinquent_parcels`
+    # was last edited 2020-07-14 (undated, >24mo stale snapshot) and fails live tax-delinquency policy.
+    log("  ⏭ Skipping stale 2020 Clayton County GIS delinquent_parcels layer (>24mo old).")
 
     # 5. ARC / Eviction Lab Metro Atlanta Serial-Eviction Hotspots (12-mo ending Feb 2026)
     evic_matched = 0

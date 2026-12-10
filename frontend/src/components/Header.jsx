@@ -16,6 +16,7 @@ import {
     Check,
 } from 'lucide-react';
 import MajorUpgradeButton from './MajorUpgradeTooltip';
+import { getDatasetPath } from '../seo/routes';
 
 const ALL_HEADER_JURISDICTIONS = [
     { key: 'AR', label: 'Arkansas', short: 'AR', kind: 'Statewide', fullTitle: 'ARKANSAS' },
@@ -170,11 +171,16 @@ function JurisdictionSwitcher({
 
                     <div className="p-2 max-h-[min(60vh,380px)] overflow-y-auto">
                         {!filter.trim() && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setOpen(false);
-                                    if (onDatasets) onDatasets();
+                            <a
+                                href="/"
+                                onClick={(e) => {
+                                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                        e.preventDefault();
+                                        setOpen(false);
+                                        if (onDatasets) onDatasets();
+                                    } else {
+                                        setOpen(false);
+                                    }
                                 }}
                                 className={`w-full mb-1.5 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
                                     isDatasetLanding
@@ -187,7 +193,7 @@ function JurisdictionSwitcher({
                                     <span>All {jurisdictions.length} Jurisdictions (Directory)</span>
                                 </span>
                                 {isDatasetLanding && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />}
-                            </button>
+                            </a>
                         )}
 
                         {filtered.length === 0 ? (
@@ -199,12 +205,17 @@ function JurisdictionSwitcher({
                                 {filtered.map((j) => {
                                     const isActive = !isDatasetLanding && activeState === j.key;
                                     return (
-                                        <button
+                                        <a
                                             key={j.key}
-                                            type="button"
-                                            onClick={() => {
-                                                setOpen(false);
-                                                if (onStateChange) onStateChange(j.key);
+                                            href={getDatasetPath(j.key)}
+                                            onClick={(e) => {
+                                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                                    e.preventDefault();
+                                                    setOpen(false);
+                                                    if (onStateChange) onStateChange(j.key);
+                                                } else {
+                                                    setOpen(false);
+                                                }
                                             }}
                                             className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
                                                 isActive
@@ -217,7 +228,7 @@ function JurisdictionSwitcher({
                                                 <span className="block text-[10px] font-medium text-slate-400 truncate">{j.kind}</span>
                                             </span>
                                             {isActive && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />}
-                                        </button>
+                                        </a>
                                     );
                                 })}
                             </div>
@@ -285,9 +296,15 @@ export default function Header({
                 <div className="mx-auto w-full max-w-[1600px] px-2.5 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-3">
                     {/* Left: Brand + Jurisdiction Switcher */}
                     <div className="flex items-center gap-2 sm:gap-3 md:gap-4 min-w-0">
-                        <div
+                        <a
+                            href="/"
                             className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group shrink-0"
-                            onClick={onHome}
+                            onClick={(e) => {
+                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                    e.preventDefault();
+                                    onHome();
+                                }
+                            }}
                         >
                             <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-gradient-to-br from-blue-50 to-indigo-50/50 rounded-xl flex items-center justify-center group-hover:from-blue-100 group-hover:to-indigo-100 transition-all duration-300 shadow-2xs border border-slate-100 group-hover:border-blue-200">
                                 <svg
@@ -330,17 +347,17 @@ export default function Header({
                                 </svg>
                             </div>
                             <div className="min-w-0">
-                                <h1 className="font-black text-[15px] min-[390px]:text-[17px] sm:text-xl leading-none text-slate-900 tracking-tight whitespace-nowrap">
+                                <span className="block font-black text-[15px] min-[390px]:text-[17px] sm:text-xl leading-none text-slate-900 tracking-tight whitespace-nowrap">
                                     they own{' '}
                                     <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
                                         WHAT??
                                     </span>
-                                </h1>
+                                </span>
                                 <p className="mt-0.5 text-[8.5px] min-[390px]:text-[9.5px] sm:text-[10.5px] text-slate-400 font-semibold tracking-wider whitespace-nowrap">
                                     {subtitle}
                                 </p>
                             </div>
-                        </div>
+                        </a>
 
                         <div className="hidden md:block h-5 w-px bg-slate-200/90 shrink-0" aria-hidden="true" />
 

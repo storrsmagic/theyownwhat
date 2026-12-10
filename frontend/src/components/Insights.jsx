@@ -21,6 +21,10 @@ import { formatDisplayName } from '../utils/formatName';
 import { buildNetworkHeaderParts } from '../utils/scrollHighlight';
 import { getTypologyMeta } from '../utils/enrichmentBadges';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
+import CodeCoverageTip from './CodeCoverageTip';
+
+const CT_CODE_COVERAGE_SCOPE = 'Hartford only';
+const CT_CODE_COVERAGE_NOTE = 'Code violations cover Hartford only (1 of 169 CT municipalities) — not statewide.';
 
 const METRICS = [
     { key: 'properties', label: 'Properties', icon: Landmark, source: 'cached', valueKey: 'property_count', tone: 'blue' },
@@ -719,7 +723,13 @@ function NetworkInsightCard({ row, rank, metric, networkMetric, networkMetricsLo
     }
 
     if (metric.key === 'code_violations') {
-        scoreboardCells.push({ label: 'Code Cases', value: fmt(codeCount), tone: 'danger' });
+        scoreboardCells.push({
+            label: 'Code Cases',
+            value: fmt(codeCount),
+            tone: 'danger',
+            coverageScope: CT_CODE_COVERAGE_SCOPE,
+            coverageNote: CT_CODE_COVERAGE_NOTE,
+        });
         if (scoreboardCells.length < 4 && evictionCount > 0) {
             scoreboardCells.push({ label: 'Evictions', value: fmt(evictionCount), tone: 'danger' });
         }
@@ -739,7 +749,9 @@ function NetworkInsightCard({ row, rank, metric, networkMetric, networkMetricsLo
         scoreboardCells.push({
             label: 'Hartford Code',
             value: fmt(hartfordCodeCount),
-            tone: 'danger'
+            tone: 'danger',
+            coverageScope: CT_CODE_COVERAGE_SCOPE,
+            coverageNote: CT_CODE_COVERAGE_NOTE,
         });
     }
 
@@ -857,14 +869,21 @@ function NetworkInsightCard({ row, rank, metric, networkMetric, networkMetricsLo
                                             : ''
                                 }`}
                             >
-                                <dt className={`mt-0.5 truncate text-[10px] ${
+                                <dt className={`mt-0.5 flex items-center gap-0.5 min-w-0 text-[10px] ${
                                     cell.tone === 'danger'
                                         ? 'font-bold text-rose-700/85'
                                         : cell.tone === 'amber'
                                             ? 'font-bold text-amber-800/85'
                                             : 'font-semibold text-slate-500'
                                 }`}>
-                                    {cell.label}
+                                    <span className="truncate">{cell.label}</span>
+                                    {cell.coverageScope && (
+                                        <CodeCoverageTip
+                                            scope={cell.coverageScope}
+                                            detail={cell.coverageNote}
+                                            iconSize={11}
+                                        />
+                                    )}
                                 </dt>
                                 <dd className={`truncate text-[14.5px] sm:text-[15.5px] font-black leading-tight ${
                                     cell.tone === 'danger'

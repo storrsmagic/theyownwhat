@@ -1,0 +1,1827 @@
+{
+  "run_id": "nlo-20261209T072250Z",
+  "started_at": "2026-12-09T07:22:50Z",
+  "finished_at": "2026-12-09T10:09:04Z",
+  "dry_run": false,
+  "cycle_number": 6,
+  "next_cursor_index": 5,
+  "gemini_primary_model": "gemini-4-neon",
+  "gemini_fallback_model": "gemini-4-hydrogen",
+  "jurisdictions": [
+    "ct",
+    "ma",
+    "ny",
+    "fl",
+    "il"
+  ],
+  "results": [
+    {
+      "jurisdiction": "ct",
+      "label": "Connecticut (Statewide)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 0.0,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "ct",
+        "props_table": "properties",
+        "nets_table": "entity_networks",
+        "total_parcels": 5661828,
+        "total_networks": 50724,
+        "multi_entity_networks": 45910,
+        "oc_matched_parcels": 0,
+        "top_10_networks": [
+          {
+            "network_key": "ct_234",
+            "display_name": "Menachem Gurevitch",
+            "building_count": 921,
+            "property_count": 1352,
+            "entity_count": 144
+          },
+          {
+            "network_key": "ct_5426",
+            "display_name": "DUN SRULOWITZ",
+            "building_count": 38,
+            "property_count": 868,
+            "entity_count": 4
+          },
+          {
+            "network_key": "ct_54",
+            "display_name": "MICHAEL FRIED",
+            "building_count": 372,
+            "property_count": 841,
+            "entity_count": 153
+          },
+          {
+            "network_key": "ct_783",
+            "display_name": "Menahem Edelkopf",
+            "building_count": 452,
+            "property_count": 730,
+            "entity_count": 177
+          },
+          {
+            "network_key": "ct_4979",
+            "display_name": "SAMUEL POLLAK",
+            "building_count": 142,
+            "property_count": 573,
+            "entity_count": 40
+          },
+          {
+            "network_key": "ct_126",
+            "display_name": "DAVID H BALDAUF",
+            "building_count": 495,
+            "property_count": 496,
+            "entity_count": 248
+          },
+          {
+            "network_key": "ct_95",
+            "display_name": "Gershon Eichorn",
+            "building_count": 99,
+            "property_count": 428,
+            "entity_count": 60
+          },
+          {
+            "network_key": "ct_7766",
+            "display_name": "SAM HECHT",
+            "building_count": 331,
+            "property_count": 420,
+            "entity_count": 71
+          },
+          {
+            "network_key": "ct_8391",
+            "display_name": "Stephen Brickman",
+            "building_count": 21,
+            "property_count": 397,
+            "entity_count": 2
+          },
+          {
+            "network_key": "ct_2823",
+            "display_name": "Violeta Griffin",
+            "building_count": 88,
+            "property_count": 388,
+            "entity_count": 16
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "ct",
+        "props_table": "properties",
+        "nets_table": "entity_networks",
+        "total_parcels": 5661828,
+        "total_networks": 50724,
+        "multi_entity_networks": 45910,
+        "oc_matched_parcels": 0,
+        "top_10_networks": [
+          {
+            "network_key": "ct_234",
+            "display_name": "Menachem Gurevitch",
+            "building_count": 921,
+            "property_count": 1352,
+            "entity_count": 144
+          },
+          {
+            "network_key": "ct_5426",
+            "display_name": "DUN SRULOWITZ",
+            "building_count": 38,
+            "property_count": 868,
+            "entity_count": 4
+          },
+          {
+            "network_key": "ct_54",
+            "display_name": "MICHAEL FRIED",
+            "building_count": 372,
+            "property_count": 841,
+            "entity_count": 153
+          },
+          {
+            "network_key": "ct_783",
+            "display_name": "Menahem Edelkopf",
+            "building_count": 452,
+            "property_count": 730,
+            "entity_count": 177
+          },
+          {
+            "network_key": "ct_4979",
+            "display_name": "SAMUEL POLLAK",
+            "building_count": 142,
+            "property_count": 573,
+            "entity_count": 40
+          },
+          {
+            "network_key": "ct_126",
+            "display_name": "DAVID H BALDAUF",
+            "building_count": 495,
+            "property_count": 496,
+            "entity_count": 248
+          },
+          {
+            "network_key": "ct_95",
+            "display_name": "Gershon Eichorn",
+            "building_count": 99,
+            "property_count": 428,
+            "entity_count": 60
+          },
+          {
+            "network_key": "ct_7766",
+            "display_name": "SAM HECHT",
+            "building_count": 331,
+            "property_count": 420,
+            "entity_count": 71
+          },
+          {
+            "network_key": "ct_8391",
+            "display_name": "Stephen Brickman",
+            "building_count": 21,
+            "property_count": 397,
+            "entity_count": 2
+          },
+          {
+            "network_key": "ct_2823",
+            "display_name": "Violeta Griffin",
+            "building_count": 88,
+            "property_count": 388,
+            "entity_count": 16
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "properties": {
+            "total_mb": 243022.4,
+            "live_tuples": 5581808,
+            "dead_tuples": 13297,
+            "dead_ratio": 0.002,
+            "seq_scans": 17,
+            "idx_scans": 10284689,
+            "analyze_age_days": 0.1
+          },
+          "entity_networks": {
+            "total_mb": 47.1,
+            "live_tuples": 165717,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 14,
+            "idx_scans": 165035,
+            "analyze_age_days": 0.1
+          }
+        },
+        "actions_taken": [],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Connecticut (Statewide) reports 5,661,828 parcels organized into 50,724 networks (45,910 multi-entity, or 90.5%), demonstrating active multi-entity clustering with top individual-named networks spanning up to 248 entities and 1,352 properties. However, oc_matched_parcels is 0 and all eight deterministic_findings arrays are completely empty, which strongly indicates a corporate-registry instrumentation or audit-query blind spot rather than error-free entity resolution. In addition, the properties table consumes 243,022.4 MB (~43.5 KB per live tuple) and several large individual-named networks exhibit structural patterns that require officer/HQ cohesion auditing to rule out third-party agent or organizer hubs.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Unmapped corporate-registry linkage or broken OC match telemetry (oc_matched_parcels = 0)",
+              "evidence": "metrics_summary reports oc_matched_parcels = 0 across 5,661,828 parcels even though 45,910 multi-entity networks exist and top networks are labeled with personal names across dozens to hundreds of entities; simultaneously, missed_oc_business_abbrevs returned an empty list.",
+              "recommended_logic_change": "Audit CT's corporate-registry ingestion pipeline to verify whether CT state business registry matches are bypassing the canonical corporate-match columns/tables used by oc_matched_parcels and downstream matching passes, or whether corporate-name normalization (LLC/LP/INC abbreviations, punctuation) is preventing parcel-to-registry joins.",
+              "confidence": "high"
+            },
+            {
+              "title": "Silent bypass of all deterministic audit diagnostics for CT",
+              "evidence": "All eight deterministic_findings buckets (falsely_blacklisted_cohesive_hqs, benign_care_of_exclusions, missed_oc_business_abbrevs, missed_same_zip_hq_aliases, unlinked_series_siblings, placeholder_networks, dispersed_hairballs, emerging_third_party_hubs) returned [] across 5.66M parcels and 50,724 networks.",
+              "recommended_logic_change": "Inspect the deterministic audit SQL/jobs for CT-specific schema mismatches, jurisdiction filter bugs, or inner joins against unpopulated OpenCorporates columns; add input-coverage assertions so diagnostics fail loudly when source columns are NULL or zero-row instead of returning empty arrays.",
+              "confidence": "high"
+            },
+            {
+              "title": "Fragmented principal or owner identities from inconsistent name casing and middle-initial formatting",
+              "evidence": "top_10_networks displays mixed raw casing (ALL CAPS such as DUN SRULOWITZ, MICHAEL FRIED, SAMUEL POLLAK, DAVID H BALDAUF, SAM HECHT alongside mixed case such as Menachem Gurevitch, Menahem Edelkopf, Gershon Eichorn, Stephen Brickman, Violeta Griffin) and middle-initial inclusion (DAVID H BALDAUF).",
+              "recommended_logic_change": "Verify that principal and owner matching keys apply case folding, punctuation stripping, and corroborated middle-initial normalization (requiring shared CT mailing/HQ address or co-officer overlap rather than name-only merges), and normalize canonical display_name formatting.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "ct_126 (DAVID H BALDAUF)",
+              "evidence": "Aggregates 248 distinct entities across 495 buildings and 496 properties (~2.0 properties per entity and a 1.002 property-to-building ratio), while dispersed_hairballs and emerging_third_party_hubs returned empty arrays, leaving this high-entity-count personal-name network unscreened for third-party hub behavior.",
+              "recommended_fix": "Audit structural cohesion for ct_126 by measuring distinct mailing/HQ addresses, secondary officer/member overlap, geographic spread across CT municipalities, and registry role types (statutory/registered agent or organizer vs. principal/manager). Exclude third-party agent/organizer-only edges from transitive linking without imposing an entity-count cap.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "ct_783 (Menahem Edelkopf), ct_54 (MICHAEL FRIED), ct_234 (Menachem Gurevitch)",
+              "evidence": "These three individual-named networks link 177, 153, and 144 entities respectively (452 to 921 buildings and 730 to 1,352 properties each) with zero automated hairball or third-party hub flags surfaced in deterministic_findings and oc_matched_parcels = 0.",
+              "recommended_fix": "Run officer-and-HQ cohesion vs. dispersion diagnostics across these networks to confirm whether the constituent LLCs share a cohesive management headquarters and recurring principal cohort (legitimate large landlord) or are transitively chained through a shared filing address, service provider, or common personal name.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "ct_5426 (DUN SRULOWITZ) and ct_8391 (Stephen Brickman) \u2014 potential parcel/unit or snapshot inflation",
+              "evidence": "total_parcels is 5,661,828 statewide and several top networks show high property-to-building ratios with very few entities (ct_5426: 868 properties across 38 buildings and 4 entities; ct_8391: 397 properties across 21 buildings and 2 entities).",
+              "recommended_fix": "Verify whether the properties table contains duplicated multi-year assessment snapshots, repeated municipal loads, or unit-level condo/apartment rows alongside master parcels; deduplicate active parcel records or separate unit counts from parcel counts so network rankings reflect true current ownership.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "properties table storage and index footprint",
+              "bottleneck": "properties consumes 243,022.4 MB (~243 GB) for 5,581,808 live tuples (~43.5 KB/row) despite a low dead_ratio of 0.002, and experienced 17 sequential scans, implying extreme TOAST/geometry/raw-JSON bloat or oversized indexes causing heavy I/O.",
+              "optimization": "Break down storage via pg_relation_size, TOAST size, and pg_indexes_size; move wide raw source payloads and high-vertex geometries into a separate sidecar table keyed by parcel ID, rebuild bloated indexes with REINDEX CONCURRENTLY or pg_repack, and add targeted partial/composite indexes to eliminate sequential scans."
+            },
+            {
+              "step": "Entity-linking and audit query access pattern",
+              "bottleneck": "properties logged 10,284,689 idx_scans (~1.84x live_tuples) and entity_networks logged 165,035 idx_scans against 165,717 live_tuples, indicating iterative per-row or N+1 lookup loops during linking or metric aggregation.",
+              "optimization": "Replace per-parcel and per-network loop queries with set-based hash/merge joins over narrow temporary or materialized CT working tables and tune work_mem for batch linking jobs."
+            },
+            {
+              "step": "entity_networks aggregation and audit scans",
+              "bottleneck": "entity_networks incurred 14 sequential scans on 165,717 rows during pipeline and audit execution.",
+              "optimization": "Add covering composite indexes aligned to the audit and rollup predicates (such as jurisdiction/network_key and network_key/entity_id) so top-network aggregations and diagnostic checks execute as index-only scans."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Decouple deterministic audit diagnostics from any single corporate registry provider by normalizing state business-registry feeds into the same canonical corporate-entity and officer-role layer used for OpenCorporates, and fail loudly when input coverage is zero rather than emitting empty finding arrays.",
+            "Classify business-registry relationship roles (registered/statutory agent, organizer, attorney vs. principal, manager, member) prior to graph construction and evaluate large networks via HQ and officer cohesion vs. dispersion metrics rather than entity-count thresholds.",
+            "Keep the core properties table narrow by storing heavy parcel geometries and raw municipal/CAMA JSON payloads in a sidecar table so linking joins and aggregations stay cache-resident.",
+            "Audit parcel-to-building ratios and statewide row counts during ingestion to distinguish active tax parcels, individual condo/apartment units, and historical assessment snapshots before computing network metrics."
+          ]
+        },
+        "elapsed_s": 60.1
+      },
+      "rebuilt": false,
+      "elapsed_s": 62.84,
+      "peak_rss_mb": 91.2
+    },
+    {
+      "jurisdiction": "ma",
+      "label": "Massachusetts (351 Towns)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 9.41,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 1,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 2,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "ma",
+        "props_table": "ma_properties",
+        "nets_table": "ma_networks",
+        "total_parcels": 2267666,
+        "total_networks": 1697183,
+        "multi_entity_networks": 224586,
+        "oc_matched_parcels": 136584,
+        "top_10_networks": [
+          {
+            "network_key": "network_ma_m035-2101409000",
+            "display_name": "JB CAPITAL LLC",
+            "building_count": 1279,
+            "entity_count": 906
+          },
+          {
+            "network_key": "network_ma_m165-116_717_707",
+            "display_name": "27 JACKSON LIMITED PARTNERSHIP",
+            "building_count": 1273,
+            "entity_count": 486
+          },
+          {
+            "network_key": "network_ma_m035-1301415000",
+            "display_name": "TRUSTEES OF RESERVATIONS",
+            "building_count": 875,
+            "entity_count": 36
+          },
+          {
+            "network_key": "network_ma_m035-2008612000",
+            "display_name": "REAL ESTATE BOSTON LLC",
+            "building_count": 754,
+            "entity_count": 455
+          },
+          {
+            "network_key": "network_ma_m035-1002537001",
+            "display_name": "BMF III LLC",
+            "building_count": 666,
+            "entity_count": 509
+          },
+          {
+            "network_key": "network_ma_m166-46_0_3",
+            "display_name": "ESSEX COUNTY GREENBELT ASSOC",
+            "building_count": 642,
+            "entity_count": 31
+          },
+          {
+            "network_key": "network_ma_m197-69_294",
+            "display_name": "NANTUCKET CONSERVATION FOUND I",
+            "building_count": 486,
+            "entity_count": 25
+          },
+          {
+            "network_key": "network_ma_m347-54_05_29_01",
+            "display_name": "PULTE HOMES OF NEW ENGLAND LLC",
+            "building_count": 481,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_ma_m026-39-17",
+            "display_name": "OAK REALTY & SERVICE COMPANY LLC",
+            "building_count": 475,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_ma_m318-47_115_0",
+            "display_name": "MASSACHUSETTS AUDUBON SOCIETY",
+            "building_count": 436,
+            "entity_count": 10
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "ma",
+        "props_table": "ma_properties",
+        "nets_table": "ma_networks",
+        "total_parcels": 2267666,
+        "total_networks": 1697183,
+        "multi_entity_networks": 224586,
+        "oc_matched_parcels": 136584,
+        "top_10_networks": [
+          {
+            "network_key": "network_ma_m035-2101409000",
+            "display_name": "JB CAPITAL LLC",
+            "building_count": 1279,
+            "entity_count": 906
+          },
+          {
+            "network_key": "network_ma_m165-116_717_707",
+            "display_name": "27 JACKSON LIMITED PARTNERSHIP",
+            "building_count": 1273,
+            "entity_count": 486
+          },
+          {
+            "network_key": "network_ma_m035-1301415000",
+            "display_name": "TRUSTEES OF RESERVATIONS",
+            "building_count": 875,
+            "entity_count": 36
+          },
+          {
+            "network_key": "network_ma_m035-2008612000",
+            "display_name": "REAL ESTATE BOSTON LLC",
+            "building_count": 754,
+            "entity_count": 455
+          },
+          {
+            "network_key": "network_ma_m035-1002537001",
+            "display_name": "BMF III LLC",
+            "building_count": 666,
+            "entity_count": 509
+          },
+          {
+            "network_key": "network_ma_m166-46_0_3",
+            "display_name": "ESSEX COUNTY GREENBELT ASSOC",
+            "building_count": 642,
+            "entity_count": 31
+          },
+          {
+            "network_key": "network_ma_m197-69_294",
+            "display_name": "NANTUCKET CONSERVATION FOUND I",
+            "building_count": 486,
+            "entity_count": 25
+          },
+          {
+            "network_key": "network_ma_m347-54_05_29_01",
+            "display_name": "PULTE HOMES OF NEW ENGLAND LLC",
+            "building_count": 481,
+            "entity_count": 5
+          },
+          {
+            "network_key": "network_ma_m026-39-17",
+            "display_name": "OAK REALTY & SERVICE COMPANY LLC",
+            "building_count": 475,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_ma_m318-47_115_0",
+            "display_name": "MASSACHUSETTS AUDUBON SOCIETY",
+            "building_count": 436,
+            "entity_count": 10
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "ma_properties": {
+            "total_mb": 1505.9,
+            "live_tuples": 1361,
+            "dead_tuples": 174483,
+            "dead_ratio": 128.202,
+            "seq_scans": 120,
+            "idx_scans": 3314820,
+            "analyze_age_days": null
+          },
+          "ma_networks": {
+            "total_mb": 2227.5,
+            "live_tuples": 1697183,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 365,
+            "idx_scans": 3815117,
+            "analyze_age_days": 0.0
+          }
+        },
+        "actions_taken": [
+          "ANALYZE ma_properties (dead_ratio=12820.21%, elapsed=0.50s)"
+        ],
+        "recommendations": [
+          "ma_properties has 12820% dead tuples (1506 MB) \u2014 schedule off-peak VACUUM (ANALYZE) ma_properties."
+        ]
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Massachusetts resolves 2,267,666 parcels across 351 towns into 1,697,183 networks (224,586 multi-entity, 136,584 OpenCorporates-matched parcels, or ~6.0%) with zero falsely blacklisted cohesive HQs or placeholder networks, and accurately consolidates cohesive institutional holders such as Trustees of Reservations, Pulte Homes of New England LLC, and Massachusetts Audubon Society. However, entity resolution suffers from severe over-merging hairballs in two top-five networks (JB CAPITAL LLC and BMF III LLC) alongside two additional high-entity-count top-ten networks requiring dispersion verification, as well as missed corporate-registry links caused by compound assessor abbreviations and field truncation. Database hygiene on ma_properties also requires immediate vacuuming after exhibiting stale statistics and a 128.2x dead-to-live tuple ratio.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Compound legal-suffix abbreviations blocking OpenCorporates matching",
+              "evidence": "deterministic_findings.missed_oc_business_abbrevs flags NATICK VILLAGE INVESTMENT LTD PTRN (zip5 02494, 204 parcels) failing to match OpenCorporates record NATICK VILLAGE INVESTMENT LIMITED PARTNERSHIP (company number L91380490), marked auto_fixable: false. Expanding LTD to LIMITED alone does not resolve PTRN to PARTNERSHIP.",
+              "recommended_logic_change": "Expand the Massachusetts OC name normalizer to jointly canonicalize multi-token business suffix abbreviations (e.g., LTD -> LIMITED, PTRN/PTNR/PRTN -> PARTNERSHIP, ASSOC -> ASSOCIATION) or match on canonical core-entity stems after suffix-token normalization, constrained by matching Massachusetts ZIP5 or street address.",
+              "confidence": "high"
+            },
+            {
+              "title": "Municipal assessor column-width truncation suppressing OC matches",
+              "evidence": "Only 136,584 of 2,267,666 Massachusetts parcels (~6.0%) are OC-matched, and top-10 display names show fixed-width truncation and suffix compression across municipal rolls (e.g., NANTUCKET CONSERVATION FOUND I at 30 characters, ESSEX COUNTY GREENBELT ASSOC, and NATICK VILLAGE INVESTMENT LTD PTRN).",
+              "recommended_logic_change": "Add a guarded prefix-matching tier in Massachusetts OC reconciliation for assessor names at or near municipal field-length caps (>=25 characters) that end mid-word or lack a complete legal suffix, requiring corroborating same-ZIP5/normalized-address or principal-office overlap before linking.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "network_ma_m035-2101409000 (JB CAPITAL LLC)",
+              "evidence": "Flagged in dispersed_hairballs with 1,279 buildings and 906 entities spread across 256 distinct mailing HQs (top3_hq_share: 0.211) and 585 distinct owner families (top3_family_share: 0.072). Top HQs are geographically dispersed across Boston (50 FRANKLIN STREET BOSTON MA, 88), Quincy (500 VICTORY ROAD QUINCY MA, 73), and Braintree (PO BOX 859059 BRAINTREE MA, 68).",
+              "recommended_fix": "Audit high-betweenness bridge nodes (registered-agent addresses, shared attorneys/incorporators, property management offices, or common officer names) connecting these 256 mailing HQs. Break transitive chains by requiring multi-signal structural cohesion\u2014such as consistent non-agent officer overlap plus principal-office continuity\u2014rather than allowing single third-party intermediary addresses or filing-agent links to merge unrelated owner families.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "network_ma_m035-1002537001 (BMF III LLC)",
+              "evidence": "Flagged in dispersed_hairballs with 666 buildings and 509 entities spanning 176 distinct mailing HQs (top3_hq_share: 0.139) and 378 distinct owner families (top3_family_share: 0.08). Top HQs span Cape Cod and multiple Boston neighborhoods (155 CROWELL ROAD CHATHAM MA: 32; 103 CLAYTON STREET DORCHESTER MA: 29; 709 CENTRE STREET JAMAICA PLAIN MA: 24).",
+              "recommended_fix": "Decompose the component by inspecting bridge edge provenance (mailing HQ vs. OC officer vs. registered agent) and removing or down-weighting edges originating from dispersed intermediary hubs or non-beneficial filing agents where connected subgraphs lack shared executive leadership or coherent HQ concentration.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "network_ma_m165-116_717_707 (27 JACKSON LIMITED PARTNERSHIP) and network_ma_m035-2008612000 (REAL ESTATE BOSTON LLC)",
+              "evidence": "Both rank in the Massachusetts top 5 with very high entity counts relative to building counts (27 JACKSON LIMITED PARTNERSHIP: 486 entities across 1,273 buildings; REAL ESTATE BOSTON LLC: 455 entities across 754 buildings), closely mirroring the entity-to-building profile of flagged hairballs JB CAPITAL LLC (906/1,279) and BMF III LLC (509/666), and sharply contrasting with cohesive top-10 landlords/nonprofits such as PULTE HOMES OF NEW ENGLAND LLC (5/481) and OAK REALTY & SERVICE COMPANY LLC (3/475).",
+              "recommended_fix": "Compute full HQ and owner-family dispersion metrics (distinct_mailing_hqs, top3_hq_share, distinct_owner_families, top3_family_share) and officer-overlap cohesion on both networks to verify whether they represent legitimate multi-SPE portfolios or sub-threshold hairballs bridged by undetected third-party hubs.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Post-ingestion maintenance on ma_properties",
+              "bottleneck": "ma_properties (1,505.9 MB) had analyze_age_days: null, 174,483 dead tuples, and only 1,361 reported live tuples (dead_ratio: 128.202) prior to manual ANALYZE, indicating severely stale planner statistics and unvacuumed bloat that degrades index-only scan efficiency across 3,314,820 index scans.",
+              "optimization": "Schedule off-peak VACUUM (ANALYZE) ma_properties (and evaluate pg_repack if physical table bloat remains disproportionate to actual live rows), add an automated post-load VACUUM (ANALYZE) step to the ETL pipeline, and tune per-table autovacuum scale factors so statistics never go stale."
+            },
+            {
+              "step": "Query execution and storage layout on ma_networks and ma_properties",
+              "bottleneck": "ma_networks occupies 2,227.5 MB for 1,697,183 rows (~1.38 KB/row including indexes) and experienced 365 sequential scans, while ma_properties incurred 120 sequential scans across 1,505.9 MB, creating heavy disk I/O.",
+              "optimization": "Inspect pg_stat_statements to identify queries driving sequential scans on ma_networks and ma_properties, add targeted B-tree or partial indexes for unindexed audit/filter predicates (such as multi-entity network queries), and review wide JSONB or text columns in ma_networks for normalization or TOAST storage efficiency."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Pair single-hub third-party detection with graph-level bridge/betweenness analysis: emerging_third_party_hubs returned zero rows in Massachusetts even while two massive hairballs persisted, showing that multi-hop chaining across moderately sized intermediary addresses or filing agents can evade single-hub detectors without structural cohesion gating.",
+            "Canonicalize multi-token corporate suffix abbreviations jointly (e.g., LTD + PTRN -> LIMITED PARTNERSHIP) and add corroboration-gated prefix matching for fixed-width truncated municipal owner names to recover missed business-registry matches without introducing false merges.",
+            "Audit all top-N networks with elevated entity-to-building ratios using HQ concentration, owner-family dispersion, and officer-overlap metrics so multi-SPE hairballs falling just below automated dispersion cutoffs are surfaced for review.",
+            "Enforce mandatory post-ETL VACUUM (ANALYZE) and automated pg_stat_user_tables staleness checks across every jurisdiction pipeline to prevent stale statistics (analyze_age_days: null) and visibility-map degradation on large property tables."
+          ]
+        },
+        "elapsed_s": 55.02
+      },
+      "rebuilt": false,
+      "elapsed_s": 70.23,
+      "peak_rss_mb": 91.2
+    },
+    {
+      "jurisdiction": "ny",
+      "label": "New York (62 Counties + NYC)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 8.56,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 1,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "ny",
+        "props_table": "ny_properties",
+        "nets_table": "ny_networks",
+        "total_parcels": 2286296,
+        "total_networks": 2581857,
+        "multi_entity_networks": 215365,
+        "oc_matched_parcels": 110681,
+        "top_10_networks": [
+          {
+            "network_key": "network_ny_ny-14308909301000010122000000",
+            "display_name": "Sky Harbor Property LLC",
+            "building_count": 642,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_ny_ny-14308910160000020370000000",
+            "display_name": "BBNE Properties LLC",
+            "building_count": 610,
+            "entity_count": 47
+          },
+          {
+            "network_key": "network_ny_3032300022",
+            "display_name": "TOWNHOUSE RENTAL, L.L.C.",
+            "building_count": 443,
+            "entity_count": 90
+          },
+          {
+            "network_key": "network_ny_3079920022",
+            "display_name": "MHANY 2015 HOUSING DEVELOPMENT FUND CORP",
+            "building_count": 428,
+            "entity_count": 125
+          },
+          {
+            "network_key": "network_ny_ny-47228902009748008000080004",
+            "display_name": "SARV 2 PROPERTIES LLC",
+            "building_count": 420,
+            "entity_count": 115
+          },
+          {
+            "network_key": "network_ny_ny-33600130100000080040000011",
+            "display_name": "Acres Views LLC",
+            "building_count": 347,
+            "entity_count": 24
+          },
+          {
+            "network_key": "network_ny_3021690044",
+            "display_name": "LANDAU, JOEL",
+            "building_count": 288,
+            "entity_count": 262
+          },
+          {
+            "network_key": "network_ny_3056750044",
+            "display_name": "JAX & BAIN LLC",
+            "building_count": 277,
+            "entity_count": 206
+          },
+          {
+            "network_key": "network_ny_2044750033",
+            "display_name": "HP THIRD STREET PR1 HOUSING DEVELOPMENT  FUND COMPA",
+            "building_count": 266,
+            "entity_count": 196
+          },
+          {
+            "network_key": "network_ny_ny-30160031806700020250000000",
+            "display_name": "Bryant Property Management LLC",
+            "building_count": 263,
+            "entity_count": 18
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "ny",
+        "props_table": "ny_properties",
+        "nets_table": "ny_networks",
+        "total_parcels": 2286296,
+        "total_networks": 2581857,
+        "multi_entity_networks": 215365,
+        "oc_matched_parcels": 110681,
+        "top_10_networks": [
+          {
+            "network_key": "network_ny_ny-14308909301000010122000000",
+            "display_name": "Sky Harbor Property LLC",
+            "building_count": 642,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_ny_ny-14308910160000020370000000",
+            "display_name": "BBNE Properties LLC",
+            "building_count": 610,
+            "entity_count": 47
+          },
+          {
+            "network_key": "network_ny_3032300022",
+            "display_name": "TOWNHOUSE RENTAL, L.L.C.",
+            "building_count": 443,
+            "entity_count": 90
+          },
+          {
+            "network_key": "network_ny_3079920022",
+            "display_name": "MHANY 2015 HOUSING DEVELOPMENT FUND CORP",
+            "building_count": 428,
+            "entity_count": 125
+          },
+          {
+            "network_key": "network_ny_ny-47228902009748008000080004",
+            "display_name": "SARV 2 PROPERTIES LLC",
+            "building_count": 420,
+            "entity_count": 115
+          },
+          {
+            "network_key": "network_ny_ny-33600130100000080040000011",
+            "display_name": "Acres Views LLC",
+            "building_count": 347,
+            "entity_count": 24
+          },
+          {
+            "network_key": "network_ny_3021690044",
+            "display_name": "LANDAU, JOEL",
+            "building_count": 288,
+            "entity_count": 262
+          },
+          {
+            "network_key": "network_ny_3056750044",
+            "display_name": "JAX & BAIN LLC",
+            "building_count": 277,
+            "entity_count": 206
+          },
+          {
+            "network_key": "network_ny_2044750033",
+            "display_name": "HP THIRD STREET PR1 HOUSING DEVELOPMENT  FUND COMPA",
+            "building_count": 266,
+            "entity_count": 196
+          },
+          {
+            "network_key": "network_ny_ny-30160031806700020250000000",
+            "display_name": "Bryant Property Management LLC",
+            "building_count": 263,
+            "entity_count": 18
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "ny_properties": {
+            "total_mb": 1685.3,
+            "live_tuples": 0,
+            "dead_tuples": 9383,
+            "dead_ratio": 9383.0,
+            "seq_scans": 136,
+            "idx_scans": 630185,
+            "analyze_age_days": null
+          },
+          "ny_networks": {
+            "total_mb": 3459.9,
+            "live_tuples": 0,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 310,
+            "idx_scans": 2122191,
+            "analyze_age_days": null
+          }
+        },
+        "actions_taken": [
+          "ANALYZE ny_properties (dead_ratio=938300.00%, elapsed=0.92s)",
+          "ANALYZE ny_networks (dead_ratio=0.00%, elapsed=0.61s)"
+        ],
+        "recommendations": [
+          "ny_properties has 938300% dead tuples (1685 MB) \u2014 schedule off-peak VACUUM (ANALYZE) ny_properties."
+        ]
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "New York's 2,286,296 parcels pass all deterministic hairball, placeholder, and false-blacklist checks, but two structural anomalies stand out: total_networks (2,581,857) exceeds total_parcels by 295,561 rows, suggesting orphaned or unpruned network records, and OpenCorporates matching covers only 4.84% of parcels (110,681), partly constrained by unexpanded business abbreviations and fixed-width owner-name truncations. Additionally, several high-entity-count top-10 networks bearing individual, HDFC, or property-management names warrant officer/HQ cohesion verification, and PostgreSQL table statistics were uninitialized (live_tuples=0, analyze_age_days=null) prior to this audit's ANALYZE.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Unexpanded business abbreviations and fixed-width owner-name truncation suppress OpenCorporates matching",
+              "evidence": "Deterministic findings identify 'Schermerhorn Develop Corp' (72 parcels, ZIP 12110) failing to match OC entity 'SCHERMERHORN DEVELOPMENT CORPORATION' (#2723514) due to 'DEVELOP' vs. 'DEVELOPMENT'. Separately, top-10 display name 'HP THIRD STREET PR1 HOUSING DEVELOPMENT  FUND COMPA' (51 characters, double internal space, truncated 'COMPA') demonstrates fixed-width truncation and irregular whitespace in parcel feeds alongside an overall 4.84% OC parcel match rate.",
+              "recommended_logic_change": "Expand the corporate token normalization table with vetted business-word abbreviations (starting with DEVELOP -> DEVELOPMENT), collapse repeated internal whitespace prior to lookup, and add truncation-aware trailing-token matching (e.g., matching a truncated terminal token like COMPA against COMPANY when the string hits a feed's fixed character limit and shares the same ZIP/address context).",
+              "confidence": "high"
+            },
+            {
+              "title": "Formatting divergence between NYC and statewide 62-county parcel feeds may leave equivalent owners unlinked",
+              "evidence": "Top-10 network keys and display names reflect two distinct formatting conventions: NYC-keyed records (e.g., 'network_ny_3021690044' -> 'LANDAU, JOEL'; 'network_ny_3032300022' -> 'TOWNHOUSE RENTAL, L.L.C.') use ALL-CAPS, punctuated entity suffixes, and inverted 'LAST, FIRST' personal names, whereas upstate-keyed records ('network_ny_ny-*') use mixed-case unpunctuated names ('Sky Harbor Property LLC', 'Bryant Property Management LLC').",
+              "recommended_logic_change": "Audit and unify pre-linking canonicalization across both NYC and upstate county feeds so punctuation ('L.L.C.' -> 'LLC'), casing, whitespace, and 'LAST, FIRST' vs. 'FIRST LAST' ordering are normalized identically before address- or officer-corroborated entity resolution.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "ny_networks table integrity (2,581,857 networks vs. 2,286,296 parcels)",
+              "evidence": "metrics_summary reports 295,561 more networks than total parcels, and ny_networks consumes 3,459.9 MB\u2014more than double ny_properties (1,685.3 MB). Because every active network should contain at least one parcel, total_networks exceeding total_parcels indicates orphaned, empty, or duplicated network rows (potentially from stale rebuilds or dual NYC vs. statewide key prefixes).",
+              "recommended_fix": "Audit ny_networks for zero-parcel orphaned records and duplicate network keys across NYC and county feeds, purge unreferenced rows, and enforce a post-build referential integrity check requiring total_networks <= total_parcels.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "network_ny_3021690044 (LANDAU, JOEL) & network_ny_3056750044 (JAX & BAIN LLC)",
+              "evidence": "'LANDAU, JOEL' links 262 distinct entities across 288 buildings (1.10 buildings/entity) under an individual name, and 'JAX & BAIN LLC' links 206 entities across 277 buildings (1.34 buildings/entity), contrasting sharply with cohesive portfolios like 'Sky Harbor Property LLC' (3 entities across 642 buildings). While single-asset SPE portfolios are common, high 1:1 entity ratios under an individual name can also signal a shared signatory, attorney, or third-party agent address.",
+              "recommended_fix": "Evaluate corporate officer/principal overlap and HQ-address cohesion across the constituent entities rather than capping entity counts; preserve linkage where registry officers show unified beneficial control, and split edges relying solely on a dispersed third-party agent or care-of address.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "network_ny_2044750033 (HP THIRD STREET PR1 HOUSING DEVELOPMENT  FUND COMPA), network_ny_3079920022 (MHANY 2015 HOUSING DEVELOPMENT FUND CORP), & network_ny_ny-30160031806700020250000000 (Bryant Property Management LLC)",
+              "evidence": "'HP THIRD STREET PR1 HOUSING DEVELOPMENT  FUND COMPA' aggregates 196 entities across 266 buildings, 'MHANY 2015 HOUSING DEVELOPMENT FUND CORP' aggregates 125 entities across 428 buildings, and 'Bryant Property Management LLC' explicitly carries a property-management name across 263 buildings and 18 entities. HDFCs and property managers frequently share third-party fiscal sponsors, legal intermediaries, or billing addresses across legally independent owners.",
+              "recommended_fix": "Audit officer and sponsor cohesion within these hubs to distinguish cohesive umbrella housing sponsors or owner-operators from third-party property managers or legal/fiscal servicers; downgrade pure tax-billing or management-office addresses from transitive linking where underlying officers are dispersed.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "Post-load PostgreSQL statistics maintenance and bloat alerting",
+              "bottleneck": "Both ny_properties (1,685.3 MB) and ny_networks (3,459.9 MB) had live_tuples=0 and analyze_age_days=null before the audit ran ANALYZE. This left the query planner without cardinality estimates and caused the dead-ratio check to divide 9,383 dead tuples by ~1, producing an artificial 938,300% dead-tuple alert (actual dead ratio is ~0.41% of 2.29M parcels).",
+              "optimization": "Execute ANALYZE on ny_properties and ny_networks automatically at the end of every bulk load or network-rebuild job, and gate bloat/vacuum alerts on last_analyze IS NOT NULL and live_tuples > 0 so uninitialized planner stats do not trigger unnecessary VACUUM recommendations."
+            },
+            {
+              "step": "Query indexing and table footprint reduction on ny_networks and ny_properties",
+              "bottleneck": "ny_networks (3,459.9 MB) recorded 310 sequential scans and ny_properties (1,685.3 MB) recorded 136 sequential scans; sequential scans over multi-gigabyte tables degrade audit and application latency, compounded by ~295k excess rows in ny_networks.",
+              "optimization": "Profile queries causing seq_scans via pg_stat_statements, add missing indexes on frequently filtered join/audit columns (e.g., network_key, normalized owner/address hashes), prune any orphaned rows from ny_networks, and run VACUUM (ANALYZE) afterward to compact freed pages."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Run ANALYZE immediately after bulk table loads or swaps in every jurisdiction, and guard dead-tuple ratio alerts against uninitialized pg_stat_user_tables counters (live_tuples=0 or last_analyze IS NULL) to avoid false bloat alarms and poor query plans.",
+            "Add an automated post-build data-hygiene invariant asserting total_networks <= total_parcels (and zero orphaned network rows) to catch stale rebuild remnants or duplicate key-prefix ingestion when combining municipal and statewide feeds.",
+            "Extend pre-registry-matching name normalization to collapse repeated whitespace, expand curated business-word abbreviations (e.g., DEVELOP -> DEVELOPMENT), and handle fixed-width field truncations (such as 50-51 character owner fields cutting COMPANY to COMPA).",
+            "Review large networks carrying individual names, property-management designations, or specialized housing-entity suffixes (like HDFCs) via officer/HQ cohesion versus dispersion metrics rather than entity-count caps, separating cohesive multi-SPE landlords from third-party billing/management hubs."
+          ]
+        },
+        "elapsed_s": 54.87
+      },
+      "rebuilt": false,
+      "elapsed_s": 68.13,
+      "peak_rss_mb": 91.2
+    },
+    {
+      "jurisdiction": "fl",
+      "label": "Florida (67 Counties)",
+      "status": "optimized",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 17.19,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 10
+          },
+          "candidate_rule_count": 6,
+          "applied_rules": [
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "12555 ORANGE DRIVE DAVIE",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 54,
+                "disjoint_external_oc_hqs": 15
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            },
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "3595 SHERIDAN STREET HOLLYWOOD",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 37,
+                "disjoint_external_oc_hqs": 12
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            },
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "645 WEST HALLANDALE BEACH BOULEVARD",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 34,
+                "disjoint_external_oc_hqs": 9
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            },
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "5485 WILES ROAD COCONUT CREEK",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 33,
+                "disjoint_external_oc_hqs": 9
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            },
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "3401 SOUTHWEST 160 AVENUE MIRAMAR",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 31,
+                "disjoint_external_oc_hqs": 11
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            },
+            {
+              "rule_type": "third_party_hub_block",
+              "rule_key": "5411 RAVENSWOOD ROAD FORT LAUDERDALE",
+              "rule_value": "BLOCK_HUB",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "distinct_owner_families": 30,
+                "disjoint_external_oc_hqs": 30
+              },
+              "active": true,
+              "updated_at": "2026-12-09T07:27:38Z"
+            }
+          ],
+          "rebuild_timings": {
+            "jurisdiction": "fl",
+            "kind": "state",
+            "state_rebuild_s": 4715.56,
+            "parcels": 3403884,
+            "networks": 2288164,
+            "total_s": 4750.56,
+            "peak_rss_mb": 16732.7
+          },
+          "status": "applied_and_rebuilt"
+        },
+        {
+          "pass_number": 2,
+          "examine_s": 16.75,
+          "findings_summary": {
+            "cohesive_hqs": 3,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 3,
+          "applied_rules": [
+            {
+              "rule_type": "ra_allowlist",
+              "rule_key": "3500 PIEDMONT ROAD ATLANTA GA",
+              "rule_value": "GRAND ESTATES MHP MANAGEMENT LLC",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "parcels": 45,
+                "officer_concentration": 0.9,
+                "family_concentration": 0.1,
+                "top_officer": "GRAND ESTATES MHP MANAGEMENT LLC"
+              },
+              "active": true,
+              "updated_at": "2026-12-09T08:47:13Z"
+            },
+            {
+              "rule_type": "ra_allowlist",
+              "rule_key": "15476 NORTHWEST 77 COURT MIAMI LAKES FL",
+              "rule_value": "ESNEY DIAZ",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "parcels": 29,
+                "officer_concentration": 1.0,
+                "family_concentration": 0.083,
+                "top_officer": "ESNEY DIAZ"
+              },
+              "active": true,
+              "updated_at": "2026-12-09T08:47:13Z"
+            },
+            {
+              "rule_type": "ra_allowlist",
+              "rule_key": "6340 SUNSET DRIVE MIAMI FL",
+              "rule_value": "ANNETTE IRAOLA",
+              "scope": "global",
+              "discovered_in": "fl",
+              "evidence": {
+                "jur": "fl",
+                "parcels": 21,
+                "officer_concentration": 0.786,
+                "family_concentration": 0.062,
+                "top_officer": "ANNETTE IRAOLA"
+              },
+              "active": true,
+              "updated_at": "2026-12-09T08:47:13Z"
+            }
+          ],
+          "rebuild_timings": {
+            "jurisdiction": "fl",
+            "kind": "state",
+            "state_rebuild_s": 4533.66,
+            "parcels": 3403884,
+            "networks": 2288152,
+            "total_s": 4569.31,
+            "peak_rss_mb": 16732.7
+          },
+          "status": "applied_and_rebuilt"
+        },
+        {
+          "pass_number": 3,
+          "examine_s": 15.14,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "fl",
+        "props_table": "fl_properties",
+        "nets_table": "fl_networks",
+        "total_parcels": 3403884,
+        "total_networks": 2290574,
+        "multi_entity_networks": 284551,
+        "oc_matched_parcels": 491242,
+        "top_10_networks": [
+          {
+            "network_key": "network_fl_c39-000-982-0448-0",
+            "display_name": "SRP SUB LLC",
+            "building_count": 22290,
+            "entity_count": 157
+          },
+          {
+            "network_key": "network_fl_c51-001-161-6958-2",
+            "display_name": "PROGRESS RESIDENTIAL BORROWER",
+            "building_count": 22197,
+            "entity_count": 603
+          },
+          {
+            "network_key": "network_fl_c63-001-157-6616-4",
+            "display_name": "FKH SFR C1 LP",
+            "building_count": 10096,
+            "entity_count": 154
+          },
+          {
+            "network_key": "network_fl_c26-000-321-3623-6",
+            "display_name": "TAH MS BORROWER LLC",
+            "building_count": 8031,
+            "entity_count": 228
+          },
+          {
+            "network_key": "network_fl_c58-000-604-5540-9",
+            "display_name": "ALTO ASSET COMPANY 5 LLC",
+            "building_count": 7616,
+            "entity_count": 329
+          },
+          {
+            "network_key": "network_fl_c39-000-956-1311-3",
+            "display_name": "AMH DEVELOPMENT LLC",
+            "building_count": 6405,
+            "entity_count": 94
+          },
+          {
+            "network_key": "network_fl_c61-000-719-9903-1",
+            "display_name": "MCH SFR PROPERTY OWNER 1 LLC",
+            "building_count": 2222,
+            "entity_count": 104
+          },
+          {
+            "network_key": "network_fl_c66-000-837-6791-3",
+            "display_name": "STAR BORROWER SFR4 LP",
+            "building_count": 1564,
+            "entity_count": 133
+          },
+          {
+            "network_key": "network_fl_c23-000-203-2161-8",
+            "display_name": "HARBOR BEACH ACQUISITION LLC",
+            "building_count": 1483,
+            "entity_count": 71
+          },
+          {
+            "network_key": "network_fl_c39-000-402-1189-8",
+            "display_name": "CPI/AMHERST SFR PROGRAM II OWN",
+            "building_count": 1094,
+            "entity_count": 14
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "fl",
+        "props_table": "fl_properties",
+        "nets_table": "fl_networks",
+        "total_parcels": 3403884,
+        "total_networks": 2288152,
+        "multi_entity_networks": 283623,
+        "oc_matched_parcels": 506799,
+        "top_10_networks": [
+          {
+            "network_key": "network_fl_c18-000-134-3413-9",
+            "display_name": "SRP SUB LLC",
+            "building_count": 22474,
+            "entity_count": 150
+          },
+          {
+            "network_key": "network_fl_c23-000-285-7291-5",
+            "display_name": "PROGRESS RESIDENTIAL BORROWER",
+            "building_count": 12108,
+            "entity_count": 19
+          },
+          {
+            "network_key": "network_fl_c46-000-500-5797-5",
+            "display_name": "FKH SFR C1 LP",
+            "building_count": 10587,
+            "entity_count": 180
+          },
+          {
+            "network_key": "network_fl_c58-000-607-2999-3",
+            "display_name": "ALTO ASSET COMPANY 5 LLC",
+            "building_count": 9034,
+            "entity_count": 365
+          },
+          {
+            "network_key": "network_fl_c61-000-974-1712-5",
+            "display_name": "TAH MS BORROWER LLC",
+            "building_count": 8059,
+            "entity_count": 226
+          },
+          {
+            "network_key": "network_fl_c59-000-649-8797-7",
+            "display_name": "PR ARC BORROWER 1 LLC",
+            "building_count": 5302,
+            "entity_count": 167
+          },
+          {
+            "network_key": "network_fl_c61-001-076-6964-0",
+            "display_name": "AMH DEVELOPMENT LLC",
+            "building_count": 4717,
+            "entity_count": 49
+          },
+          {
+            "network_key": "network_fl_c39-001-120-9603-7",
+            "display_name": "BISMUTH PROPCO SERIES LLC",
+            "building_count": 3027,
+            "entity_count": 406
+          },
+          {
+            "network_key": "network_fl_c63-001-106-1738-8",
+            "display_name": "MCH SFR PROPERTY OWNER 1 LLC",
+            "building_count": 2205,
+            "entity_count": 77
+          },
+          {
+            "network_key": "network_fl_c62-000-779-4109-4",
+            "display_name": "STAR BORROWER SFR5 LP",
+            "building_count": 1564,
+            "entity_count": 130
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "12555 ORANGE DRIVE DAVIE",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 54,
+            "disjoint_external_oc_hqs": 15
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "3595 SHERIDAN STREET HOLLYWOOD",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 37,
+            "disjoint_external_oc_hqs": 12
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "645 WEST HALLANDALE BEACH BOULEVARD",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 34,
+            "disjoint_external_oc_hqs": 9
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "5485 WILES ROAD COCONUT CREEK",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 33,
+            "disjoint_external_oc_hqs": 9
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "3401 SOUTHWEST 160 AVENUE MIRAMAR",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 31,
+            "disjoint_external_oc_hqs": 11
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "third_party_hub_block",
+          "rule_key": "5411 RAVENSWOOD ROAD FORT LAUDERDALE",
+          "rule_value": "BLOCK_HUB",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "distinct_owner_families": 30,
+            "disjoint_external_oc_hqs": 30
+          },
+          "active": true,
+          "updated_at": "2026-12-09T07:27:38Z"
+        },
+        {
+          "rule_type": "ra_allowlist",
+          "rule_key": "3500 PIEDMONT ROAD ATLANTA GA",
+          "rule_value": "GRAND ESTATES MHP MANAGEMENT LLC",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "parcels": 45,
+            "officer_concentration": 0.9,
+            "family_concentration": 0.1,
+            "top_officer": "GRAND ESTATES MHP MANAGEMENT LLC"
+          },
+          "active": true,
+          "updated_at": "2026-12-09T08:47:13Z"
+        },
+        {
+          "rule_type": "ra_allowlist",
+          "rule_key": "15476 NORTHWEST 77 COURT MIAMI LAKES FL",
+          "rule_value": "ESNEY DIAZ",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "parcels": 29,
+            "officer_concentration": 1.0,
+            "family_concentration": 0.083,
+            "top_officer": "ESNEY DIAZ"
+          },
+          "active": true,
+          "updated_at": "2026-12-09T08:47:13Z"
+        },
+        {
+          "rule_type": "ra_allowlist",
+          "rule_key": "6340 SUNSET DRIVE MIAMI FL",
+          "rule_value": "ANNETTE IRAOLA",
+          "scope": "global",
+          "discovered_in": "fl",
+          "evidence": {
+            "jur": "fl",
+            "parcels": 21,
+            "officer_concentration": 0.786,
+            "family_concentration": 0.062,
+            "top_officer": "ANNETTE IRAOLA"
+          },
+          "active": true,
+          "updated_at": "2026-12-09T08:47:13Z"
+        }
+      ],
+      "perf_audit": {
+        "tables": {
+          "fl_properties": {
+            "total_mb": 3927.5,
+            "live_tuples": 3394111,
+            "dead_tuples": 290795,
+            "dead_ratio": 0.086,
+            "seq_scans": 108,
+            "idx_scans": 1118593,
+            "analyze_age_days": 0.3
+          },
+          "fl_networks": {
+            "total_mb": 3055.6,
+            "live_tuples": 0,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 284,
+            "idx_scans": 507457,
+            "analyze_age_days": null
+          }
+        },
+        "actions_taken": [
+          "ANALYZE fl_networks (dead_ratio=0.00%, elapsed=0.61s)"
+        ],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Across Florida's 67 counties, 3,403,884 parcels are resolved into 2,288,152 networks (283,623 multi-entity) with 506,799 OC-matched parcels (14.9%), and the top 10 networks reflect large institutional borrower/SFR portfolios ranging from 1,564 to 22,474 buildings. Although all eight deterministic audit detectors returned zero findings\u2014suggesting no obvious flagged hairballs or blacklisted cohesive HQs under current heuristics\u2014the complete absence of hits across a 3.4M-parcel statewide dataset warrants verifying detector sensitivity alongside targeted audits of high-entity-count networks and truncated display names. Operationally, `fl_networks` reported `live_tuples: 0` and `analyze_age_days: null` despite occupying 3,055.6 MB and serving 507,457 index scans and 284 sequential scans prior to the audit's manual `ANALYZE`, indicating a post-load statistics maintenance gap.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Truncated tax-roll corporate names limiting registry matching and intra-portfolio consolidation",
+              "evidence": "Top-10 network `network_fl_c23-000-285-7291-5` displays as `PROGRESS RESIDENTIAL BORROWER` (12,108 buildings, 19 entities) without a trailing legal designator or series number (29 characters), while `oc_matched_parcels` covers 506,799 of 3,403,884 parcels (14.9%). Fixed-width owner fields on county tax rolls can strip legal suffixes (`LLC`, `LP`, `TRUST`) and prevent exact registry name matches.",
+              "recommended_logic_change": "Detect tax-roll owner strings that terminate near fixed column widths without a legal suffix and test prefix-based matching against the Florida business registry/OC dataset, requiring corroboration from a matching normalized mailing address or shared registered officers before linking.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Potential split between distinct borrower/SPV securitization clusters sharing a parent operator",
+              "evidence": "Several top-10 networks share securitization/SFR borrower naming conventions\u2014such as `PROGRESS RESIDENTIAL BORROWER` (19 entities, 12,108 buildings) alongside `PR ARC BORROWER 1 LLC` (167 entities, 5,302 buildings), as well as `TAH MS BORROWER LLC`, `STAR BORROWER SFR5 LP`, `FKH SFR C1 LP`, and `MCH SFR PROPERTY OWNER 1 LLC`\u2014with widely varying entity-to-building ratios. Separate securitization tranches often list different care-of or servicer mailing addresses on county rolls even when controlled by the same officers.",
+              "recommended_logic_change": "Audit OC/business-registry officer, manager, and principal-office overlap across Florida's top `BORROWER`, `SFR`, and `PROPCO` networks to verify whether distinct borrower clusters share cohesive corporate leadership while remaining split by divergent tax-roll mailing addresses.",
+              "confidence": "low"
+            },
+            {
+              "title": "Possible under-sensitivity or coverage gaps in deterministic audit detectors across 67 counties",
+              "evidence": "All eight deterministic finding categories (`falsely_blacklisted_cohesive_hqs`, `benign_care_of_exclusions`, `missed_oc_business_abbrevs`, `missed_same_zip_hq_aliases`, `unlinked_series_siblings`, `placeholder_networks`, `dispersed_hairballs`, and `emerging_third_party_hubs`) returned empty arrays (`[]`) across 3,403,884 parcels and 283,623 multi-entity networks.",
+              "recommended_logic_change": "Validate the deterministic detector queries against `fl_properties` and `fl_networks` (especially after confirming `fl_networks` table statistics are populated) and sample top non-OC-matched corporate-suffix owner strings per county to ensure zero findings reflect clean linking rather than overly strict thresholds or unmapped county-specific formatting.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "BISMUTH PROPCO SERIES LLC (network_fl_c39-001-120-9603-7)",
+              "evidence": "Links 406 distinct entities across 3,027 buildings (~7.5 buildings per entity), the highest entity count and highest entity-to-building ratio in the top 10 networks. While series-LLC structures can legitimately generate hundreds of child entities, a 406-entity component also carries elevated risk of transitive over-merging through a shared series formation agent, registered agent, or generic management address.",
+              "recommended_fix": "Audit officer/manager cohesion and principal-office concentration across all 406 entities in `network_fl_c39-001-120-9603-7` and inspect the bridging edge types. Retain the full component if the entities share cohesive corporate officers/managers or a dedicated sponsor HQ; split only on any bridging address or agent that connects entities with disjoint officer rosters.",
+              "confidence": "medium"
+            },
+            {
+              "network_or_hub": "ALTO ASSET COMPANY 5 LLC (network_fl_c58-000-607-2999-3) and high-entity borrower networks (TAH MS BORROWER LLC, FKH SFR C1 LP, PR ARC BORROWER 1 LLC, STAR BORROWER SFR5 LP)",
+              "evidence": "`ALTO ASSET COMPANY 5 LLC` spans 365 entities across 9,034 buildings, while `TAH MS BORROWER LLC` (226 entities), `FKH SFR C1 LP` (180 entities), `PR ARC BORROWER 1 LLC` (167 entities), and `STAR BORROWER SFR5 LP` (130 entities across 1,564 buildings) also aggregate over 100 entities each without triggering `dispersed_hairballs` or `emerging_third_party_hubs` alerts. Large borrower portfolios frequently route tax bills through third-party loan or tax servicers that may also serve unrelated owners.",
+              "recommended_fix": "Evaluate sub-cluster officer cohesion vs. dispersion inside these >100-entity networks to confirm that linking edges represent shared corporate control rather than a shared third-party tax-servicer or loan-servicer mailing address, and suppress transitive address linking on any confirmed third-party servicer hub.",
+              "confidence": "low"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "fl_networks post-build statistics and tuple-count integrity",
+              "bottleneck": "`fl_networks` occupies 3,055.6 MB and logged 284 sequential scans and 507,457 index scans, yet reported `live_tuples: 0`, `dead_tuples: 0`, and `analyze_age_days: null` before the audit ran `ANALYZE fl_networks` (0.61s). Missing statistics on a 3 GB table can mislead the PostgreSQL planner into zero-row cardinality estimates, causing suboptimal join strategies and expensive sequential scans.",
+              "optimization": "Execute `VACUUM ANALYZE fl_networks` immediately after every rebuild, `TRUNCATE`/`COPY`, or table swap, and investigate why `pg_stat_user_tables` reported zero live tuples (e.g., stats reset, unanalyzed swap, or partitioned parent table reporting) so accurate planner statistics are guaranteed before downstream queries run."
+            },
+            {
+              "step": "fl_properties autovacuum and dead-tuple cleanup",
+              "bottleneck": "`fl_properties` (3,927.5 MB) carries 290,795 dead tuples against 3,394,111 live tuples (`dead_ratio: 0.086`), which sits below PostgreSQL's default 20% autovacuum vacuum scale factor, allowing ~291k dead rows to persist across queries (1,118,593 index scans and 108 sequential scans).",
+              "optimization": "Lower per-table `autovacuum_vacuum_scale_factor` (e.g., to 0.02\u20130.05) and `autovacuum_analyze_scale_factor` (e.g., to 0.01\u20130.02) on `fl_properties` and `fl_networks`, and run `VACUUM ANALYZE fl_properties` after bulk county updates to maintain heap compactness and index-only scan efficiency."
+            },
+            {
+              "step": "Sequential scan profiling on multi-GB statewide tables",
+              "bottleneck": "Both `fl_networks` (284 sequential scans on 3,055.6 MB) and `fl_properties` (108 sequential scans on 3,927.5 MB) show substantial full-table scan activity that can create heavy disk I/O contention during linking audits and analytical workloads.",
+              "optimization": "Inspect the queries responsible for sequential scans via `pg_stat_statements` and `EXPLAIN (ANALYZE, BUFFERS)` after `ANALYZE` has populated `fl_networks` statistics, adding targeted B-tree or GIN/trigram indexes on frequently filtered join/audit columns where full scans are unintended."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Enforce an explicit `VACUUM ANALYZE` and a non-zero `live_tuples` assertion at the end of every jurisdiction's network-materialization pipeline so newly swapped or bulk-loaded multi-GB tables never run with missing planner statistics.",
+            "Add instrumentation to deterministic audit jobs that logs input candidate counts and near-threshold distributions whenever all finding buckets return empty on a large jurisdiction, ensuring clean results are distinguishable from silent query or threshold gaps.",
+            "Track entity-to-building density alongside officer/manager cohesion metrics for all top networks in every jurisdiction to differentiate cohesive series-LLC and securitization portfolios from third-party servicer or registered-agent hubs without applying arbitrary entity-count caps.",
+            "Implement fixed-width owner-name truncation detection for county tax rolls and pair prefix matching against state business registries with address or officer corroboration to recover missed corporate matches safely."
+          ]
+        }
+      },
+      "rebuilt": true,
+      "elapsed_s": 9520.97,
+      "peak_rss_mb": 16732.7
+    },
+    {
+      "jurisdiction": "il",
+      "label": "Illinois (Chicagoland)",
+      "status": "clean_verified",
+      "passes": [
+        {
+          "pass_number": 1,
+          "examine_s": 10.22,
+          "findings_summary": {
+            "cohesive_hqs": 0,
+            "benign_care_of": 0,
+            "missed_biz_abbrevs": 0,
+            "same_zip_aliases": 0,
+            "series_siblings": 0,
+            "placeholders": 0,
+            "hairballs": 0,
+            "new_hubs": 0
+          },
+          "candidate_rule_count": 0,
+          "applied_rules": [],
+          "rebuild_timings": {},
+          "status": "converged"
+        }
+      ],
+      "initial_metrics": {
+        "jurisdiction": "il",
+        "props_table": "il_properties",
+        "nets_table": "il_networks",
+        "total_parcels": 2505285,
+        "total_networks": 1896915,
+        "multi_entity_networks": 157280,
+        "oc_matched_parcels": 104962,
+        "top_10_networks": [
+          {
+            "network_key": "network_il_il-dupage-0128401070",
+            "display_name": "INVITATION HOMES",
+            "building_count": 1713,
+            "entity_count": 54
+          },
+          {
+            "network_key": "network_il_il-lake-0923201037",
+            "display_name": "NORTH SHORE HOLDINGS L",
+            "building_count": 578,
+            "entity_count": 55
+          },
+          {
+            "network_key": "network_il_il-lake-0731108463",
+            "display_name": "STRATEGIC 2625 LLC",
+            "building_count": 523,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_il_il-cook-27294210110000",
+            "display_name": "YASIR KANAN",
+            "building_count": 489,
+            "entity_count": 328
+          },
+          {
+            "network_key": "network_il_il-cook-10093040421684",
+            "display_name": "TMF SKOKIE JV LLC",
+            "building_count": 469,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_il_il-cook-20102320321006",
+            "display_name": "WOODLAND PARK CHICAGO",
+            "building_count": 444,
+            "entity_count": 27
+          },
+          {
+            "network_key": "network_il_il-cook-25193190390000",
+            "display_name": "FIRST KEY HOMES",
+            "building_count": 442,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_il_il-kan-1534106053",
+            "display_name": "CSMA BLT LLC",
+            "building_count": 438,
+            "entity_count": 20
+          },
+          {
+            "network_key": "network_il_il-kan-1221281016",
+            "display_name": "PULTE HOME COMPANY LLC",
+            "building_count": 396,
+            "entity_count": 6
+          },
+          {
+            "network_key": "network_il_il-cook-17092190050000",
+            "display_name": "FPACP3 TERRAZIO LLC",
+            "building_count": 392,
+            "entity_count": 13
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "final_metrics": {
+        "jurisdiction": "il",
+        "props_table": "il_properties",
+        "nets_table": "il_networks",
+        "total_parcels": 2505285,
+        "total_networks": 1896915,
+        "multi_entity_networks": 157280,
+        "oc_matched_parcels": 104962,
+        "top_10_networks": [
+          {
+            "network_key": "network_il_il-dupage-0128401070",
+            "display_name": "INVITATION HOMES",
+            "building_count": 1713,
+            "entity_count": 54
+          },
+          {
+            "network_key": "network_il_il-lake-0923201037",
+            "display_name": "NORTH SHORE HOLDINGS L",
+            "building_count": 578,
+            "entity_count": 55
+          },
+          {
+            "network_key": "network_il_il-lake-0731108463",
+            "display_name": "STRATEGIC 2625 LLC",
+            "building_count": 523,
+            "entity_count": 21
+          },
+          {
+            "network_key": "network_il_il-cook-27294210110000",
+            "display_name": "YASIR KANAN",
+            "building_count": 489,
+            "entity_count": 328
+          },
+          {
+            "network_key": "network_il_il-cook-10093040421684",
+            "display_name": "TMF SKOKIE JV LLC",
+            "building_count": 469,
+            "entity_count": 3
+          },
+          {
+            "network_key": "network_il_il-cook-20102320321006",
+            "display_name": "WOODLAND PARK CHICAGO",
+            "building_count": 444,
+            "entity_count": 27
+          },
+          {
+            "network_key": "network_il_il-cook-25193190390000",
+            "display_name": "FIRST KEY HOMES",
+            "building_count": 442,
+            "entity_count": 2
+          },
+          {
+            "network_key": "network_il_il-kan-1534106053",
+            "display_name": "CSMA BLT LLC",
+            "building_count": 438,
+            "entity_count": 20
+          },
+          {
+            "network_key": "network_il_il-kan-1221281016",
+            "display_name": "PULTE HOME COMPANY LLC",
+            "building_count": 396,
+            "entity_count": 6
+          },
+          {
+            "network_key": "network_il_il-cook-17092190050000",
+            "display_name": "FPACP3 TERRAZIO LLC",
+            "building_count": 392,
+            "entity_count": 13
+          }
+        ],
+        "placeholder_network_count": 0,
+        "hairball_candidates": []
+      },
+      "applied_rules": [],
+      "perf_audit": {
+        "tables": {
+          "il_properties": {
+            "total_mb": 2009.9,
+            "live_tuples": 2497993,
+            "dead_tuples": 303,
+            "dead_ratio": 0.0,
+            "seq_scans": 91,
+            "idx_scans": 587003,
+            "analyze_age_days": 1.5
+          },
+          "il_networks": {
+            "total_mb": 2452.4,
+            "live_tuples": 1896915,
+            "dead_tuples": 0,
+            "dead_ratio": 0.0,
+            "seq_scans": 267,
+            "idx_scans": 355485,
+            "analyze_age_days": 1.5
+          }
+        },
+        "actions_taken": [],
+        "recommendations": []
+      },
+      "gemini_review": {
+        "model_used": "gemini-4-neon",
+        "ok": true,
+        "error": null,
+        "advisory": {
+          "jurisdiction_assessment": "Illinois (Chicagoland) resolves 2,505,285 parcels into 1,896,915 networks (157,280 multi-entity) with strong PostgreSQL vacuum/analyze hygiene (0.0% dead tuples, 1.5-day analyze age) and zero flags across all eight deterministic audit checks. However, an all-empty deterministic audit report across 2.5M parcels\u2014paired with a low 4.19% OpenCorporates parcel match rate (104,962 parcels), visible fixed-width suffix truncation in the top 10 (NORTH SHORE HOLDINGS L), and a stark entity-count outlier (YASIR KANAN with 328 entities across 489 buildings)\u2014signals both probable corporate-matching recall gaps and an unflagged false-positive risk that warrants structural inspection.",
+          "missed_connection_hypotheses": [
+            {
+              "title": "Fixed-width county assessor truncation breaking suffix normalization and OpenCorporates matching",
+              "evidence": "In top_10_networks, network_il_il-lake-0923201037 appears as 'NORTH SHORE HOLDINGS L' (22 characters), visibly truncating a legal entity suffix at a fixed field boundary. Simultaneously, oc_matched_parcels is only 104,962 of 2,505,285 parcels (4.19%) and missed_oc_business_abbrevs returned empty.",
+              "recommended_logic_change": "Add truncation-aware corporate name matching for assessor owner strings hitting fixed-width boundaries (e.g., 20-22 characters) that allows right-truncated trailing legal tokens ('L', 'LL', 'LT', 'CO', 'IN') to match Illinois business registry names when corroborated by mailing ZIP or street address, and extend the missed_oc_business_abbrevs detector to flag truncated suffix patterns.",
+              "confidence": "high"
+            },
+            {
+              "title": "Under-linked institutional portfolios obscured by low corporate registry match coverage",
+              "evidence": "Only 4.19% of parcels (104,962 / 2,505,285) are matched to OpenCorporates, and several top-10 commercial networks exhibit notably low entity diversity relative to building count\u2014such as FIRST KEY HOMES (network_il_il-cook-25193190390000: 442 buildings, 2 entities) and PULTE HOME COMPANY LLC (network_il_il-kan-1221281016: 396 buildings, 6 entities)\u2014compared with INVITATION HOMES (1,713 buildings, 54 entities) and CSMA BLT LLC (438 buildings, 20 entities).",
+              "recommended_logic_change": "Profile unmatched non-individual owner strings in il_properties for formatting/spacing variants and series/SPE naming conventions against Illinois registry records, and audit why missed_same_zip_hq_aliases and unlinked_series_siblings both returned zero hits across 157,280 multi-entity networks.",
+              "confidence": "medium"
+            },
+            {
+              "title": "Intra-state cross-county formatting discrepancies across Chicagoland assessor rolls",
+              "evidence": "Top-10 network keys span multiple Illinois county prefixes (il-cook, il-dupage, il-lake, il-kan) with observable formatting differences such as il-lake's truncated display name ('NORTH SHORE HOLDINGS L'), yet zero missed_same_zip_hq_aliases or unlinked_series_siblings were surfaced across 1,896,915 networks.",
+              "recommended_logic_change": "Benchmark owner-name and mailing-address normalization consistency across Illinois county subsets (il-cook, il-dupage, il-lake, il-kan) to ensure county-specific truncation, punctuation, or unit-suffix formatting does not fragment single Chicagoland landlords into separate per-county networks.",
+              "confidence": "medium"
+            }
+          ],
+          "false_positive_risks": [
+            {
+              "network_or_hub": "network_il_il-cook-27294210110000 (YASIR KANAN)",
+              "evidence": "Ranks 4th in top_10_networks with 489 buildings across 328 distinct entities (1.49 buildings per entity)\u2014nearly 6x the entity count of the next-highest top-10 network (NORTH SHORE HOLDINGS L at 55 entities; INVITATION HOMES at 54 entities)\u2014while both dispersed_hairballs and emerging_third_party_hubs returned empty.",
+              "recommended_fix": "Do not apply an artificial entity-count cap; instead inspect the linkage edges connecting the 328 entities in network_il_il-cook-27294210110000 to measure officer/manager overlap and HQ cohesion versus dispersion. If entities are bridged solely by a shared third-party mailing address, registered agent, attorney, or individual name without cohesive officer/beneficial control across filings, split the third-party bridge or require secondary corroborating signals before merging.",
+              "confidence": "high"
+            },
+            {
+              "network_or_hub": "Deterministic false-positive audit detectors (dispersed_hairballs, emerging_third_party_hubs, placeholder_networks)",
+              "evidence": "All three false-positive diagnostic buckets returned empty arrays across 2,505,285 parcels and 157,280 multi-entity networks despite the presence of a 328-entity personal-name network directly inside top_10_networks.",
+              "recommended_fix": "Audit the SQL filter predicates and thresholds of dispersed_hairballs, emerging_third_party_hubs, and placeholder_networks\u2014specifically checking whether networks lacking OpenCorporates matches or labeled with personal names are inadvertently excluded from dispersion scoring\u2014and compute structural address/officer dispersion across all high-entity networks regardless of OC match status.",
+              "confidence": "medium"
+            }
+          ],
+          "pipeline_performance_suggestions": [
+            {
+              "step": "il_networks query and audit scans",
+              "bottleneck": "il_networks is 2,452.4 MB (1,896,915 live tuples) and logged 267 sequential scans alongside 355,485 index scans, representing roughly 655 GB of cumulative sequential table reads.",
+              "optimization": "Identify the queries causing the 267 sequential scans via pg_stat_statements and add targeted indexes\u2014including a partial index scoped to multi-entity networks (WHERE entity_count > 1, covering only 157,280 rows or 8.3% of the table)\u2014to prevent full-table scans during audit sweeps and high-value network queries."
+            },
+            {
+              "step": "il_networks storage layout and indexing",
+              "bottleneck": "Despite having 601,078 fewer live tuples than il_properties (1,896,915 vs. 2,497,993) and 0 dead tuples, il_networks consumes more disk space (2,452.4 MB, ~1,355 bytes/row vs. 2,009.9 MB, ~844 bytes/row), largely because ~1,739,635 single-entity networks (91.7% of rows) carry full network-table row/index overhead.",
+              "optimization": "Inspect pg_relation_size, TOAST size, and pg_indexes_size on il_networks to remove redundant indexes and minimize duplicated array/JSON metadata stored for single-entity networks so active multi-entity network data fits more efficiently in PostgreSQL shared buffers."
+            },
+            {
+              "step": "il_properties linking and lookup queries",
+              "bottleneck": "il_properties (2,009.9 MB, 2,497,993 live tuples) incurred 91 sequential scans (~183 GB cumulative reads) despite healthy vacuum/analyze stats (0.0% dead ratio, 1.5-day analyze age), indicating unindexed predicates or full-table batch scans.",
+              "optimization": "Audit batch resolution and diagnostic queries against il_properties to ensure joins on network_key, normalized owner/address fields, and OC-matched subsets leverage covering or partial indexes (e.g., partial indexes on the 104,962 OC-matched parcels)."
+            }
+          ],
+          "cross_jurisdiction_process_lessons": [
+            "Account for fixed-width county assessor name truncation (e.g., 20-22 character cutoffs producing trailing single-letter suffixes like 'L') before running corporate registry matching and abbreviation-audit checks.",
+            "Run structural dispersion checks (officer/manager overlap and address cohesion vs. dispersion) across all high-entity networks\u2014including personal-name and non-OC-matched clusters\u2014so extreme entity-to-building outliers cannot bypass hairball detectors.",
+            "Treat an all-empty deterministic audit report across a multi-million-parcel jurisdiction as a diagnostic calibration warning and automatically validate detector join keys, match-status filters, and thresholds.",
+            "Use partial indexes on multi-entity networks (entity_count > 1) and keep singleton-network row payloads minimal, since single-entity networks typically exceed 90% of network-table rows and drive disproportionate storage and sequential-scan I/O."
+          ]
+        },
+        "elapsed_s": 57.53
+      },
+      "rebuilt": false,
+      "elapsed_s": 69.51,
+      "peak_rss_mb": 16732.7
+    }
+  ],
+  "propagated_rules": [
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "12555 ORANGE DRIVE DAVIE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 54,
+        "disjoint_external_oc_hqs": 15
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "3595 SHERIDAN STREET HOLLYWOOD",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 37,
+        "disjoint_external_oc_hqs": 12
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "645 WEST HALLANDALE BEACH BOULEVARD",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 34,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "5485 WILES ROAD COCONUT CREEK",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 33,
+        "disjoint_external_oc_hqs": 9
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "3401 SOUTHWEST 160 AVENUE MIRAMAR",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 31,
+        "disjoint_external_oc_hqs": 11
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "third_party_hub_block",
+      "rule_key": "5411 RAVENSWOOD ROAD FORT LAUDERDALE",
+      "rule_value": "BLOCK_HUB",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "distinct_owner_families": 30,
+        "disjoint_external_oc_hqs": 30
+      },
+      "active": true,
+      "updated_at": "2026-12-09T07:27:38Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "3500 PIEDMONT ROAD ATLANTA GA",
+      "rule_value": "GRAND ESTATES MHP MANAGEMENT LLC",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 45,
+        "officer_concentration": 0.9,
+        "family_concentration": 0.1,
+        "top_officer": "GRAND ESTATES MHP MANAGEMENT LLC"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "15476 NORTHWEST 77 COURT MIAMI LAKES FL",
+      "rule_value": "ESNEY DIAZ",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 29,
+        "officer_concentration": 1.0,
+        "family_concentration": 0.083,
+        "top_officer": "ESNEY DIAZ"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
+    },
+    {
+      "rule_type": "ra_allowlist",
+      "rule_key": "6340 SUNSET DRIVE MIAMI FL",
+      "rule_value": "ANNETTE IRAOLA",
+      "scope": "global",
+      "discovered_in": "fl",
+      "evidence": {
+        "jur": "fl",
+        "parcels": 21,
+        "officer_concentration": 0.786,
+        "family_concentration": 0.062,
+        "top_officer": "ANNETTE IRAOLA"
+      },
+      "active": true,
+      "updated_at": "2026-12-09T08:47:13Z"
+    }
+  ],
+  "propagation_queued_jurisdictions": [],
+  "landing_refresh_s": 181.68,
+  "total_elapsed_s": 9973.74,
+  "peak_rss_mb": 16732.7
+}

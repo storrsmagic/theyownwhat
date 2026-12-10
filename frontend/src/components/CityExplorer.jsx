@@ -4,7 +4,7 @@ import {
   Building, Building2, User, Users, MapPin, ChevronRight, ChevronDown, Search, X,
   ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ExternalLink, Home, TrendingUp, Loader2,
   Info, Scale, Gavel, TriangleAlert, GitMerge, Receipt, FileText, CheckCircle2, ShieldAlert,
-  Hash, Calendar, DollarSign, Layers, ArrowUpDown, Filter, Map as MapIcon
+  Hash, Calendar, DollarSign, Layers, ArrowUpDown, Filter, Map as MapIcon, Copy, Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDisplayName } from '../utils/formatName';
@@ -16,6 +16,7 @@ import AlgorithmicEstimateBanner from './AlgorithmicEstimateBanner';
 import TaxDelinquencySourceNotice from './TaxDelinquencySourceNotice';
 import { ReviewerFlagButton, ReviewerMissedLinkButton } from '../context/ReviewerModeContext';
 import { MobileBelowFoldCue, NativeLoadingSpinner, NotablePortfoliosSkeleton } from './NotablePortfoliosCue';
+import CodeCoverageTip from './CodeCoverageTip';
 
 const validParcelCoords = (p) => {
   const lat = Number(p?.latitude);
@@ -1011,6 +1012,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open ISD / Code Cases',
     shortOpenCodeLabel: 'Open ISD',
     openRecordChipLabel: 'open code violations',
+    codeCoverageScope: 'Boston only',
+    codeCoverageNote: 'Code violations cover Boston only (1 of 351 MA municipalities) — not statewide.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'Municipality',
@@ -1094,6 +1097,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'Miami-Dade, Orlando & Gainesville only',
+    codeCoverageNote: 'Code violations cover Miami-Dade County, Orlando, and Gainesville only (3 of 67 FL counties) — not statewide.',
     reliableUnits: true,
     recordLabel: 'parcels',
     boroughLabel: 'County / City',
@@ -1158,6 +1163,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'NYC, Buffalo, Syracuse & Rochester only',
+    codeCoverageNote: 'Code violations cover NYC (5 boroughs), Buffalo, Syracuse, and Rochester only — not all 62 NY counties.',
     reliableUnits: true,
     recordLabel: 'properties',
     boroughLabel: 'Borough / Municipality (County)',
@@ -1278,6 +1285,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'Charlotte / Mecklenburg only',
+    codeCoverageNote: 'Code violations cover Charlotte / Mecklenburg County only (1 of 100 NC counties) — not statewide.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'County / Municipality',
@@ -1490,6 +1499,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'Norfolk only',
+    codeCoverageNote: 'Code violations cover Norfolk only (1 of ~88 VA counties & cities) — not statewide.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'Locality',
@@ -1543,6 +1554,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Building Violations',
     shortOpenCodeLabel: 'Open Violations',
     openRecordChipLabel: 'open violations',
+    codeCoverageScope: 'City of Chicago only',
+    codeCoverageNote: 'Code violations cover the City of Chicago only — suburban Cook, DuPage, Lake, Kane, and McHenry County municipalities are not included.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'Municipality / Community (County)',
@@ -1553,9 +1566,19 @@ const CITY_CONFIG = {
     evictionNote: 'Chicago Dept. of Buildings code violations and NHPD subsidies are joined onto matched parcels.',
     officialRecords: [
       {
-        label: 'Cook County Assessor PIN Lookup',
-        desc: 'Official Cook County Assessor property characteristics, valuation & exemptions',
-        getUrl: (p) => p.cama_site_link || 'https://www.cookcountyassessor.com/',
+        label: 'County Assessor Parcel Lookup',
+        desc: 'Official Cook, DuPage, Lake, Kane, or McHenry County Assessor parcel record',
+        getUrl: (p) => {
+          if (p.cama_site_link) return p.cama_site_link;
+          const bbl = String(p.bbl || '').trim();
+          if (bbl.startsWith('IL-DUP-')) return 'https://www.dupagecounty.gov/government/departments/supervisor_of_assessments/property_lookup.php';
+          if (bbl.startsWith('IL-LAK-')) return 'https://ims.lakecountyil.gov/';
+          if (bbl.startsWith('IL-KAN-')) return 'https://kaneil.devnetwedge.com/';
+          if (bbl.startsWith('IL-MCH-')) return 'https://mchenryil.devnetwedge.com/';
+          const digits = bbl.replace(/^IL-COO-/i, '').replace(/\D/g, '');
+          if (digits.length === 14) return `https://www.cookcountyassessoril.gov/pin/${digits}`;
+          return 'https://www.cookcountyassessoril.gov/';
+        },
         getIframeUrl: null,
       },
       {
@@ -1596,6 +1619,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'San Francisco only',
+    codeCoverageNote: 'Code violations cover San Francisco only — Los Angeles and other CA cities are not yet included.',
     reliableUnits: true,
     recordLabel: 'parcels',
     boroughLabel: 'City / Neighborhood (County)',
@@ -1608,7 +1633,17 @@ const CITY_CONFIG = {
       {
         label: 'County Assessor Parcel Portal',
         desc: 'Official LA County Assessor Portal or SF Planning Property Information Map',
-        getUrl: (p) => p.cama_site_link || 'https://portal.assessor.lacounty.gov/',
+        getUrl: (p) => {
+          if (p.cama_site_link) return p.cama_site_link;
+          const bbl = String(p.bbl || '').trim();
+          if (bbl.startsWith('CA-SFO-') || String(p.borough || '').toUpperCase().includes('SAN FRANCISCO')) {
+            const sfApn = bbl.replace(/^CA-SFO-/i, '').trim();
+            return sfApn
+              ? `https://sfplanninggis.org/pim/?tab=Property&search=${encodeURIComponent(sfApn)}`
+              : 'https://sfplanninggis.org/pim/';
+          }
+          return 'https://portal.assessor.lacounty.gov/';
+        },
         getIframeUrl: null,
       },
       {
@@ -1649,6 +1684,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'Minneapolis only',
+    codeCoverageNote: 'Code violations cover Minneapolis only — St. Paul and other Twin Cities / SE Minnesota municipalities are not included.',
     reliableUnits: true,
     recordLabel: 'parcels',
     boroughLabel: 'Municipality (County)',
@@ -1660,8 +1697,21 @@ const CITY_CONFIG = {
     officialRecords: [
       {
         label: 'County Property Map / CAMA',
-        desc: 'Official Hennepin or Ramsey County parcel record lookup',
-        getUrl: (p) => p.cama_site_link || 'https://gis.hennepin.us/property/map/',
+        desc: 'Official Twin Cities Metro or Olmsted County parcel record lookup',
+        getUrl: (p) => {
+          if (p.cama_site_link) return p.cama_site_link;
+          const bbl = String(p.bbl || '').trim();
+          const henDigits = bbl.replace(/^MN-HEN-/i, '').replace(/\D/g, '');
+          if ((bbl.startsWith('MN-HEN-') || /^\d{13}$/.test(bbl)) && henDigits.length === 13) {
+            return `https://www16.co.hennepin.mn.us/pins/pidresult.jsp?pid=${henDigits}`;
+          }
+          if (bbl.startsWith('MN-RAM-')) return 'https://beacon.schneidercorp.com/Application.aspx?AppID=959';
+          if (bbl.startsWith('MN-DAK-')) return 'https://gis.co.dakota.mn.us/PropertyInformationPublic/';
+          if (bbl.startsWith('MN-ANO-')) return 'https://prtpublicaccess.co.anoka.mn.us/search/commonsearch.aspx?mode=realprop';
+          if (bbl.startsWith('MN-WAS-')) return 'https://mn-washington.manatron.com/';
+          if (bbl.startsWith('MN-OLM-')) return 'https://publicaccess.co.olmsted.mn.us/';
+          return 'https://gis.hennepin.us/property/map/';
+        },
         getIframeUrl: null,
       },
       {
@@ -1739,6 +1789,8 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'Columbus, Cleveland & Cincinnati only',
+    codeCoverageNote: 'Code violations cover Columbus (Franklin), Cleveland (Cuyahoga), and Cincinnati (Hamilton) only — Akron, Toledo, Canton, and other OH cities are not included.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'Municipality (County)',
@@ -1750,8 +1802,19 @@ const CITY_CONFIG = {
     officialRecords: [
       {
         label: 'County Auditor Parcel Lookup',
-        desc: 'Official Franklin, Cuyahoga, Hamilton, or Lucas County Auditor parcel record',
-        getUrl: (p) => p.cama_site_link || 'https://myplace.cuyahogacounty.gov/',
+        desc: 'Official Ohio County Auditor / Fiscal Officer parcel record portal',
+        getUrl: (p) => {
+          if (p.cama_site_link) return p.cama_site_link;
+          const bbl = String(p.bbl || '').trim();
+          if (bbl.startsWith('OH-FRA-')) return 'https://property.franklincountyauditor.com/_web/search/commonsearch.aspx?mode=address';
+          if (bbl.startsWith('OH-HAM-')) return 'https://wedge1.hcauditor.org/';
+          if (bbl.startsWith('OH-LUC-')) return 'https://icare.co.lucas.oh.us/LucasCare/search/commonsearch.aspx?mode=realprop';
+          if (bbl.startsWith('OH-SUM-')) return 'https://fiscaloffice.summitoh.net/';
+          if (bbl.startsWith('OH-STA-')) return 'https://realestate.starkcountyohio.gov/';
+          if (bbl.startsWith('OH-LAK-')) return 'https://lakeoh-auditor-classic.ddti.net/';
+          if (bbl.startsWith('OH-DEL-')) return 'https://delaware-auditor-ohio.manatron.com/';
+          return 'https://myplace.cuyahogacounty.gov/';
+        },
         getIframeUrl: null,
       },
       {
@@ -1784,10 +1847,12 @@ const CITY_CONFIG = {
     codeRecordLabel: 'Open Code Cases',
     shortOpenCodeLabel: 'Open Cases',
     openRecordChipLabel: 'open code cases',
+    codeCoverageScope: 'DeKalb & Clayton Counties only',
+    codeCoverageNote: 'Code violations cover DeKalb and Clayton Counties only (2 of 6 Metro Atlanta counties) — Fulton, Gwinnett, Cobb, and Fayette are not included.',
     reliableUnits: false,
     recordLabel: 'parcels',
     boroughLabel: 'City (County)',
-    dataSourceDesc: 'Data sourced from Fulton, Gwinnett, Cobb, DeKalb, Clayton, and Fayette County Tax Assessor GIS rolls, linked to 4.46M Georgia Secretary of State / OpenCorporates corporate entities, 2.30M non-agent officer filings, SEC 10-K REIT subsidiaries, HUD/LIHTC/USDA/REAC federal housing subsidies, DeKalb & Clayton code enforcement cases, Clayton business-only tax delinquency, and Atlanta Regional Commission / Eviction Lab 2026 eviction hotspots.',
+    dataSourceDesc: 'Data sourced from Fulton, Gwinnett, Cobb, DeKalb, Clayton, and Fayette County Tax Assessor GIS rolls, linked to 4.46M Georgia Secretary of State / OpenCorporates corporate entities, 2.30M non-agent officer filings, SEC 10-K REIT subsidiaries, HUD/LIHTC/USDA/REAC federal housing subsidies, DeKalb & Clayton code enforcement cases, and Atlanta Regional Commission / Eviction Lab 2026 eviction hotspots.',
     coverageNote: 'Unifies Atlanta (Fulton & DeKalb), Sandy Springs, South Fulton, Roswell, Alpharetta, East Point, College Park, Decatur, Brookhaven, Dunwoody, Stonecrest, Marietta, Smyrna, Lawrenceville, Duluth, Norcross, Jonesboro, Forest Park, Riverdale, and Peachtree City. Note: Georgia LLC filings do not mandate member disclosure on annual registrations, and DeKalb GIS owner names reflect the county 2023 IASWorld join overlaid with 2025 appraised values.',
     quickSearches: ['Invitation Homes', 'Progress Residential', 'FirstKey', 'Tricon', 'PadSplit'],
     defaultSearchQuery: 'properties',
@@ -2265,11 +2330,77 @@ const formatPropertyAddress = (p, config) => {
   return raw;
 };
 
+function stripJurisdictionBblPrefix(rawBbl) {
+  return String(rawBbl || '').replace(/^[A-Z]{2}-[A-Z]{3}-/i, '').trim();
+}
+
+function getOfficialRecordGuidedMeta(record, url, p, config) {
+  if (!url) return null;
+  const lowerUrl = String(url).toLowerCase();
+  const lowerLabel = String(record?.label || '').toLowerCase();
+
+  // Direct links that already embed the parcel ID, coordinates, or entity query
+  if (
+    lowerUrl.includes('google.com/maps') ||
+    lowerUrl.includes('opencorporates.com/companies/') ||
+    lowerUrl.includes('cookcountyassessoril.gov/pin/') ||
+    lowerUrl.includes('pidresult.jsp?pid=') ||
+    lowerUrl.includes('sfplanninggis.org/pim/?') && lowerUrl.includes('search=') ||
+    lowerUrl.includes('property.phila.gov/?p=') ||
+    lowerUrl.includes('assessing/search/?pid=') ||
+    lowerUrl.includes('zola.planning.nyc.gov/l/lot/') ||
+    lowerUrl.includes('hpdonline.nyc.gov/') && lowerUrl.includes('bbl=') ||
+    (p?.cama_site_link && url === p.cama_site_link && !lowerUrl.includes('actdatascout.com'))
+  ) {
+    return null;
+  }
+
+  // Check if URL already embeds the stripped parcel ID or street address
+  const cleanPin = stripJurisdictionBblPrefix(p?.bbl);
+  const digitsPin = cleanPin.replace(/\D/g, '');
+  if (
+    (cleanPin.length >= 5 && lowerUrl.includes(encodeURIComponent(cleanPin).toLowerCase())) ||
+    (digitsPin.length >= 6 && lowerUrl.includes(digitsPin))
+  ) {
+    return null;
+  }
+
+  const isCorporateSearch = /\b(sos|secretary of state|bizfile|ecorp|corporation|business search|business filings|entity search)\b/i.test(
+    `${lowerLabel} ${record?.desc || ''}`
+  );
+  if (isCorporateSearch) {
+    const ownerVal = String(p?.owner_name || p?.owner || '').trim();
+    if (!ownerVal) return null;
+    return {
+      copyValue: ownerVal,
+      copyLabel: 'Entity Name',
+      hint: `Search-only registry — click Copy (or open link to auto-copy "${ownerVal}") and paste into the entity name search.`,
+    };
+  }
+
+  const rawAddr = String(p?.address || '').trim();
+  const hasUsableAddr = Boolean(rawAddr) && !isPlaceholderSiteAddress(rawAddr);
+  const copyValue = hasUsableAddr ? rawAddr : cleanPin;
+  if (!copyValue) return null;
+  const copyLabel = hasUsableAddr ? 'Address' : (config?.idLabel || 'Parcel ID');
+  const isActDataScout = lowerUrl.includes('actdatascout.com');
+
+  return {
+    copyValue,
+    copyLabel,
+    hint: isActDataScout
+      ? `ActDataScout blocks direct parcel URLs — click Copy (or open link to auto-copy "${copyValue}") and paste into the Street Address box.`
+      : `Direct parcel URLs aren't supported by this portal — click Copy (or open link to auto-copy "${copyValue}") and paste into the search form.`,
+  };
+}
+
 function BuildingDrawer({ p, networkName, onClose, onSelectParcel, config }) {
   const [drawerParcelLimit, setDrawerParcelLimit] = useState(50);
+  const [copiedOfficialIdx, setCopiedOfficialIdx] = useState(null);
 
   useEffect(() => {
     setDrawerParcelLimit(50);
+    setCopiedOfficialIdx(null);
   }, [p]);
 
   useEffect(() => {
@@ -2620,15 +2751,82 @@ function BuildingDrawer({ p, networkName, onClose, onSelectParcel, config }) {
             {config.officialRecords.map((r, idx) => {
               const url = r.getUrl(p);
               if (!url) return null;
+              if (p.cama_site_link && url === p.cama_site_link) return null;
+              const guided = getOfficialRecordGuidedMeta(r, url, p, config);
+              const copySearchKey = (e) => {
+                if (e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+                if (!guided?.copyValue) return;
+                navigator.clipboard?.writeText(guided.copyValue).then(() => {
+                  setCopiedOfficialIdx(idx);
+                  window.setTimeout(() => {
+                    setCopiedOfficialIdx((prev) => (prev === idx ? null : prev));
+                  }, 1800);
+                }).catch(() => {});
+              };
+              const isCopied = copiedOfficialIdx === idx;
+
               return (
-                <a key={idx} href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-colors group">
-                  <Building2 size={15} className="text-blue-600 shrink-0"/>
-                  <div className="flex-1">
-                    <div className="text-sm font-bold text-blue-800">{r.label}</div>
-                    <div className="text-[10px] text-blue-500">{r.desc}</div>
-                  </div>
-                  <ExternalLink size={13} className="text-blue-400 group-hover:text-blue-600 shrink-0"/>
-                </a>
+                <div
+                  key={idx}
+                  className={`rounded-xl border transition-colors ${
+                    guided
+                      ? 'bg-amber-50/55 border-amber-200'
+                      : 'bg-blue-50 hover:bg-blue-100 border-blue-200'
+                  }`}
+                >
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      if (guided?.copyValue) copySearchKey();
+                    }}
+                    className="flex items-center gap-3 px-4 py-3 group"
+                  >
+                    <Building2 size={15} className={`${guided ? 'text-amber-700' : 'text-blue-600'} shrink-0`} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-sm font-bold group-hover:underline ${guided ? 'text-amber-950' : 'text-blue-800'}`}>
+                          {r.label}
+                        </span>
+                        {guided && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200">
+                            Guided Search
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-[10px] ${guided ? 'text-slate-600' : 'text-blue-500'}`}>{r.desc}</div>
+                    </div>
+                    <ExternalLink size={13} className={`${guided ? 'text-amber-500 group-hover:text-amber-700' : 'text-blue-400 group-hover:text-blue-600'} shrink-0`} />
+                  </a>
+                  {guided && (
+                    <div className="px-4 py-2 border-t border-amber-200/70 bg-white/80 rounded-b-xl flex items-center justify-between gap-2">
+                      <p className="text-[10px] text-amber-900 leading-snug flex-1">
+                        {guided.hint}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={copySearchKey}
+                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check size={11} className="text-emerald-700" aria-hidden="true" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={11} aria-hidden="true" />
+                            <span>Copy {guided.copyLabel}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -5366,14 +5564,14 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
         const ocLinks   = sigs.oc_company_links || [];
         const hasSignals = allPeople.length > 0 || allCorps.length > 0 || ocLinks.length > 0;
 
-        const displayedPeople = expandedSigs.people ? allPeople : allPeople.slice(0, 8);
-        const hasMorePeople = allPeople.length > 8;
+        const displayedPeople = expandedSigs.people ? allPeople : allPeople.slice(0, 6);
+        const hasMorePeople = allPeople.length > 6;
 
-        const displayedCorps = expandedSigs.corps ? allCorps : allCorps.slice(0, 8);
-        const hasMoreCorps = allCorps.length > 8;
+        const displayedCorps = expandedSigs.corps ? allCorps : allCorps.slice(0, 5);
+        const hasMoreCorps = allCorps.length > 5;
 
-        const displayedOcLinks = expandedSigs.oc ? ocLinks : ocLinks.slice(0, 10);
-        const hasMoreOcLinks = ocLinks.length > 10;
+        const displayedOcLinks = expandedSigs.oc ? ocLinks : ocLinks.slice(0, 4);
+        const hasMoreOcLinks = ocLinks.length > 4;
 
         let colsCount = 2;
         if (hasSignals) colsCount++;
@@ -5383,17 +5581,97 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
             3: "grid-cols-1 lg:grid-cols-3"
         }[colsCount] || "grid-cols-1 lg:grid-cols-3";
 
-        const portfolioStatCols = config.reliableUnits
-          ? (allTxns.length > 0 ? 'grid-cols-3' : 'grid-cols-2')
-          : (allTxns.length > 0 ? 'grid-cols-2' : 'grid-cols-1');
+        const portfolioAssessedTotal = Array.isArray(data.properties)
+          ? data.properties.reduce((sum, prop) => sum + (Number(prop?.assessed_total || prop?.appraised_total) || 0), 0)
+          : 0;
+        const portfolioEntitiesCount = Number(data.business_count || (Array.isArray(data.members) ? data.members.length : 0) || 0);
+        const portfolioLocCount = data.borough_summary && typeof data.borough_summary === 'object'
+          ? Object.keys(data.borough_summary).length
+          : 0;
+
+        const portfolioStats = [
+          {
+            key: 'parcels',
+            label: config.recordLabel === 'parcels' ? 'Parcels' : 'Buildings',
+            value: fmt(data.building_count),
+            tone: 'text-slate-800',
+            labelTone: 'text-slate-400',
+          },
+          ...(config.reliableUnits
+            ? [{
+                key: 'units',
+                label: 'Units',
+                value: fmt(
+                  data.unit_count ??
+                    (Array.isArray(data.properties)
+                      ? data.properties.reduce((sum, prop) => sum + (Number(prop?.units_res) || 0), 0)
+                      : null)
+                ),
+                tone: 'text-slate-800',
+                labelTone: 'text-slate-400',
+              }]
+            : []),
+          ...(portfolioEntitiesCount > 0
+            ? [{
+                key: 'entities',
+                label: 'Entities',
+                value: fmt(portfolioEntitiesCount),
+                tone: 'text-slate-800',
+                labelTone: 'text-slate-400',
+              }]
+            : []),
+          ...(!config.reliableUnits && portfolioAssessedTotal > 0
+            ? [{
+                key: 'assessed',
+                label: 'Assessed',
+                value: `$${fmtCompact(portfolioAssessedTotal)}`,
+                tone: 'text-slate-800',
+                labelTone: 'text-slate-400',
+              }]
+            : (!config.reliableUnits && portfolioLocCount > 1
+              ? [{
+                  key: 'locs',
+                  label: config.boroughLabel?.split('/')[0]?.trim() || 'Counties',
+                  value: fmt(portfolioLocCount),
+                  tone: 'text-slate-800',
+                  labelTone: 'text-slate-400',
+                }]
+              : [])),
+          ...(allTxns.length > 0
+            ? [{
+                key: 'acq12m',
+                label: 'Acquired (12m)',
+                value: fmt(txAcq12m),
+                tone: 'text-emerald-700',
+                labelTone: 'text-emerald-600',
+              }]
+            : []),
+        ].slice(0, 4);
+
+        const portfolioStatCols =
+          portfolioStats.length >= 4
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : portfolioStats.length === 3
+              ? 'grid-cols-3'
+              : portfolioStats.length === 2
+                ? 'grid-cols-2'
+                : 'grid-cols-1';
+
+        const hasHealthActivity = Boolean(
+          (Number(ps.open_violations) || 0) > 0 ||
+          (Number(ps.total_violations) || 0) > 0 ||
+          (Number(ps.open_litigations) || 0) > 0 ||
+          (Number(ps.evictions) || 0) > 0 ||
+          (Number(ps.tax_delinquent_buildings) || 0) > 0
+        );
 
         return (
           <>
           <AlgorithmicEstimateBanner className="mb-3" />
           <TaxDelinquencySourceNotice taxData={taxDelinquencySummary} jurisdictionName={config.name} className="mb-3" />
-          <div className={`grid ${gridCols} gap-3 mb-4`}>
+          <div className={`grid ${gridCols} gap-3 mb-4 items-start`}>
             {/* Card 1: Portfolio Size */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col h-full">
+            <article className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
               <div className="shrink-0">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
@@ -5401,32 +5679,17 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                   </div>
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Portfolio Size</span>
                 </div>
-                <div className={`grid ${portfolioStatCols} gap-3 mt-3`}>
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase leading-none mb-1">
-                      {config.recordLabel === 'parcels' ? 'Parcels' : 'Buildings'}
-                    </span>
-                    <span className="text-2xl font-black text-slate-800 leading-none">{fmt(data.building_count)}</span>
-                  </div>
-                  {config.reliableUnits && (
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase leading-none mb-1">Units</span>
-                      <span className="text-2xl font-black text-slate-800 leading-none">
-                        {fmt(
-                          data.unit_count ??
-                            (Array.isArray(data.properties)
-                              ? data.properties.reduce((sum, prop) => sum + (Number(prop?.units_res) || 0), 0)
-                              : null)
-                        )}
+                <div className={`grid ${portfolioStatCols} gap-3 mt-2.5`}>
+                  {portfolioStats.map(stat => (
+                    <div key={stat.key} className="flex flex-col min-w-0">
+                      <span className={`text-[10px] font-bold uppercase leading-none mb-1 truncate ${stat.labelTone}`}>
+                        {stat.label}
+                      </span>
+                      <span className={`text-xl sm:text-2xl font-black leading-none truncate ${stat.tone}`}>
+                        {stat.value}
                       </span>
                     </div>
-                  )}
-                  {allTxns.length > 0 && (
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-emerald-600 uppercase leading-none mb-1">Acquired (12m)</span>
-                      <span className="text-2xl font-black text-emerald-700 leading-none">{fmt(txAcq12m)}</span>
-                    </div>
-                  )}
+                  ))}
                 </div>
               </div>
 
@@ -5483,13 +5746,13 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                 </div>
               )}
 
-              <div className="mt-auto pt-3 shrink-0">
+              <div className="mt-3 pt-2.5 border-t border-slate-100 shrink-0">
                 <BoroughBar boroughSummary={data.borough_summary} />
               </div>
-            </div>
+            </article>
 
             {/* Card 2: Portfolio Health */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between h-full">
+            <article className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
@@ -5497,11 +5760,31 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                   </div>
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Portfolio Health</span>
                 </div>
-                
+
                 {ps.enrichment_available === false ? (
-                  <div className="mt-3 rounded-xl p-3 text-center bg-slate-50 border border-slate-200">
+                  <div className="mt-2.5 rounded-xl p-3 text-center bg-slate-50 border border-slate-200">
                     <div className="text-lg font-black text-slate-500">—</div>
                     <div className="text-[9px] font-bold uppercase tracking-wide text-slate-400 mt-0.5 leading-tight">Enrichment unavailable</div>
+                  </div>
+                ) : !hasHealthActivity ? (
+                  <div className="mt-2.5 rounded-xl px-3 py-2.5 bg-slate-50/90 border border-slate-200/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                      <span>No matched enforcement or eviction filings</span>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-white text-slate-500 border border-slate-200 shrink-0">
+                        0 Recorded
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-slate-500">
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200/80">
+                        {config.codeRecordLabel || 'Code Cases'}: 0
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200/80">
+                        {config.name === 'NYC' ? 'HPD Records' : `${config.agencyLabel} Cases`}: 0
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200/80">
+                        Evictions: 0
+                      </span>
+                    </div>
                   </div>
                 ) : (
                 <div className="grid grid-cols-3 gap-2 mt-3">
@@ -5519,7 +5802,16 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                       ps.open_violations_c > 10 ? 'text-red-700' :
                       ps.open_violations_c > 0  ? 'text-amber-700' : 'text-slate-600'
                     }`}>{fmt(ps.open_violations)}</div>
-                    <div className="text-[9px] font-bold uppercase tracking-wide text-slate-400 mt-0.5 leading-tight">{config.codeRecordLabel || 'Code Cases'}</div>
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-slate-400 mt-0.5 leading-tight inline-flex items-center justify-center gap-0.5">
+                      <span>{config.codeRecordLabel || 'Code Cases'}</span>
+                      {config.codeCoverageScope && (
+                        <CodeCoverageTip
+                          scope={config.codeCoverageScope}
+                          detail={config.codeCoverageNote}
+                          iconSize={10}
+                        />
+                      )}
+                    </div>
                     {config.hasViolationClasses && ps.open_violations_c > 0 && (
                       <div className="text-[9px] font-black text-red-600 mt-0.5 leading-tight">{fmt(ps.open_violations_c)} Class C</div>
                     )}
@@ -5555,6 +5847,16 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                   </div>
                 </div>
                 )}
+                {config.codeCoverageScope && ps.enrichment_available !== false && (
+                  <p className="mt-2 flex items-center gap-1 text-[10.5px] font-medium text-slate-500">
+                    <span>Code violations: {config.codeCoverageScope}</span>
+                    <CodeCoverageTip
+                      scope={config.codeCoverageScope}
+                      detail={config.codeCoverageNote}
+                      iconSize={11}
+                    />
+                  </p>
+                )}
                 {Number(ps.tax_delinquent_buildings) > 0 && (
                   <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2">
                     <div className="min-w-0">
@@ -5583,28 +5885,28 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                   Official HPD Source Links <ExternalLink size={13} />
                 </button>
               )}
-              <div className="text-[9.5px] text-slate-400 mt-4 pt-2 border-t border-slate-100 italic leading-normal font-medium">
+              <div className="text-[9.5px] text-slate-400 mt-3 pt-2 border-t border-slate-100 italic leading-normal font-medium">
                 {config.codeRecordNote ? `${config.codeRecordNote} ` : ''}{config.evictionNote ? `${config.evictionNote} ` : ''}Counts reflect public filings matched to linked parcels or entities, not adjudicated findings against every listed individual.
               </div>
-            </div>
+            </article>
 
             {/* Card 3: Why is this a network? */}
             {hasSignals && (
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col h-full">
+              <article className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
                 <div className="shrink-0">
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-1.5">
                     <div className="p-1.5 rounded-lg bg-violet-50 text-violet-600">
                       <GitMerge size={14} />
                     </div>
                     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Why is this a network?</span>
                   </div>
-                  
-                  <p className="text-[10.5px] text-slate-500 mb-3 font-medium leading-relaxed">
-                    Grouped via shared public-filing signals (addresses, corporate officers, or registrations). Listed individuals may be corporate officers, managers, or co-filers rather than beneficial owners:
+
+                  <p className="text-[10.5px] text-slate-500 mb-2.5 font-medium leading-snug">
+                    Grouped via shared public-filing signals (addresses, corporate officers, or registrations). Listed individuals may be officers, managers, or co-filers rather than beneficial owners:
                   </p>
                 </div>
 
-                <div className="space-y-3 flex-1 min-h-0 max-h-80 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-1">
+                <div className="space-y-2.5 max-h-48 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pr-1">
                   {allPeople.length > 0 && (
                     <div>
                       <div className="text-[9px] font-bold uppercase tracking-wider text-violet-500 mb-1 flex items-center justify-between">
@@ -5616,7 +5918,7 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                             onClick={() => setExpandedSigs(prev => ({ ...prev, people: !prev.people }))}
                             className="text-[9px] font-black text-violet-600 hover:text-violet-800 transition-colors uppercase tracking-widest cursor-pointer"
                           >
-                            {expandedSigs.people ? 'Show Less' : `+${allPeople.length - 8} More`}
+                            {expandedSigs.people ? 'Show Less' : `+${allPeople.length - 6} More`}
                           </button>
                         )}
                       </div>
@@ -5638,7 +5940,7 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                             onClick={() => setExpandedSigs(prev => ({ ...prev, corps: !prev.corps }))}
                             className="text-[9px] font-black text-indigo-600 hover:text-indigo-800 transition-colors uppercase tracking-widest cursor-pointer"
                           >
-                            {expandedSigs.corps ? 'Show Less' : `+${allCorps.length - 8} More`}
+                            {expandedSigs.corps ? 'Show Less' : `+${allCorps.length - 5} More`}
                           </button>
                         )}
                       </div>
@@ -5660,7 +5962,7 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                             onClick={() => setExpandedSigs(prev => ({ ...prev, oc: !prev.oc }))}
                             className="text-[9px] font-black text-blue-600 hover:text-blue-800 transition-colors uppercase tracking-widest cursor-pointer"
                           >
-                            {expandedSigs.oc ? 'Show Less' : `+${ocLinks.length - 10} More`}
+                            {expandedSigs.oc ? 'Show Less' : `+${ocLinks.length - 4} More`}
                           </button>
                         )}
                       </div>
@@ -5688,12 +5990,12 @@ function NetworkDetail({ networkKey, cityKey = 'ny', onBack, onSearchTrigger, on
                     </div>
                   )}
                 </div>
-                <p className="text-[10px] text-slate-400 mt-auto pt-3 border-t border-slate-100 italic font-medium leading-normal shrink-0">
+                <p className="text-[10px] text-slate-400 mt-3 pt-2.5 border-t border-slate-100 italic font-medium leading-normal shrink-0">
                   Based on {config.agencyLabel} registration filings{ocLinks.length > 0 ? (
                     <> and corporate registry data <a href="https://opencorporates.com/" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-500 underline hover:text-blue-700">from OpenCorporates</a> (derived corporate data available under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-blue-700">ODbL v1.0</a>)</>
                   ) : null}. Cross-check official records to confirm ownership.
                 </p>
-              </div>
+              </article>
             )}
           </div>
           <NetworkEnrichmentPanels
@@ -6820,6 +7122,8 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                                 ? `${fmt(n.open_violations)} (${fmt(n.open_violations_c)})`
                                 : fmt(n.open_violations),
                               tone: 'danger',
+                              coverageScope: config.codeCoverageScope,
+                              coverageNote: config.codeCoverageNote,
                             }]
                           : []),
                         ...(Number(n.evictions_total) > 0
@@ -6974,13 +7278,20 @@ export default function CityExplorer({ city = "nyc", onBack, onMapSelected, onOp
                                     }`}
                                   >
                                     <dt
-                                      className={`mt-0.5 truncate text-[10px] ${
+                                      className={`mt-0.5 flex items-center gap-0.5 min-w-0 text-[10px] ${
                                         tile.tone === 'danger'
                                           ? 'font-bold text-rose-700/85'
                                           : 'font-semibold text-slate-500'
                                       }`}
                                     >
-                                      {tile.label}
+                                      <span className="truncate">{tile.label}</span>
+                                      {tile.coverageScope && (
+                                        <CodeCoverageTip
+                                          scope={tile.coverageScope}
+                                          detail={tile.coverageNote}
+                                          iconSize={11}
+                                        />
+                                      )}
                                     </dt>
                                     <dd
                                       className={`truncate text-[14.5px] sm:text-[15.5px] font-black leading-tight ${

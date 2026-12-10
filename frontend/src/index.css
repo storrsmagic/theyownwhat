@@ -94,6 +94,37 @@ details.upgrade-tech-details:not([open])::details-content {
   }
 }
 
+/* Accessible code-violation partial-coverage toggletip / popover */
+[interestfor] {
+  --interest-delay-start: 0.15s;
+  interest-delay-start: var(--interest-delay-start);
+}
+
+[popover].code-coverage-tip {
+  max-width: min(270px, calc(100vw - 24px));
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.625rem;
+  border: 1px solid rgb(51 65 85 / 0.85);
+  background: rgb(15 23 42 / 0.96);
+  color: #f8fafc;
+  box-shadow: 0 10px 25px -5px rgb(15 23 42 / 0.35), 0 4px 10px -4px rgb(15 23 42 / 0.25);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  line-height: 1.35;
+  margin: auto;
+}
+
+@supports (position-area: block-start) {
+  [popover].code-coverage-tip {
+    inset: auto;
+    margin: 0 0 6px 0;
+    position-area: block-start;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
 #root {
   height: 100%;
 }

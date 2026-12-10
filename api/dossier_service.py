@@ -195,6 +195,211 @@ def _slugify(text: str) -> str:
     return slug[:64] or "investigative-dossier"
 
 
+def ensure_dossier_refresh_queue_table(conn) -> None:
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS dossier_refresh_queue (
+                    jurisdiction       TEXT NOT NULL,
+                    network_key        TEXT NOT NULL,
+                    display_name       TEXT,
+                    reason             TEXT NOT NULL,
+                    drift_pct          NUMERIC(6,2),
+                    live_prop_count    INTEGER,
+                    cached_prop_count  INTEGER,
+                    dead_citations     JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    status             TEXT NOT NULL DEFAULT 'pending',
+                    priority           INTEGER NOT NULL DEFAULT 50,
+                    queued_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    refreshed_at       TIMESTAMPTZ,
+                    last_error         TEXT,
+                    PRIMARY KEY (jurisdiction, network_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_dossier_refresh_queue_pending
+                    ON dossier_refresh_queue (status, priority DESC, queued_at ASC);
+                """
+            )
+        conn.commit()
+    except Exception as exc:
+        logger.debug("dossier_refresh_queue init warning: %s", exc)
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+
+
+def compute_and_queue_dossier_freshness(
+    conn,
+    *,
+    jurisdiction: str,
+    network_key: str,
+    display_name: str,
+    live_prop_count: int,
+    report_row: Optional[Dict[str, Any]],
+    web_row: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """
+    Compare live PostgreSQL portfolio counts & jurisdiction data vintage against
+    the snapshot recorded when the grounded dossier narrative was indexed.
+    Automatically queues drifted or aging dossiers (`>= 15%` portfolio drift or
+    `> 45` days old) into `dossier_refresh_queue` for the nightly guardian.
+    """
+    jur_upper = (jurisdiction or "").strip().upper()
+    web_row = web_row or {}
+    report_row = report_row or {}
+
+    # 1. Extract snapshot building count & indexing date
+    snap_count: Optional[int] = None
+    if web_row.get("building_count") is not None:
+        try:
+            snap_count = int(web_row["building_count"])
+        except (TypeError, ValueError):
+            snap_count = None
+
+    if snap_count is None and isinstance(report_row.get("sources"), dict):
+        istats = report_row["sources"].get("internal_stats") or {}
+        if isinstance(istats, dict):
+            raw_sc = istats.get("property_count") or istats.get("building_count")
+            try:
+                snap_count = int(raw_sc) if raw_sc is not None else None
+            except (TypeError, ValueError):
+                snap_count = None
+
+    indexed_date: Optional[dt.date] = None
+    if report_row.get("report_date"):
+        rd = report_row["report_date"]
+        if isinstance(rd, dt.date):
+            indexed_date = rd if not isinstance(rd, dt.datetime) else rd.date()
+        else:
+            try:
+                indexed_date = dt.date.fromisoformat(str(rd)[:10])
+            except ValueError:
+                pass
+    elif web_row.get("updated_at"):
+        ua = web_row["updated_at"]
+        if isinstance(ua, dt.datetime):
+            indexed_date = ua.date()
+        else:
+            try:
+                indexed_date = dt.date.fromisoformat(str(ua)[:10])
+            except ValueError:
+                pass
+
+    age_days: Optional[int] = (dt.date.today() - indexed_date).days if indexed_date else None
+    drift_pct: Optional[float] = None
+    if snap_count and snap_count > 0 and live_prop_count > 0:
+        drift_pct = round(abs(live_prop_count - snap_count) * 100.0 / max(snap_count, 1), 1)
+
+    # 2. Check jurisdiction roll vintage & any self-healed upstream overrides
+    roll_vintage: Optional[str] = None
+    roll_refreshed_at: Optional[str] = None
+    active_healed_feeds = 0
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT external_last_updated, last_refreshed_at
+                FROM data_source_status
+                WHERE UPPER(source_name) = %s
+                LIMIT 1
+                """,
+                (jur_upper,),
+            )
+            ds = cur.fetchone()
+            if ds:
+                if ds.get("external_last_updated"):
+                    roll_vintage = str(ds["external_last_updated"])[:10]
+                if ds.get("last_refreshed_at"):
+                    roll_refreshed_at = str(ds["last_refreshed_at"])[:10]
+
+            cur.execute("SELECT to_regclass('upstream_url_overrides') AS t")
+            if (cur.fetchone() or {}).get("t"):
+                cur.execute("SELECT COUNT(*)::int AS n FROM upstream_url_overrides")
+                active_healed_feeds = int((cur.fetchone() or {}).get("n") or 0)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+
+    reasons: List[str] = []
+    if drift_pct is not None and drift_pct >= 15.0 and abs(live_prop_count - (snap_count or 0)) >= 2:
+        reasons.append(f"portfolio_drift({snap_count}->{live_prop_count}, {drift_pct}%)")
+    if age_days is not None and age_days > 45:
+        reasons.append(f"briefing_age({age_days}d)")
+
+    needs_refresh = bool(reasons) and bool(report_row or web_row.get("dossier_markdown"))
+    if needs_refresh:
+        ensure_dossier_refresh_queue_table(conn)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO dossier_refresh_queue (
+                        jurisdiction, network_key, display_name, reason, drift_pct,
+                        live_prop_count, cached_prop_count, status, priority, queued_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', 85, NOW())
+                    ON CONFLICT (jurisdiction, network_key) DO UPDATE SET
+                        display_name = EXCLUDED.display_name,
+                        reason = EXCLUDED.reason,
+                        drift_pct = EXCLUDED.drift_pct,
+                        live_prop_count = EXCLUDED.live_prop_count,
+                        cached_prop_count = EXCLUDED.cached_prop_count,
+                        status = CASE
+                            WHEN dossier_refresh_queue.status = 'completed'
+                                 AND dossier_refresh_queue.refreshed_at > NOW() - INTERVAL '24 hours'
+                            THEN 'completed'
+                            ELSE 'pending'
+                        END,
+                        priority = GREATEST(dossier_refresh_queue.priority, 85)
+                    """,
+                    (
+                        jurisdiction.lower(),
+                        str(network_key),
+                        display_name,
+                        "; ".join(reasons),
+                        drift_pct,
+                        live_prop_count,
+                        snap_count,
+                    ),
+                )
+            conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+
+    note_parts = [
+        f"All parcel counts ({live_prop_count:,}), entity rosters, code violations, evictions, and subsidies are queried live from PostgreSQL"
+        + (f" (jurisdiction roll vintage {roll_vintage})" if roll_vintage else "")
+        + "."
+    ]
+    if indexed_date:
+        note_parts.append(f"External narrative briefing indexed {indexed_date.isoformat()}.")
+    if needs_refresh and snap_count:
+        note_parts.append(
+            f"Portfolio changed from {snap_count:,} to {live_prop_count:,} properties since narrative indexing; queued for automated background re-indexing."
+        )
+
+    return {
+        "ledger_always_live": True,
+        "jurisdiction_roll_vintage": roll_vintage,
+        "jurisdiction_last_refreshed_at": roll_refreshed_at,
+        "briefing_indexed_date": indexed_date.isoformat() if indexed_date else None,
+        "briefing_age_days": age_days,
+        "snapshot_property_count": snap_count,
+        "live_property_count": live_prop_count,
+        "portfolio_drift_pct": drift_pct,
+        "needs_briefing_refresh": needs_refresh,
+        "refresh_reasons": reasons,
+        "active_self_healed_upstreams": active_healed_feeds,
+        "note": " ".join(note_parts),
+    }
+
+
 def lookup_ct_web_enrichment(
     cur,
     network_ids: List[str],
@@ -786,6 +991,15 @@ def build_ct_dossier(conn, identifier: str, public_base_url: str = "https://they
     )
     share_param = quote(net_name)
     share_url = f"{public_base_url.rstrip('/')}/ct?network={share_param}&dossier=1"
+    freshness_meta = compute_and_queue_dossier_freshness(
+        conn,
+        jurisdiction="ct",
+        network_key=nid_str,
+        display_name=headline,
+        live_prop_count=prop_count,
+        report_row=report_row,
+        web_row=web_row,
+    )
 
     return _assemble_dossier_payload(
         jurisdiction="ct",
@@ -837,6 +1051,7 @@ def build_ct_dossier(conn, identifier: str, public_base_url: str = "https://they
         grounded_md=grounded_md,
         grounded_date=str((report_row or {}).get("report_date") or dt.date.today().isoformat()),
         grounding_sources=grounding_sources,
+        freshness_meta=freshness_meta,
         coverage_note=(
             "Compiled from 169 Connecticut municipal assessor/CAMA rolls, live CT Secretary of the State "
             "business & principal filings, 61-jurisdiction OpenCorporates cross-state corporate records, "
@@ -1088,6 +1303,16 @@ def build_city_dossier(
         )
 
     all_entities = list(dict.fromkeys(operating_entities + member_names))
+    live_city_prop_count = int(detail.get("building_count") or len(props))
+    freshness_meta = compute_and_queue_dossier_freshness(
+        conn,
+        jurisdiction=c,
+        network_key=nkey,
+        display_name=str(headline),
+        live_prop_count=live_city_prop_count,
+        report_row=report_row,
+        web_row=web_row,
+    )
 
     return _assemble_dossier_payload(
         jurisdiction=c,
@@ -1129,6 +1354,7 @@ def build_city_dossier(
         grounded_md=grounded_md,
         grounded_date=str((report_row or {}).get("report_date") or dt.date.today().isoformat()),
         grounding_sources=grounding_sources,
+        freshness_meta=freshness_meta,
         coverage_note=(
             f"Compiled from loaded {jur_label} public property assessment rolls, municipal rental/code registries "
             "where published, corporate officer & cross-state branch filings (OpenCorporates ODbL v1.0 and state "
@@ -1181,6 +1407,7 @@ def _assemble_dossier_payload(
     grounded_date: str,
     grounding_sources: List[Dict[str, str]],
     coverage_note: str,
+    freshness_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Build both structured JSON metadata and clean multi-section Markdown for UI & export."""
     compiled_date = dt.date.today().isoformat()
@@ -1371,6 +1598,11 @@ def _assemble_dossier_payload(
             f"- **Direct Dossier Link:** [{share_url}]({share_url})",
             "- **Confirm Current Deed & Registry Status:** Pull the certified municipal property card and Secretary of State entity detail for the specific subject building's LLC before filing pleadings.",
             "- **Check Plaintiff / Lessor Identity:** Compare the lease landlord name and eviction plaintiff LLC against the linked shell entities and dissolved Phoenix predecessor LLCs listed above.",
+            *(
+                [f"- **Live Ledger & Freshness Status:** {freshness_meta['note']}"]
+                if freshness_meta and freshness_meta.get("note")
+                else []
+            ),
             f"- **Data Scope & Provenance:** {coverage_note}",
         ]
     )
@@ -1403,6 +1635,7 @@ def _assemble_dossier_payload(
         "hq_address": hq_address,
         "compiled_date": compiled_date,
         "grounded_date": grounded_date if grounded_md else None,
+        "freshness": freshness_meta or {"ledger_always_live": True},
         "share_url": share_url,
         "filename_slug": f"{_slugify(headline)}-{jurisdiction}-dossier",
         "metrics": {

@@ -1,10 +1,36 @@
 {
   "version": 1,
-  "cursor_index": 15,
-  "cycle_number": 5,
+  "cursor_index": 5,
+  "cycle_number": 6,
   "priority_queue": [],
-  "last_run_at": "2026-12-07T08:31:37Z",
-  "timings_baseline": {},
+  "last_run_at": "2026-12-09T10:09:04Z",
+  "timings_baseline": {
+    "vt": {
+      "total_s": 331.09,
+      "peak_rss_mb": 1258.0,
+      "recorded_at": "2026-12-08T08:17:15Z"
+    },
+    "dc": {
+      "total_s": 145.17,
+      "peak_rss_mb": 1258.0,
+      "recorded_at": "2026-12-08T08:17:15Z"
+    },
+    "baltimore": {
+      "total_s": 199.53,
+      "peak_rss_mb": 1571.8,
+      "recorded_at": "2026-12-08T08:17:15Z"
+    },
+    "detroit": {
+      "total_s": 245.97,
+      "peak_rss_mb": 2270.2,
+      "recorded_at": "2026-12-08T08:17:15Z"
+    },
+    "fl": {
+      "total_s": 4569.31,
+      "peak_rss_mb": 16732.7,
+      "recorded_at": "2026-12-09T10:09:04Z"
+    }
+  },
   "history": [
     {
       "run_id": "nlo-20261119T024812Z",
@@ -301,6 +327,43 @@
       "rebuilt": [],
       "gemini_model": "gemini-4-neon",
       "elapsed_s": 4449.48
+    },
+    {
+      "run_id": "nlo-20261208T074008Z",
+      "started_at": "2026-12-08T07:40:08Z",
+      "jurisdictions": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit",
+        "philadelphia"
+      ],
+      "rules_applied": 21,
+      "rebuilt": [
+        "vt",
+        "dc",
+        "baltimore",
+        "detroit"
+      ],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 2227.5
+    },
+    {
+      "run_id": "nlo-20261209T072250Z",
+      "started_at": "2026-12-09T07:22:50Z",
+      "jurisdictions": [
+        "ct",
+        "ma",
+        "ny",
+        "fl",
+        "il"
+      ],
+      "rules_applied": 9,
+      "rebuilt": [
+        "fl"
+      ],
+      "gemini_model": "gemini-4-neon",
+      "elapsed_s": 9973.74
     }
   ]
 }

@@ -499,6 +499,26 @@ class TestNetworkAlgorithmsAndNormalization(unittest.TestCase):
                 f"Third-party NYC co-op/condo managing agents leaked as >50-building landlord networks: {leaked_agents}",
             )
 
+    def test_business_owner_norm_alignment_with_entity_networks(self):
+        """Ensure properties.owner_norm stays aligned with entity_networks.normalized_name for business abbreviations."""
+        self.assertEqual(
+            normalize_business_name("HARTFORD ASSOCIATES CT LLC"),
+            normalize_business_name("Hartford Associates CT LLC"),
+        )
+        self.assertEqual(normalize_business_name("HARTFORD ASSOCIATES CT LLC"), "HARTFORD ASSOCIATION CT LLC")
+        self.assertEqual(normalize_business_name("GARDEN HILL APTS LLC"), "GARDEN HILL APARTMENTS LLC")
+        self.assertEqual(normalize_business_name("RESIDENTIAL PROPERTY MGMT LLC"), "RESIDENTIAL PROPERTIES MANAGEMENT LLC")
+
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "api", "network_builder.py"), "r", encoding="utf-8") as f:
+            nb_src = f.read()
+        self.assertIn("owner_norm = COALESCE(v.owner_norm, p.owner_norm)", nb_src)
+        self.assertIn("if onorm and (bid or looks_like_business_name(oname)):", nb_src)
+
+        with open(os.path.join(root, "api", "link_properties_v2.py"), "r", encoding="utf-8") as f:
+            lp_src = f.read()
+        self.assertIn("target_owner_norm = owner_business_norm if bid else owner_norm", lp_src)
+
 
 if __name__ == "__main__":
     unittest.main()

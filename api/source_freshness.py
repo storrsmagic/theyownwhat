@@ -398,9 +398,10 @@ def normalize_owner(name: str) -> str:
     return " ".join(s.split())
 
 
-def resolve_layer_url(source_system: str) -> Optional[str]:
-    """Return the layer URL actually used for ingestion (refresher probe), else the registry URL."""
+def resolve_layer_url(source_system: str, conn=None) -> Optional[str]:
+    """Return the layer URL actually used for ingestion (active override -> refresher probe -> registry URL)."""
     spec = SOURCE_UPSTREAMS.get(source_system) or {}
+    base_url = spec.get("layer_url")
     try:
         if REPO_ROOT not in sys.path:
             sys.path.insert(0, REPO_ROOT)
@@ -408,10 +409,21 @@ def resolve_layer_url(source_system: str) -> Optional[str]:
 
         probe = (COUNTY_PARCEL_PROBES.get(spec.get("group") or "") or {}).get(spec.get("probe") or "")
         if probe:
-            return probe[0]
+            base_url = probe[0]
     except Exception:
         pass
-    return spec.get("layer_url")
+    if base_url and conn is not None:
+        try:
+            from api.upstream_discovery import resolve_effective_url
+
+            if spec.get("probe"):
+                overridden = resolve_effective_url(conn, str(spec["probe"]), base_url)
+                if overridden != base_url:
+                    return overridden
+            return resolve_effective_url(conn, source_system, base_url)
+        except Exception:
+            pass
+    return base_url
 
 
 # ---------------------------------------------------------------------------
@@ -746,18 +758,52 @@ def check_upstream_freshness(
             vint = loaded_source_vintage(conn, src, jurisdiction)
             src_info: Dict[str, Any] = {"vintage": vint, "registered": bool(spec)}
             if spec:
-                layer_url = resolve_layer_url(src)
+                layer_url = resolve_layer_url(src, conn=conn)
                 src_info["layerUrl"] = layer_url
                 lmeta: Dict[str, Any] = {}
                 if layer_url:
                     lmeta = layer_last_edit(layer_url)
                     src_info["upstreamLayer"] = lmeta
                     sup = find_superseding_layers(layer_url, lmeta.get("last_edit_ms"))
+                    if not lmeta.get("ok") or sup:
+                        try:
+                            from api.upstream_discovery import diagnose_and_heal_upstream
+
+                            heal = diagnose_and_heal_upstream(
+                                conn,
+                                {
+                                    "source_key": spec.get("probe") or src,
+                                    "jurisdiction": spec.get("jurisdiction") or jurisdiction,
+                                    "label": spec.get("label") or src,
+                                    "kind": "arcgis",
+                                    "url": layer_url,
+                                    "expected_fields": [f for f in (spec.get("id_field"), spec.get("owner_field")) if f],
+                                },
+                                auto_apply=not dry_run,
+                            )
+                            src_info["selfHealingDiagnosis"] = {
+                                "failure_class": heal.get("failure_class"),
+                                "diagnosis": heal.get("diagnosis"),
+                                "auto_healed": heal.get("auto_healed", False),
+                                "healed_url": heal.get("healed_url"),
+                                "top_candidate": (heal.get("candidates") or [None])[0],
+                            }
+                            if heal.get("auto_healed") and heal.get("healed_url"):
+                                layer_url = heal["healed_url"]
+                                src_info["layerUrl"] = layer_url
+                                lmeta = layer_last_edit(layer_url)
+                                src_info["upstreamLayer"] = lmeta
+                                sup = []
+                        except Exception as exc:
+                            logger.warning("self-healing diagnosis failed for %s: %s", src, exc)
                     if sup:
                         src_info["supersedingLayers"] = sup
                         superseded_any.extend(sup)
                 elif spec.get("socrata_meta_url"):
-                    lmeta = socrata_last_edit(spec["socrata_meta_url"])
+                    from api.upstream_discovery import resolve_effective_url
+
+                    soc_url = resolve_effective_url(conn, src, spec["socrata_meta_url"])
+                    lmeta = socrata_last_edit(soc_url)
                     src_info["upstreamLayer"] = lmeta
 
                 t_key = spec.get("group") or f"jur_{spec.get('jurisdiction', jurisdiction)}"
@@ -824,7 +870,7 @@ def audit_all_registered_upstreams(conn) -> Dict[str, Any]:
     for src, spec in sorted(SOURCE_UPSTREAMS.items()):
         jur = spec.get("jurisdiction", "")
         vint = loaded_source_vintage(conn, src, jur)
-        layer_url = resolve_layer_url(src)
+        layer_url = resolve_layer_url(src, conn=conn)
         lmeta: Dict[str, Any] = {}
         sup: List[Dict[str, Any]] = []
         if layer_url:

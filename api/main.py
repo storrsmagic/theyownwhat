@@ -19,6 +19,11 @@ from api.analytics_service import (
     get_unified_analytics,
     log_custom_event,
 )
+from api.completeness_sources import (
+    CT_SYSTEM_SOURCE_URLS,
+    resolve_ct_town_portal_url,
+    resolve_feed_public_sources,
+)
 from api.corporate_registry_manifest import (
     build_corporate_registry_summary,
     get_registry_policy,
@@ -41,9 +46,14 @@ from psycopg2.extras import RealDictCursor, execute_batch
 
 from fastapi import FastAPI, Depends, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse
+from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from api.ct_official_records import (
+    fetch_ct_official_tax_bill_pdf,
+    resolve_ct_official_records,
+)
 
 # Optional Gemini import (AI report). App still runs without it.
 try:
@@ -124,7 +134,7 @@ def _resolve_geo(client_ip: str) -> tuple:
 
 def _async_log_analytic(path: str, query_params: dict, headers: dict, client_ip: str):
     try:
-        if path.startswith("/api/static") or path.startswith("/api/analytics") or path.startswith("/analytics") or path in ("/api/health", "/api/system/status", "/favicon.ico"):
+        if path.startswith("/api/static") or path.startswith("/api/analytics") or path.startswith("/analytics") or path in ("/api/health", "/api/system/status", "/api/sitemap.xml", "/favicon.ico"):
             return
 
         user_agent = headers.get("user-agent", "")
@@ -319,6 +329,9 @@ app.include_router(reviewer_feedback_router)
 
 from api.maintainer_action_items import router as maintainer_action_items_router
 app.include_router(maintainer_action_items_router)
+
+from api.seo_routes import router as seo_router
+app.include_router(seo_router)
 
 @app.exception_handler(psycopg2.errors.QueryCanceled)
 @app.exception_handler(psycopg2.errors.LockNotAvailable)
@@ -537,6 +550,7 @@ def shape_property_row(p: dict, subsidies: List[dict] = None) -> dict:
         norm_addr = None
 
     lat, lon = sanitize_property_coordinates(p)
+    official_records = [] if _looks_like_ny_property(p) else resolve_ct_official_records(p)
 
     return {
         "id": p.get("id"),
@@ -562,6 +576,7 @@ def shape_property_row(p: dict, subsidies: List[dict] = None) -> dict:
         "open_code_enforcement_count": p.get("open_code_enforcement_count", p.get("violation_count", 0)),
         "last_code_enforcement_date": p.get("last_code_enforcement_date"),
         "eviction_count": p.get("eviction_count", 0),
+        "official_records": official_records,
         "details": p,  # keep full row for drill-down
     }
 
@@ -3780,6 +3795,45 @@ async def stream_load_network(req: Request, conn=Depends(get_db_connection)):
     return StreamingResponse(generate_network_data(), media_type="application/x-ndjson")
 
 
+@app.get("/api/properties/{property_id}/official-records")
+def get_property_official_records(property_id: int, conn=Depends(get_db_connection)):
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SELECT * FROM properties WHERE id = %s", (property_id,))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Property not found")
+    return {"property_id": property_id, "official_records": resolve_ct_official_records(dict(row))}
+
+
+@app.get("/api/properties/{property_id}/official-tax-bill")
+def get_property_official_tax_bill(property_id: int, download: bool = False, conn=Depends(get_db_connection)):
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute(
+            """
+            SELECT id, location, unit, property_city, owner, link, account_number, serial_number
+            FROM properties
+            WHERE id = %s
+            """,
+            (property_id,),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Property not found")
+
+    pdf_bytes, filename, fallback_url = fetch_ct_official_tax_bill_pdf(dict(row))
+    if pdf_bytes and filename:
+        disposition = "attachment" if download else "inline"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'{disposition}; filename="{filename}"',
+                "Cache-Control": "public, max-age=3600",
+            },
+        )
+    return RedirectResponse(url=fallback_url, status_code=302)
+
+
 # ------------------------------------------------------------
 # Batch properties (multi-owner)
 # ------------------------------------------------------------
@@ -5429,6 +5483,7 @@ def _calculate_completeness_matrix(conn):
                 or prov.get("message")
             )
             effective_status = ds.get("refresh_status") or "unknown"
+            corp_policy = None
             if is_corp_registry:
                 jur_code_hint = (details.get("jurisdiction_code") or "").strip().lower()
                 if not jur_code_hint and source_name.startswith("OC_US_"):
@@ -5447,6 +5502,7 @@ def _calculate_completeness_matrix(conn):
                             break
                 if jur_code_hint:
                     policy = get_registry_policy(jur_code_hint)
+                    corp_policy = policy
                     mode = policy["refresh_mode"]
                     details = dict(details)
                     details.setdefault("refresh_mode", mode)
@@ -5470,6 +5526,20 @@ def _calculate_completeness_matrix(conn):
                 msg = msg or "Analyze Boston FY2026 Property Assessment CAMA roll (untruncated owner names, dual-owner nominee realty trusts & CLT parcels fused into Massachusetts statewide)."
 
             src_list = details.get("sources") if isinstance(details.get("sources"), list) and details.get("sources") else prov.get("sources", [])
+            raw_source_url = (
+                details.get("source_url")
+                or details.get("url")
+                or details.get("source_dataset")
+                or details.get("sam_crosswalk_source")
+                or prov.get("source_url")
+            )
+            resolved_source_url, resolved_sources = resolve_feed_public_sources(
+                source_name,
+                raw_source_url=raw_source_url,
+                raw_sources=src_list,
+                statewide_prov=prov,
+                corp_policy=corp_policy,
+            )
 
             entry_payload = {
                 "source_name": ds.get("source_name"),
@@ -5477,7 +5547,7 @@ def _calculate_completeness_matrix(conn):
                 "status": effective_status,
                 "external_last_updated": ds.get("external_last_updated").isoformat() if ds.get("external_last_updated") else None,
                 "last_refreshed_at": ds.get("last_refreshed_at").isoformat() if ds.get("last_refreshed_at") else None,
-                "source_url": details.get("source_url") or details.get("url") or details.get("source_dataset") or details.get("sam_crosswalk_source") or prov.get("source_url"),
+                "source_url": resolved_source_url,
                 "source_records": source_recs,
                 "matched_records": matched_recs,
                 "matched_parcels": details.get("matched_parcels") or details.get("oc_matched_parcels") or matched_props,
@@ -5488,7 +5558,7 @@ def _calculate_completeness_matrix(conn):
                 "state_subsidies": details.get("nhpd_state_records"),
                 "match_methods": details.get("match_methods"),
                 "message": msg,
-                "sources": src_list,
+                "sources": resolved_sources,
                 "details": details
             }
             for city_key in matched_city_keys:
@@ -5499,16 +5569,6 @@ def _calculate_completeness_matrix(conn):
         for row in prop_rows:
             town_upper = row['town'].strip().upper()
             portal_url = None
-
-            # Determine Portal URL
-            if town_upper in MUNICIPAL_DATA_SOURCES:
-                cfg = MUNICIPAL_DATA_SOURCES[town_upper]
-                if cfg['type'] == 'PROPERTYRECORDCARDS':
-                     portal_url = f"https://www.propertyrecordcards.com/propertyresults.aspx?towncode={cfg['towncode']}"
-                elif cfg['type'] == 'MAPXPRESS':
-                     portal_url = f"https://{cfg['domain']}"
-                elif 'url' in cfg:
-                     portal_url = cfg['url']
 
             # Determine Source Date Display
             external_date = row['external_last_updated']
@@ -5535,7 +5595,7 @@ def _calculate_completeness_matrix(conn):
                 portal_url = "https://opendata.cityofnewyork.us/"
             elif town_upper == "DC":
                 state = "DC"
-                portal_url = "https://odn.dc.gov/"
+                portal_url = "https://opendata.dc.gov/"
             elif town_upper == "BALTIMORE":
                 state = "MD"
                 portal_url = "https://data.baltimorecity.gov/"
@@ -5544,7 +5604,7 @@ def _calculate_completeness_matrix(conn):
                 portal_url = "https://data.lacity.org/"
             elif town_upper == "PHILADELPHIA":
                 state = "PA"
-                portal_url = "https://openphilly.org/"
+                portal_url = "https://opendataphilly.org/"
             elif town_upper == "DETROIT":
                 state = "MI"
                 portal_url = "https://data.detroitmi.gov/"
@@ -5605,6 +5665,8 @@ def _calculate_completeness_matrix(conn):
             elif town_upper == "ATLANTA":
                 state = "GA"
                 portal_url = "https://gisdata.fultoncountyga.gov/"
+            else:
+                portal_url = resolve_ct_town_portal_url(town_upper, MUNICIPAL_DATA_SOURCES.get(town_upper))
 
             sources.append({
                 "municipality": row['town'],
@@ -5752,6 +5814,7 @@ def _calculate_completeness_matrix(conn):
         return {
             "sources": sources,
             "system_freshness": system_freshness,
+            "system_source_urls": dict(CT_SYSTEM_SOURCE_URLS),
             "corporate_registry_summary": corporate_registry_summary,
         }
 
@@ -5910,6 +5973,11 @@ def _build_jurisdiction_feature_matrix(payload: dict, by_key_rows: dict) -> list
         has_subsidies = ("NHPD" in feed_tokens) or ("SUBSID" in feed_tokens) or (k == "CT")
         has_tax_delinquency = "TAX_DELINQUENCY" in feed_tokens
 
+        portal_url = next(
+            (r.get("portal_url") for r in summary_rows if r.get("portal_url")),
+            CT_SYSTEM_SOURCE_URLS["ct_portal"] if k == "CT" else None,
+        )
+
         available_datasets.append({
             "key": k,
             "row_count": len(k_rows),
@@ -5917,6 +5985,7 @@ def _build_jurisdiction_feature_matrix(payload: dict, by_key_rows: dict) -> list
             "feed_count": len(all_feeds),
             "total_properties": total_props,
             "latest_refresh": latest_ts,
+            "portal_url": portal_url,
             "features": {
                 "parcels": total_props > 0,
                 "corporate_mode": corp_mode,
@@ -5940,6 +6009,10 @@ def _slice_completeness_payload(payload: dict, dataset: Optional[str], summary_o
         by_key_rows[_classify_completeness_dataset_key(row)].append(row)
 
     available_datasets = _build_jurisdiction_feature_matrix(payload, by_key_rows)
+    system_source_urls = (
+        (payload.get("system_source_urls") if isinstance(payload, dict) else None)
+        or dict(CT_SYSTEM_SOURCE_URLS)
+    )
 
     if summary_only:
         return {
@@ -5947,13 +6020,14 @@ def _slice_completeness_payload(payload: dict, dataset: Optional[str], summary_o
             "summary_only": True,
             "available_datasets": available_datasets,
             "system_freshness": payload.get("system_freshness") if isinstance(payload, dict) else {},
+            "system_source_urls": system_source_urls,
             "corporate_registry_summary": payload.get("corporate_registry_summary") if isinstance(payload, dict) else None,
         }
 
     if not dataset or dataset.upper() == "ALL":
         if isinstance(payload, dict):
-            return {**payload, "available_datasets": available_datasets}
-        return {"sources": sources, "available_datasets": available_datasets}
+            return {**payload, "available_datasets": available_datasets, "system_source_urls": system_source_urls}
+        return {"sources": sources, "available_datasets": available_datasets, "system_source_urls": system_source_urls}
 
     target = dataset.upper().strip()
     alias_map = {
@@ -5972,6 +6046,7 @@ def _slice_completeness_payload(payload: dict, dataset: Optional[str], summary_o
         "dataset": target,
         "available_datasets": available_datasets,
         "system_freshness": payload.get("system_freshness") if isinstance(payload, dict) else {},
+        "system_source_urls": system_source_urls,
         "corporate_registry_summary": payload.get("corporate_registry_summary") if isinstance(payload, dict) else None,
     }
 

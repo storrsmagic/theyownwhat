@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { formatDisplayName } from '../utils/formatName';
 import AlgorithmicEstimateBanner from './AlgorithmicEstimateBanner';
+import { getDatasetPath } from '../seo/routes';
 
 const SPONSOR_URL = 'https://github.com/sponsors/sk123';
 
@@ -377,9 +378,9 @@ export default function DatasetLanding({
       <div className="mx-auto w-full max-w-5xl xl:max-w-[1160px] px-4 sm:px-6 pt-3.5 sm:pt-7 pb-24 md:pb-8 flex flex-col gap-3.5 sm:gap-5">
         {/* Clean Header with Optional Understated Overall Totals */}
         <header className="mx-auto w-full max-w-3xl text-center">
-          <h2 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900 [text-wrap:balance]">
+          <h1 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900 [text-wrap:balance]">
             Who really owns our neighborhoods?
-          </h2>
+          </h1>
           <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
             Explore public property records and corporate ownership networks
             {overallTotals.properties ? (
@@ -494,9 +495,9 @@ export default function DatasetLanding({
                     <Search className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Path 1 &middot; Search</span>
                   </div>
-                  <h3 className={`font-black tracking-tight text-slate-900 ${isSearchSpotlight ? 'mt-2 text-base sm:text-lg' : 'mt-3 text-lg sm:text-xl'}`}>
+                  <h2 className={`font-black tracking-tight text-slate-900 ${isSearchSpotlight ? 'mt-2 text-base sm:text-lg' : 'mt-3 text-lg sm:text-xl'}`}>
                     Search an address, landlord, or LLC
-                  </h3>
+                  </h2>
                   {!isSearchSpotlight && (
                     <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
                       Type a street address, management company, officer name, or shell LLC to jump directly to matching records.
@@ -789,9 +790,9 @@ export default function DatasetLanding({
                   <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Path 2 &middot; Select a Network</span>
                 </div>
-                <h3 className="mt-3 text-lg sm:text-xl font-black tracking-tight text-slate-900">
+                <h2 className="mt-3 text-lg sm:text-xl font-black tracking-tight text-slate-900">
                   Pick a place to browse ownership networks
-                </h3>
+                </h2>
                 <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
                   Jump straight into any jurisdiction&rsquo;s directory of notable ownership networks, operating companies, and portfolios.
                 </p>
@@ -805,9 +806,14 @@ export default function DatasetLanding({
             >
               {baseDatasets.map((ds) => (
                 <li key={ds.key} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(ds.key)}
+                  <a
+                    href={getDatasetPath(ds.key)}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        onSelect(ds.key);
+                      }
+                    }}
                     className="w-full min-h-[44px] flex items-center justify-between gap-1.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-indigo-50/70 hover:border-indigo-400 px-2.5 py-2 text-left transition-all cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                   >
                     <span className="min-w-0">
@@ -822,7 +828,7 @@ export default function DatasetLanding({
                       className="w-3.5 h-3.5 shrink-0 text-slate-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all"
                       aria-hidden="true"
                     />
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
@@ -830,14 +836,19 @@ export default function DatasetLanding({
             {lastDatasetObj && (
               <footer className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-500">Continue where you left off:</span>
-                <button
-                  type="button"
-                  onClick={() => onSelect(lastDatasetObj.key)}
+                <a
+                  href={getDatasetPath(lastDatasetObj.key)}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      onSelect(lastDatasetObj.key);
+                    }
+                  }}
                   className="min-h-[32px] inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1 font-bold text-indigo-700 transition-colors cursor-pointer"
                 >
                   <span>Open {lastDatasetObj.title} networks</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                </a>
               </footer>
             )}
           </article>
@@ -855,9 +866,9 @@ export default function DatasetLanding({
                   <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200/80 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-700">
                     Path 3 &middot; Enforcement Rankings
                   </span>
-                  <h3 className="text-sm sm:text-base font-black tracking-tight text-slate-900">
+                  <h2 className="text-sm sm:text-base font-black tracking-tight text-slate-900">
                     Owner Rap Sheets
-                  </h3>
+                  </h2>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-600 leading-snug">
                   Compare landlords and ownership networks by housing code cases, eviction filings, and subsidy records.

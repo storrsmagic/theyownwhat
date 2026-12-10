@@ -14,7 +14,15 @@ import { Sparkles, Loader2, Search, ArrowRight, ArrowUp, ArrowDown, Building2, T
 import DatasetLanding from './components/DatasetLanding';
 import AlgorithmicEstimateBanner from './components/AlgorithmicEstimateBanner';
 import { MobileBelowFoldCue, NotablePortfoliosSkeleton } from './components/NotablePortfoliosCue';
-import { stripReviewPrefix } from './context/ReviewerModeContext';
+import { stripReviewPrefix, useReviewerMode } from './context/ReviewerModeContext';
+import {
+  DATASET_PATHS,
+  PATH_DATASETS,
+  SEO_BY_DATASET_KEY,
+  SITE_ORIGIN,
+  buildJsonLdForRoute,
+  getKeywordsForRoute,
+} from './seo/routes';
 import { getCtPropertyUnitCount, getJurisdictionConfig, isPropertyInActiveJurisdiction } from './utils/jurisdiction';
 const NetworkView = React.lazy(() => import('./components/NetworkView'));
 const ToolboxDashboard = React.lazy(() => import('./components/ToolboxDashboard'));
@@ -57,189 +65,8 @@ const CITY_EXPLORER_STATES = new Set([
   'CO', 'VT', 'WI', 'NC', 'AR', 'VA', 'ATLANTA',
 ]);
 const DATASET_STORAGE_KEY = 'theyownwhat.dataset';
-const DATASET_PATHS = {
-  CT: '/ct',
-  NY: '/ny',
-  NYS: '/ny',
-  DC: '/dc',
-  BALTIMORE: '/baltimore',
-  DETROIT: '/detroit',
-  PHILADELPHIA: '/philadelphia',
-  CHICAGO: '/il',
-  IL: '/il',
-  MIAMI: '/fl',
-  FL: '/fl',
-  MINNEAPOLIS: '/mn',
-  MN: '/mn',
-  NJ: '/nj',
-  MA: '/ma',
-  BOSTON: '/ma',
-  CA: '/ca',
-  MT: '/mt',
-  OH: '/oh',
-  CO: '/co',
-  VT: '/vt',
-  WI: '/wi',
-  NC: '/nc',
-  AR: '/ar',
-  VA: '/va',
-  ATLANTA: '/atlanta',
-};
-const PATH_DATASETS = {
-  ...Object.fromEntries(Object.entries(DATASET_PATHS).map(([state, path]) => [path, state])),
-  '/ma': 'MA',
-  '/boston': 'MA',
-  '/fl': 'FL',
-  '/miami': 'FL',
-  '/ny': 'NY',
-  '/nyc': 'NY',
-  '/il': 'IL',
-  '/chicago': 'IL',
-  '/mn': 'MN',
-  '/minneapolis': 'MN',
-  '/ca': 'CA',
-  '/mt': 'MT',
-  '/oh': 'OH',
-  '/atlanta': 'ATLANTA',
-};
 
-const SEO_BY_DATASET = {
-  LANDING: {
-    title: 'they own WHAT?? | Property Owner & Network Explorer',
-    description: 'Choose a source-backed property ownership dataset to explore owner networks, property portfolios, code records, subsidies, and public corporate links.',
-    path: '/',
-  },
-  CT: {
-    title: 'they own WHAT?? | Connecticut Property Owner Explorer',
-    description: 'Explore Connecticut property owner networks, municipal property records, code records, subsidies, and public ownership links from source-loaded public data.',
-    path: '/ct',
-  },
-  NY: {
-    title: 'they own WHAT?? | New York Statewide & NYC Property Owner Explorer',
-    description: 'Explore unified New York City (HPD, PLUTO, Class C code violations & Marshal evictions) and New York State county tax parcels, corporate links, and NHPD subsidies.',
-    path: '/ny',
-  },
-  DC: {
-    title: 'they own WHAT?? | Washington, D.C. Property Owner Explorer',
-    description: 'Explore Washington, D.C. property assessment records and owner networks from source-loaded public data.',
-    path: '/dc',
-  },
-  BALTIMORE: {
-    title: 'they own WHAT?? | Baltimore Property Owner Explorer',
-    description: 'Explore Baltimore property ownership records, housing/code layers, and source-backed public property data.',
-    path: '/baltimore',
-  },
-  BOSTON: {
-    title: 'they own WHAT?? | Massachusetts (incl. Boston) Property Owner Explorer',
-    description: 'Explore Massachusetts & Boston property assessment records, owner networks, nominee realty trust links, and Boston ISD code violations.',
-    path: '/ma',
-  },
-  DETROIT: {
-    title: 'they own WHAT?? | Detroit Property Owner Explorer',
-    description: 'Explore Detroit property records, ownership networks, and municipal assessment database.',
-    path: '/detroit',
-  },
-  PHILADELPHIA: {
-    title: 'they own WHAT?? | Philadelphia Property Owner Explorer',
-    description: 'Explore Philadelphia OPA assessments, L&I active rental licenses, code violations, PA DOS corporate Governor filings, and NHPD subsidies.',
-    path: '/philadelphia',
-  },
-  CHICAGO: {
-    title: 'they own WHAT?? | Illinois & Chicagoland Property Owner Explorer',
-    description: 'Explore Illinois property records across Chicago, suburban Cook County, DuPage County, Chicago building violations, and corporate networks.',
-    path: '/il',
-  },
-  IL: {
-    title: 'they own WHAT?? | Illinois Statewide Property Owner Explorer',
-    description: 'Explore Illinois property parcels across Chicago, all 130+ Cook County suburbs, DuPage GIS, Chicago building violations, corporate filings, and NHPD subsidies.',
-    path: '/il',
-  },
-  MIAMI: {
-    title: 'they own WHAT?? | Florida & Miami-Dade Property Owner Explorer',
-    description: 'Explore unified Florida & Miami-Dade property records across all 67 counties, Sunbiz corporate principals, DBPR apartment licenses, and code enforcement.',
-    path: '/fl',
-  },
-  MINNEAPOLIS: {
-    title: 'they own WHAT?? | Minnesota & Twin Cities Property Owner Explorer',
-    description: 'Explore unified Minnesota property records across Hennepin, Ramsey, Dakota, Anoka & Olmsted (Rochester) Counties, Minneapolis active rental licenses, code cases, and corporate filings.',
-    path: '/mn',
-  },
-  MN: {
-    title: 'they own WHAT?? | Minnesota Property Owner Explorer',
-    description: 'Explore unified Minnesota property records across Hennepin, Ramsey, Dakota, Anoka & Olmsted (Rochester) Counties, Minneapolis active rental licenses, code cases, and corporate filings.',
-    path: '/mn',
-  },
-  NJ: {
-    title: 'they own WHAT?? | New Jersey BHI Property Owner Explorer',
-    description: 'Explore New Jersey DCA BHI active-building registration records and conservative owner networks from public source-loaded data.',
-    path: '/nj',
-  },
-  NYS: {
-    title: 'they own WHAT?? | New York Statewide & NYC Property Owner Explorer',
-    description: 'Explore unified New York City and New York State county tax parcels linked to HPD registrations, NY DOS corporate filings, code cases, evictions, and NHPD.',
-    path: '/ny',
-  },
-  MA: {
-    title: 'they own WHAT?? | Massachusetts Statewide Property Owner Explorer',
-    description: 'Explore Massachusetts MassGIS Level 3 municipal tax parcels across all 351 cities and towns, unified with Boston Assessing, ISD code cases, owner networks, and NHPD subsidies.',
-    path: '/ma',
-  },
-  FL: {
-    title: 'they own WHAT?? | Florida Statewide Property Owner Explorer',
-    description: 'Explore unified Florida property parcels across all 67 counties (including Miami-Dade & Hillsborough CAMA), Sunbiz principals, DBPR Ch. 509 licenses, code enforcement, and NHPD.',
-    path: '/fl',
-  },
-  CA: {
-    title: 'they own WHAT?? | LA & San Francisco Registered-Lessor Explorer (Partial)',
-    description: 'Partial California coverage (LA & SF only): business-tax registered real-estate lessors, eviction notices, code enforcement, NHPD subsidies, and CA SOS LLC/corporate officer filings.',
-    path: '/ca',
-  },
-  MT: {
-    title: 'they own WHAT?? | Montana Statewide Property Owner Explorer',
-    description: 'Explore Montana MSDI / DOR ORION Cadastral improved property parcels across all 56 counties linked to corporate officer filings and NHPD subsidies.',
-    path: '/mt',
-  },
-  OH: {
-    title: 'they own WHAT?? | Ohio Property Owner Explorer',
-    description: 'Explore 1.87M Ohio County Auditor improved CAMA property parcels across Columbus (Franklin), Cleveland (Cuyahoga), Cincinnati (Hamilton), Akron (Summit), Toledo (Lucas), Canton (Stark), Lake & Delaware, recent transfers, corporate filings, and HUD/USDA/NHPD subsidies.',
-    path: '/oh',
-  },
-  CO: {
-    title: 'they own WHAT?? | Colorado Statewide Property Owner Explorer',
-    description: 'Explore Colorado public property parcels linked to Colorado Secretary of State filings, Denver active rental licenses, and NHPD subsidies.',
-    path: '/co',
-  },
-  NC: {
-    title: 'they own WHAT?? | North Carolina Statewide Property Owner Explorer',
-    description: 'Explore North Carolina NC OneMap property parcels across all 100 counties, property ownership networks, and NHPD subsidies.',
-    path: '/nc',
-  },
-  WI: {
-    title: 'they own WHAT?? | Wisconsin Statewide Property Owner Explorer',
-    description: 'Explore Wisconsin statewide residential and multifamily property parcels, owner networks, and NHPD subsidies.',
-    path: '/wi',
-  },
-  VT: {
-    title: 'they own WHAT?? | Vermont Statewide Property Owner Explorer',
-    description: 'Explore Vermont VCGI standardized Grand List property parcels, property ownership networks, and NHPD subsidies.',
-    path: '/vt',
-  },
-  AR: {
-    title: 'they own WHAT?? | Arkansas Statewide Property Owner Explorer',
-    description: 'Explore Arkansas GIS Office property parcels across all 75 counties linked to corporate officer filings and NHPD subsidies.',
-    path: '/ar',
-  },
-  VA: {
-    title: 'they own WHAT?? | Virginia Statewide Property Owner Explorer',
-    description: 'Explore Virginia VGIN & county CAMA property parcels linked to Virginia SCC corporate officer filings, recent sales, and NHPD subsidies.',
-    path: '/va',
-  },
-  ATLANTA: {
-    title: 'they own WHAT?? | Metro Atlanta Property Owner Explorer (Preview)',
-    description: 'Explore 6-county Metro Atlanta property parcels across Fulton, Gwinnett, Cobb, DeKalb, Clayton & Fayette Counties linked to Georgia SOS corporate filings, HUD/USDA/REAC subsidies, DeKalb/Clayton code cases, and ARC eviction hotspots.',
-    path: '/atlanta',
-  },
-};
+const DEFAULT_ROBOTS_CONTENT = 'index, follow, max-image-preview:large, max-snippet:-1';
 
 function datasetFromPath(pathname = window.location.pathname) {
   const normalized = stripReviewPrefix(pathname).replace(/\/+$/, '') || '/';
@@ -269,17 +96,37 @@ function setMetaAttribute(selector, attribute, value) {
   if (element && value) element.setAttribute(attribute, value);
 }
 
-function updatePageSeo(config) {
-  const seo = config || SEO_BY_DATASET.LANDING;
-  const canonicalUrl = `https://theyownwhat.net${seo.path}`;
-  document.title = seo.title;
-  setMetaAttribute('meta[name="description"]', 'content', seo.description);
-  setMetaAttribute('meta[property="og:title"]', 'content', seo.title);
-  setMetaAttribute('meta[property="og:description"]', 'content', seo.description);
+function updatePageSeo(config, options = {}) {
+  const baseSeo = config || SEO_BY_DATASET_KEY.LANDING;
+  const canonicalUrl = `${SITE_ORIGIN}${baseSeo.path}`;
+  const title = options.title || baseSeo.title;
+  const description = options.description || baseSeo.description;
+  const keywords = options.keywords || getKeywordsForRoute(baseSeo).join(', ');
+  const ogImageAlt = baseSeo.ogImageAlt || title;
+
+  document.title = title;
+  setMetaAttribute('meta[name="description"]', 'content', description);
+  setMetaAttribute('meta[name="keywords"]', 'content', keywords);
+  setMetaAttribute('meta[property="og:title"]', 'content', title);
+  setMetaAttribute('meta[property="og:description"]', 'content', description);
   setMetaAttribute('meta[property="og:url"]', 'content', canonicalUrl);
-  setMetaAttribute('meta[name="twitter:title"]', 'content', seo.title);
-  setMetaAttribute('meta[name="twitter:description"]', 'content', seo.description);
+  setMetaAttribute('meta[property="og:image:alt"]', 'content', ogImageAlt);
+  setMetaAttribute('meta[name="twitter:title"]', 'content', title);
+  setMetaAttribute('meta[name="twitter:description"]', 'content', description);
+  setMetaAttribute('meta[name="twitter:image:alt"]', 'content', ogImageAlt);
   setMetaAttribute('link[rel="canonical"]', 'href', canonicalUrl);
+
+  const jsonLdScript = document.getElementById('seo-jsonld');
+  if (jsonLdScript) {
+    jsonLdScript.textContent = JSON.stringify(buildJsonLdForRoute(baseSeo));
+  }
+
+  if (!options.isReviewerMode) {
+    const robotsMeta = document.querySelector('meta[name="robots"]');
+    if (robotsMeta) {
+      robotsMeta.setAttribute('content', options.noindex ? 'noindex, nofollow' : DEFAULT_ROBOTS_CONTENT);
+    }
+  }
 }
 
 function NetworkJumpBar({ propertyCount, businessCount, principalCount, activeTarget, onJump }) {
@@ -371,6 +218,7 @@ class DashboardErrorBoundary extends React.Component {
 
 // NOTE: This is a simplified App.jsx. In a real scenario we'd use React Router.
 function App() {
+  const { isReviewerMode } = useReviewerMode();
   const initialAnalytics = typeof window !== 'undefined' && (window.location.pathname.replace(/\/+$/, '') === '/analytics' || new URLSearchParams(window.location.search).has('analytics'));
   const initialUrlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const initialNetworkParam = (initialUrlParams.get('network') || '').trim();
@@ -991,8 +839,27 @@ function App() {
   }, [activeState, view, networkData?.networkName, networkData?.network_id, ctAutoOpenDossier]);
 
   React.useEffect(() => {
-    updatePageSeo(view === 'datasets' ? SEO_BY_DATASET.LANDING : SEO_BY_DATASET[activeState]);
-  }, [activeState, view]);
+    const baseSeo = view === 'datasets'
+      ? SEO_BY_DATASET_KEY.LANDING
+      : (SEO_BY_DATASET_KEY[activeState] || SEO_BY_DATASET_KEY.LANDING);
+    let titleOverride = null;
+    let noindex = false;
+    if (view === 'analytics') {
+      titleOverride = 'Local Analytics | they own WHAT??';
+      noindex = true;
+    } else if (view === 'hartford') {
+      titleOverride = 'Owner Rap Sheets — Enforcement & Eviction Rankings | they own WHAT??';
+    } else if (view === 'burst') {
+      titleOverride = 'Eviction Filing Surges | they own WHAT??';
+    } else if (view === 'dashboard' && activeState === 'CT' && networkData?.networkName) {
+      titleOverride = `${networkData.networkName} — Connecticut Ownership Network | they own WHAT??`;
+    }
+    updatePageSeo(baseSeo, {
+      title: titleOverride,
+      noindex,
+      isReviewerMode,
+    });
+  }, [activeState, view, networkData?.networkName, isReviewerMode]);
 
   const jurisdictionConfig = React.useMemo(() => getJurisdictionConfig(activeState), [activeState]);
 
@@ -1414,6 +1281,7 @@ function App() {
               <BackgroundGrid />
 
               <div className="mx-auto w-full max-w-[1720px] px-3 sm:px-5 pt-2.5 md:pt-3 pb-24 md:pb-14 relative z-10">
+                <h1 className="sr-only">Connecticut Property Owner &amp; Corporate Network Explorer</h1>
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}

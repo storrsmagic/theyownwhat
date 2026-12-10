@@ -380,9 +380,10 @@ def link_properties_to_entities(conn):
         try:
             cursor_name = f"prop_linker_{int(time.time())}"
             with read_conn.cursor(name=cursor_name, cursor_factory=RealDictCursor) as sc:
-                sc.execute("SELECT id, owner, co_owner FROM properties")
+                sc.execute("SELECT id, owner, co_owner, owner_norm FROM properties")
                 updates = []
                 linked_count = 0
+                norm_synced_count = 0
                 count = 0
 
                 # Fetch in chunks from the server-side cursor
@@ -474,34 +475,41 @@ def link_properties_to_entities(conn):
                                             if not pid:
                                                 pid = lookup_principal(canonicalize_person_name(reversed_name2), owner_mid)
 
-                        if bid or pid:
-                            updates.append((bid, pid, row['id']))
-                            linked_count += 1
+                        existing_onorm = (row.get('owner_norm') or '').strip()
+                        desired_onorm = None
+                        if onorm and (bid or looks_like_business_name(oname)):
+                            if onorm != existing_onorm:
+                                desired_onorm = onorm
+                                norm_synced_count += 1
+
+                        if bid or pid or desired_onorm:
+                            updates.append((bid, pid, desired_onorm, row['id']))
+                            if bid or pid:
+                                linked_count += 1
+
+                        _bulk_prop_update_sql = """
+                            UPDATE properties AS p
+                            SET business_id = CASE WHEN v.bid IS NOT NULL OR v.pid IS NOT NULL THEN v.bid ELSE p.business_id END,
+                                principal_id = CASE WHEN v.bid IS NOT NULL OR v.pid IS NOT NULL THEN v.pid ELSE p.principal_id END,
+                                owner_norm = COALESCE(v.owner_norm, p.owner_norm)
+                            FROM (VALUES %s) AS v(bid, pid, owner_norm, id)
+                            WHERE p.id = v.id
+                        """
 
                         if len(updates) >= 5000:
                             with conn.cursor() as up_cur: # Use the main connection for updates
-                                execute_values(up_cur, """
-                                    UPDATE properties AS p
-                                    SET business_id = v.bid, principal_id = v.pid
-                                    FROM (VALUES %s) AS v(bid, pid, id)
-                                    WHERE p.id = v.id
-                                """, updates)
+                                execute_values(up_cur, _bulk_prop_update_sql, updates)
                             conn.commit()
                             updates = []
 
                 if updates:
                     with conn.cursor() as up_cur:
-                        execute_values(up_cur, """
-                            UPDATE properties AS p
-                            SET business_id = v.bid, principal_id = v.pid
-                            FROM (VALUES %s) AS v(bid, pid, id)
-                            WHERE p.id = v.id
-                        """, updates)
+                        execute_values(up_cur, _bulk_prop_update_sql, updates)
                     conn.commit()
         finally:
             read_conn.close()
 
-    logger.info(f"  - Linked {linked_count:,} out of {count:,} properties.")
+    logger.info(f"  - Linked {linked_count:,} out of {count:,} properties (synced business owner_norm on {norm_synced_count:,} rows).")
 
 # --- Logic 2: Graph Building ---
 def build_graph(conn, skip_emails=False):

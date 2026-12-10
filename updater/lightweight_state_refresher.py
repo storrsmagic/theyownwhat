@@ -248,6 +248,12 @@ def refresh_all_jurisdiction_telemetry(conn, *, run_deltas: bool = True) -> Dict
     session = requests.Session()
     session.headers.update(HTTP_HEADERS)
     updated_sources: List[str] = []
+    try:
+        from api.upstream_discovery import install_runtime_url_rewriter
+
+        install_runtime_url_rewriter(conn)
+    except Exception:
+        pass
 
     if run_deltas:
         try:
@@ -294,6 +300,40 @@ def refresh_all_jurisdiction_telemetry(conn, *, run_deltas: bool = True) -> Dict
                     oc_matched = int((cur.fetchone() or {}).get("oc_cnt") or 0)
 
                 ext_date = _probe_upstream_date(session, spec["probe_kind"], spec["probe_url"])
+                healing_info = None
+                if ext_date is None and spec["probe_kind"] in ("arcgis", "socrata"):
+                    try:
+                        from api.upstream_discovery import diagnose_and_heal_upstream
+
+                        clean_probe = spec["probe_url"].split("?f=")[0]
+                        heal = diagnose_and_heal_upstream(
+                            conn,
+                            {
+                                "source_key": f"LIGHTWEIGHT_{ds_key}",
+                                "jurisdiction": ds_key,
+                                "label": f"{ds_key} Primary Jurisdiction Roll",
+                                "kind": spec["probe_kind"],
+                                "url": clean_probe,
+                            },
+                            auto_apply=True,
+                            session=session,
+                        )
+                        healing_info = {
+                            "failure_class": heal.get("failure_class"),
+                            "diagnosis": heal.get("diagnosis"),
+                            "auto_healed": heal.get("auto_healed", False),
+                            "healed_url": heal.get("healed_url"),
+                            "candidate_url": (heal.get("candidates") or [{}])[0].get("url") if heal.get("candidates") else None,
+                        }
+                        if heal.get("auto_healed") and heal.get("healed_url"):
+                            reprobe_url = (
+                                f"{heal['healed_url']}?f=json"
+                                if spec["probe_kind"] == "arcgis" and "?f=" not in heal["healed_url"]
+                                else heal["healed_url"]
+                            )
+                            ext_date = _probe_upstream_date(session, spec["probe_kind"], reprobe_url)
+                    except Exception as exc:
+                        log(f"  ⚠ [{ds_key}] Self-healing check warning: {exc}")
                 if ext_date and ext_date > dt.date.today() + dt.timedelta(days=2):
                     ext_date = None
 
@@ -325,6 +365,7 @@ def refresh_all_jurisdiction_telemetry(conn, *, run_deltas: bool = True) -> Dict
                     "last_checked_at": checked_iso,
                     "upstream_published_at": ext_date.isoformat() if ext_date else prev_details.get("upstream_published_at"),
                     "upstream_update_available": upstream_update_available,
+                    **({"upstream_diagnosis": healing_info} if healing_info else {}),
                     "message": spec["description"],
                 }
                 cur.execute(
@@ -357,6 +398,7 @@ def refresh_all_jurisdiction_telemetry(conn, *, run_deltas: bool = True) -> Dict
 def main() -> int:
     parser = argparse.ArgumentParser(description="Lightweight metadata & incremental-delta refresher for all jurisdictions")
     parser.add_argument("--no-deltas", action="store_true", help="Only probe upstream metadata & sync completeness status")
+    parser.add_argument("--no-guardian", action="store_true", help="Skip the autonomous upstream self-healing & dossier guardian pass")
     args = parser.parse_args()
 
     conn = psycopg2.connect(_resolve_db_url())
@@ -365,6 +407,22 @@ def main() -> int:
         log(f"=== Completed lightweight telemetry & freshness sync across {res['count']} active jurisdictions ===")
     finally:
         conn.close()
+
+    if not args.no_guardian:
+        try:
+            import subprocess
+
+            guardian_script = os.path.join(REPO_ROOT, "updater", "dossier_and_enrichment_guardian.py")
+            if os.path.exists(guardian_script):
+                log("Running Autonomous Upstream Self-Healing & Dossier Freshness Guardian...")
+                subprocess.run(
+                    [sys.executable, guardian_script, "--ct-portal-sample", "35", "--citation-sample", "20", "--max-dossier-refreshes", "12"],
+                    cwd=REPO_ROOT,
+                    check=False,
+                    timeout=1800,
+                )
+        except Exception as exc:
+            log(f"  ⚠ Guardian hook warning: {exc}")
     return 0
 
 
