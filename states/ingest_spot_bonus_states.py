@@ -35,6 +35,7 @@ if REPO_ROOT not in sys.path:
 
 from api.nationwide_schema import ensure_jurisdiction_partition, ensure_nationwide_parent_tables
 from api.oc_linker import demangle_assessor_owner
+from api.shared_utils import sanitize_jurisdiction_coordinates
 from api.populate_cities import (
     GENERIC_OWNER_NAMES,
     is_public_entity,
@@ -224,6 +225,9 @@ def unify_minneapolis_into_mn(conn) -> Dict[str, int]:
                 old_to_mn_bbl[apn] = new_bbl
                 mail = r.get("mailing_address") or ""
                 cl_mail = strip_benign_care_of_prefix(mail)
+                lat_val, lon_val = sanitize_jurisdiction_coordinates(
+                    r.get("latitude"), r.get("longitude"), "minneapolis"
+                )
                 inserts.append((
                     "mn",
                     new_bbl,
@@ -241,8 +245,8 @@ def unify_minneapolis_into_mn(conn) -> Dict[str, int]:
                     r.get("bld_class"),
                     source_int(r.get("units_res")),
                     source_int(r.get("units_res")),
-                    source_float(r.get("latitude")),
-                    source_float(r.get("longitude")),
+                    lat_val,
+                    lon_val,
                     bool(r.get("compliance_active", True)),
                     r.get("compliance_record_id"),
                     r.get("compliance_expiration"),

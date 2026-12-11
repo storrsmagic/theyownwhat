@@ -39,6 +39,7 @@ from api.shared_utils import (
     is_excluded_third_party_entity,
     looks_like_person_owner,
     normalize_business_name,
+    sanitize_jurisdiction_coordinates,
 )
 
 logger = logging.getLogger("city-api")
@@ -1708,9 +1709,20 @@ def city_top_networks(
             )
             if biz_count == 0 and row.get("display_name") and not looks_like_person_owner(row["display_name"]):
                 biz_count = 1
-        rep_human = prof.get("representative_human_name") or identity["primary_human_name"] or prof.get("parent_primary_executive")
+        prof_rep_human = prof.get("representative_human_name")
+        if prof_rep_human and not looks_like_person_owner(prof_rep_human):
+            prof_rep_human = None
+        rep_human = prof_rep_human or identity["primary_human_name"] or prof.get("parent_primary_executive")
         op_name = prof.get("operator_name")
         parent_brand = prof.get("parent_brand")
+        parsed_signals = _parse_jsonish(row.get("connection_signals"), {})
+        if isinstance(parsed_signals, dict):
+            parsed_signals = {
+                **parsed_signals,
+                "source_human_names": identity["source_human_names"],
+                "primary_human_name": identity["primary_human_name"],
+                "principal_status": identity["principal_status"],
+            }
         results.append({
             "type": f"{c}_network",
             "network_key": row["network_key"],
@@ -1725,7 +1737,7 @@ def city_top_networks(
             "tax_delinquent_buildings": _safe_int(row.get("tax_delinquent_buildings")),
             "tax_delinquent_amount": round(_safe_num(row.get("tax_delinquent_amount")), 2) if (_safe_num(row.get("tax_delinquent_amount")) or 0) > 0 else None,
             "borough_summary": row["borough_summary"],
-            "connection_signals": _parse_jsonish(row.get("connection_signals"), {}),
+            "connection_signals": parsed_signals,
             **identity,
             "parent_brand": parent_brand,
             "owner_typology": prof.get("owner_typology"),
@@ -3003,6 +3015,7 @@ def _format_property(r: dict, city: str | None = None) -> dict:
     oc_jur = r.get("oc_jurisdiction_code")
     oc_num = r.get("oc_company_number")
     raw_sale_price = _safe_num(r.get("last_sale_price"))
+    lat_val, lon_val = sanitize_jurisdiction_coordinates(r.get("latitude"), r.get("longitude"), city)
     return {
         "bbl":            r.get("bbl"),
         "city_dataset":   city,
@@ -3023,8 +3036,8 @@ def _format_property(r: dict, city: str | None = None) -> dict:
         "assessed_total": _safe_num(r.get("assessed_total")),
         "last_sale_date": str(r["last_sale_date"]) if r.get("last_sale_date") else None,
         "last_sale_price": raw_sale_price if (raw_sale_price is not None and raw_sale_price > 0) else None,
-        "latitude":       _safe_num(r.get("latitude")),
-        "longitude":      _safe_num(r.get("longitude")),
+        "latitude":       lat_val,
+        "longitude":      lon_val,
         "last_reg_date":  str(r["last_registration_date"]) if r.get("last_registration_date") else None,
         "reg_end_date":   str(r["registration_end_date"])  if r.get("registration_end_date")  else None,
         "registration_id": r.get("registration_id"),

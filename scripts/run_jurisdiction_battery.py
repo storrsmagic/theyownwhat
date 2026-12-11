@@ -485,6 +485,36 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                     "post": snapshot_jurisdiction_metrics(conn, code, api_city),
                     "log_tail": out[-300:],
                 })
+            else:
+                min_lat, max_lat, min_lon, max_lon = JURISDICTION_BOUNDS["MINNEAPOLIS"]
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM minneapolis_properties
+                        WHERE (latitude IS NOT NULL OR longitude IS NOT NULL)
+                          AND (
+                            latitude IS NULL OR longitude IS NULL
+                            OR latitude = 0 OR longitude = 0
+                            OR latitude < %s OR latitude > %s
+                            OR longitude < %s OR longitude > %s
+                          )
+                        """,
+                        (min_lat, max_lat, min_lon, max_lon),
+                    )
+                    bad_coords = int(cur.fetchone()[0] or 0)
+                if bad_coords > 0:
+                    from api.populate_cities import enrich_minneapolis_from_official_parcels_and_geocodes
+                    repair_stats = enrich_minneapolis_from_official_parcels_and_geocodes(
+                        conn, allow_geocoder=True, update_db=True
+                    )
+                    healed.append({
+                        "jurisdiction": code,
+                        "feed": "MINNEAPOLIS_COORDINATES",
+                        "success": True,
+                        "pre": {"bad_coords": bad_coords},
+                        "post": repair_stats,
+                    })
             cur_post = snapshot_jurisdiction_metrics(conn, code, api_city)
             if cur_post.get("total_violations", 0) == 0 or (status_map.get("MINNEAPOLIS_CODE_ENFORCEMENT") or {}).get("refresh_status") != "success":
                 ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "minneapolis"], db_url, timeout=900)

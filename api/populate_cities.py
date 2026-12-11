@@ -11,6 +11,7 @@ from api.linking_rules import (
     get_learned_third_party_principals,
 )
 from api.shared_utils import (
+    JURISDICTION_COORD_BOUNDS as CITY_COORD_BOUNDS,
     US_STATE_CODES,
     canonicalize_person_name,
     compose_address,
@@ -28,6 +29,7 @@ from api.shared_utils import (
     normalize_mailing_address,
     normalize_mailing_address_coarse,
     normalize_person_name,
+    sanitize_jurisdiction_coordinates as sanitize_city_coordinates,
     strip_benign_care_of_prefix,
 )
 
@@ -296,12 +298,14 @@ def source_int(value):
 def source_text(value):
     if value is None:
         return None
-    text = str(value).strip()
+    text = re.sub(r"[\x00-\x1f\x7f\xa0]+", " ", str(value))
+    text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return None
     if text.upper() in {"UNKNOWN", "UNKNOWN ADDRESS", "N/A", "NA", "NONE", "NULL"}:
         return None
     return text
+
 
 def is_care_of_line(value: str) -> bool:
     text = source_text(value)
@@ -1592,6 +1596,7 @@ def fetch_real_minneapolis_properties():
                 p.strip() for p in [attrs.get('applicantAddress1') or '', attrs.get('applicantAddress2') or ''] if p.strip()
             ) or None
 
+            lat_val, lon_val = sanitize_city_coordinates(attrs.get('latitude'), attrs.get('longitude'), 'minneapolis')
             properties.append({
                 'bbl': bbl,
                 'address': addr_raw,
@@ -1605,8 +1610,8 @@ def fetch_real_minneapolis_properties():
                 'year_built': None,
                 'land_use': source_text(attrs.get('category')) or None,
                 'bld_class': source_text(attrs.get('tier')) or None,
-                'latitude': source_float(attrs.get('latitude')),
-                'longitude': source_float(attrs.get('longitude')),
+                'latitude': lat_val,
+                'longitude': lon_val,
                 'email': email,
                 'compliance_active': (lic_status or '').upper() in {'ACTIVE', 'ISSUED', 'APPROVED'} or bool(lic),
                 'compliance_record_id': lic,
@@ -1633,6 +1638,264 @@ def fetch_real_minneapolis_properties():
             break
 
     return properties
+
+
+def enrich_minneapolis_from_official_parcels_and_geocodes(
+    conn,
+    properties: list[dict] | None = None,
+    *,
+    allow_geocoder: bool = True,
+    update_db: bool = False,
+) -> dict:
+    """Repair invalid/sentinel `(0, 0)` Minneapolis coordinates and backfill missing
+    official Hennepin County assessed values / year_built from `mn_properties`,
+    falling back to credible address geocoding only for missing/sentinel coordinates.
+    """
+    stats = {
+        "evaluated": 0,
+        "sanitized_bad_coords": 0,
+        "coords_from_hennepin": 0,
+        "coords_from_geocoder": 0,
+        "assessed_from_hennepin": 0,
+        "year_built_from_hennepin": 0,
+        "db_updated": 0,
+    }
+
+    if properties is None:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT bbl, address, zip_code, assessed_total, year_built, latitude, longitude
+                FROM minneapolis_properties
+                WHERE bbl IS NOT NULL
+                """
+            )
+            properties = [dict(r) for r in cur.fetchall()]
+
+    if not properties:
+        return stats
+
+    def _addr_match_key(addr: str | None, *, strip_unit_words: bool = False) -> str:
+        if not addr:
+            return ""
+        base = re.sub(r"\s*#.*$", "", str(addr).strip().upper())
+        if strip_unit_words:
+            base = re.sub(
+                r"\s+(?:UNIT|APT|APARTMENT|STE|SUITE|FL|FLOOR|BLDG|RM|ROOM)\s+[A-Z0-9-]+\s*$",
+                "",
+                base,
+            )
+        return re.sub(r"[^A-Z0-9]", "", base)
+
+    mn_by_apn: dict[str, tuple[float | None, float | None, float | None, int | None]] = {}
+    mn_by_addr: dict[str, tuple[float, float]] = {}
+    mn_by_addr_base: dict[str, tuple[float, float]] = {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass('public.mn_properties') IS NOT NULL")
+            if cur.fetchone()[0]:
+                cur.execute(
+                    """
+                    SELECT bbl, address, assessed_total, year_built, latitude, longitude
+                    FROM mn_properties
+                    WHERE bbl LIKE %s
+                      AND borough ILIKE %s
+                    """,
+                    ("MN-HEN-%", "MINNEAPOLIS%"),
+                )
+                for mn_bbl, mn_addr, mn_val, mn_yb, mn_lat, mn_lon in cur.fetchall():
+                    apn_raw = str(mn_bbl).replace("MN-HEN-", "").strip()
+                    lat_ok, lon_ok = sanitize_city_coordinates(mn_lat, mn_lon, "minneapolis")
+                    val_f = source_float(mn_val)
+                    yb_i = source_int(mn_yb)
+                    if apn_raw:
+                        rec = (
+                            lat_ok,
+                            lon_ok,
+                            val_f if (val_f is not None and val_f > 0) else None,
+                            yb_i if (yb_i is not None and yb_i > 0) else None,
+                        )
+                        mn_by_apn[apn_raw] = rec
+                        stripped = apn_raw.lstrip("0")
+                        if stripped:
+                            mn_by_apn.setdefault(stripped, rec)
+                    if lat_ok is not None and lon_ok is not None and mn_addr:
+                        ak = _addr_match_key(mn_addr)
+                        if ak:
+                            mn_by_addr.setdefault(ak, (lat_ok, lon_ok))
+                        ak_base = _addr_match_key(mn_addr, strip_unit_words=True)
+                        if ak_base:
+                            mn_by_addr_base.setdefault(ak_base, (lat_ok, lon_ok))
+    except Exception as exc:
+        conn.rollback()
+        print(f"  Note: Minneapolis <-> Hennepin parcel enrichment lookup skipped: {exc}")
+
+    need_geocode: list[dict] = []
+    updated_rows: list[tuple] = []
+    for p in properties:
+        stats["evaluated"] += 1
+        orig_lat = p.get("latitude")
+        orig_lon = p.get("longitude")
+        lat_ok, lon_ok = sanitize_city_coordinates(orig_lat, orig_lon, "minneapolis")
+        had_bad_coord = (orig_lat is not None or orig_lon is not None) and (lat_ok is None or lon_ok is None)
+        if had_bad_coord:
+            stats["sanitized_bad_coords"] += 1
+
+        apn = str(p.get("bbl") or "").strip()
+        apn_clean = apn.replace("-", "").lstrip("0")
+        hen = mn_by_apn.get(apn) or mn_by_apn.get(apn_clean)
+
+        new_assessed = p.get("assessed_total")
+        new_yb = p.get("year_built")
+        changed = had_bad_coord
+
+        if hen:
+            h_lat, h_lon, h_val, h_yb = hen
+            if (lat_ok is None or lon_ok is None) and h_lat is not None and h_lon is not None:
+                lat_ok, lon_ok = h_lat, h_lon
+                stats["coords_from_hennepin"] += 1
+                changed = True
+            if (new_assessed is None or float(new_assessed or 0) <= 0) and h_val is not None:
+                new_assessed = h_val
+                stats["assessed_from_hennepin"] += 1
+                changed = True
+            if (new_yb is None or int(new_yb or 0) <= 0) and h_yb is not None:
+                new_yb = h_yb
+                stats["year_built_from_hennepin"] += 1
+                changed = True
+
+        if lat_ok is None or lon_ok is None:
+            ak = _addr_match_key(p.get("address"))
+            ak_base = _addr_match_key(p.get("address"), strip_unit_words=True)
+            matched_coords = mn_by_addr.get(ak) or mn_by_addr_base.get(ak_base)
+            if matched_coords:
+                lat_ok, lon_ok = matched_coords
+                stats["coords_from_hennepin"] += 1
+                changed = True
+
+        p["latitude"] = lat_ok
+        p["longitude"] = lon_ok
+        p["assessed_total"] = new_assessed
+        p["year_built"] = new_yb
+
+        if lat_ok is None or lon_ok is None:
+            need_geocode.append(p)
+        elif changed and update_db:
+            updated_rows.append((apn, lat_ok, lon_ok, new_assessed, new_yb))
+
+    if allow_geocoder and need_geocode:
+        try:
+            from api.geocoding_utils import geocode_census, geocode_nominatim, is_geocode_match_credible
+
+            geocode_cache: dict[str, tuple[float | None, float | None]] = {}
+            for p in need_geocode:
+                street = re.sub(r"\s*#.*$", "", str(p.get("address") or "")).strip()
+                if not street:
+                    if update_db:
+                        updated_rows.append((str(p.get("bbl")), None, None, p.get("assessed_total"), p.get("year_built")))
+                    continue
+                query = f"{street}, MINNEAPOLIS, MN"
+                if query not in geocode_cache:
+                    g_lat, g_lon, g_norm = geocode_census(query)
+                    g_lat, g_lon = sanitize_city_coordinates(g_lat, g_lon, "minneapolis")
+                    if g_lat is None or not is_geocode_match_credible(query, g_norm):
+                        g_lat, g_lon = None, None
+                        n_lat, n_lon, n_norm = geocode_nominatim(query)
+                        n_lat, n_lon = sanitize_city_coordinates(n_lat, n_lon, "minneapolis")
+                        if n_lat is not None and is_geocode_match_credible(query, n_norm):
+                            g_lat, g_lon = n_lat, n_lon
+                    geocode_cache[query] = (g_lat, g_lon)
+                res_lat, res_lon = geocode_cache[query]
+                if res_lat is not None and res_lon is not None:
+                    p["latitude"] = res_lat
+                    p["longitude"] = res_lon
+                    stats["coords_from_geocoder"] += 1
+                if update_db:
+                    updated_rows.append((
+                        str(p.get("bbl")),
+                        p.get("latitude"),
+                        p.get("longitude"),
+                        p.get("assessed_total"),
+                        p.get("year_built"),
+                    ))
+        except Exception as geo_exc:
+            print(f"  Note: Minneapolis missing-coordinate geocoding fallback skipped: {geo_exc}")
+            if update_db:
+                seen_updated = {row[0] for row in updated_rows}
+                for p in need_geocode:
+                    bbl_key = str(p.get("bbl"))
+                    if bbl_key not in seen_updated:
+                        updated_rows.append((
+                            bbl_key,
+                            p.get("latitude"),
+                            p.get("longitude"),
+                            p.get("assessed_total"),
+                            p.get("year_built"),
+                        ))
+    elif update_db and need_geocode:
+        for p in need_geocode:
+            updated_rows.append((
+                str(p.get("bbl")),
+                None,
+                None,
+                p.get("assessed_total"),
+                p.get("year_built"),
+            ))
+
+    if update_db:
+        min_lat, max_lat, min_lon, max_lon = CITY_COORD_BOUNDS["minneapolis"]
+        with conn.cursor() as cur:
+            if updated_rows:
+                execute_values(
+                    cur,
+                    """
+                    UPDATE minneapolis_properties AS p
+                    SET latitude = v.lat,
+                        longitude = v.lon,
+                        assessed_total = COALESCE(v.assessed, p.assessed_total),
+                        year_built = COALESCE(v.yb, p.year_built)
+                    FROM (VALUES %s) AS v(bbl, lat, lon, assessed, yb)
+                    WHERE p.bbl = v.bbl
+                    """,
+                    updated_rows,
+                    page_size=2000,
+                )
+                stats["db_updated"] = len(updated_rows)
+            # Belt-and-suspenders scrub for any remaining out-of-bounds / sentinel coords
+            cur.execute(
+                """
+                UPDATE minneapolis_properties
+                SET latitude = NULL, longitude = NULL
+                WHERE (latitude IS NOT NULL OR longitude IS NOT NULL)
+                  AND (
+                    latitude IS NULL OR longitude IS NULL
+                    OR latitude = 0 OR longitude = 0
+                    OR latitude < %s OR latitude > %s
+                    OR longitude < %s OR longitude > %s
+                  )
+                """,
+                (min_lat, max_lat, min_lon, max_lon),
+            )
+            cur.execute(
+                """
+                UPDATE kv_cache
+                SET created_at = NOW() - INTERVAL '25 hours'
+                WHERE key IN ('completeness_matrix', 'city_stats:v2:minneapolis', 'city_stats:v1:minneapolis')
+                   OR key LIKE %s
+                """,
+                ("city_top_nets:%:minneapolis:%",),
+            )
+        conn.commit()
+
+    print(
+        f"  Minneapolis parcel/geocode repair: evaluated={stats['evaluated']:,}, "
+        f"bad_coords_cleared={stats['sanitized_bad_coords']:,}, "
+        f"hennepin_coords={stats['coords_from_hennepin']:,}, "
+        f"geocoded={stats['coords_from_geocoder']:,}, "
+        f"assessed_filled={stats['assessed_from_hennepin']:,}, "
+        f"year_built_filled={stats['year_built_from_hennepin']:,}."
+    )
+    return stats
 
 def run_union_find_clustering(properties, city, registrar_substrings: tuple = (), registered_agent_addrs=None):
     print(f"Running Union-Find ownership network builder for {city}...")
@@ -1666,7 +1929,12 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
             'icloud.com', 'comcast.net', 'msn.com', 'live.com', 'charter.net',
             'sbcglobal.net', 'att.net', 'verizon.net', 'cox.net', 'bellsouth.net',
             'me.com', 'mac.com', 'mail.com', 'yandex.com', 'protonmail.com', 'proton.me',
-            'centurylink.net', 'comcast.com', 'q.com', 'uslink.net', 'earthlink.net', 'juno.com'
+            'centurylink.net', 'comcast.com', 'q.com', 'uslink.net', 'earthlink.net', 'juno.com',
+            'ymail.com', 'rocketmail.com', 'frontiernet.net', 'netscape.net', 'cs.com',
+            'usfamily.net', 'usiwireless.com', 'qwestoffice.net', 'visi.com', 'bitstream.net',
+            'umn.edu', 'mplspha.org',
+            # Real-estate sales brokerages (brokerages are not owners)
+            'cbburnet.com', 'edinarealty.com', 'kw.com', 'drgmpls.com', 'colliers.com', 'lakesmn.com',
         }
         if domain in generic_domains:
             return True
@@ -1745,7 +2013,12 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
             if c_law:
                 law_tainted_coarse_addrs.add(c_law)
 
-        if is_public_entity(raw_owner) or is_public_entity(owner):
+        is_public_housing_staff = (
+            email.endswith("@mplspha.org")
+            or ("PUBLIC HOUSING AUTHORITY" in raw_mail.upper())
+            or ("MPLS PUBLIC HOUSING" in raw_mail.upper())
+        )
+        if is_public_entity(raw_owner) or is_public_entity(owner) or is_public_housing_staff:
             excluded_entity_parcels += 1
             if coarse_mail:
                 excluded_coarse_addr_counts[coarse_mail] = excluded_coarse_addr_counts.get(coarse_mail, 0) + 1
@@ -1836,9 +2109,13 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
             f"{len(contaminated_building_keys)} shared servicer/law/RA/condo mail hub(s) for {city}."
         )
 
-    # Inspect building unit-token diversity (CT parity: >=3 distinct #units -> suite-level only;
-    # <3 distinct #units -> building-level) and per-family primary building footprints.
+    # Inspect building unit-token diversity (CT parity: >=3 distinct #units -> suite-level only,
+    # plus 2-suite commercial buildings whose suites have disjoint owner families/surnames/emails)
+    # and per-family primary building footprints.
     building_distinct_units = {}
+    building_unit_families = {}
+    building_unit_surnames = {}
+    building_unit_emails = {}
     family_building_parcel_counts = {}
     usable_mail_records = []
 
@@ -1883,17 +2160,38 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
             utoks = p.get('_unit_tokens') or ()
             if utoks and not bkey.startswith("PO BOX "):
                 building_distinct_units.setdefault(bkey, set()).add(utoks)
+                if family:
+                    building_unit_families.setdefault(bkey, {}).setdefault(utoks, set()).add(family)
+                if is_person and canon_person:
+                    ptoks = canon_person.split()
+                    if ptoks:
+                        building_unit_surnames.setdefault(bkey, {}).setdefault(utoks, set()).add(ptoks[-1])
+                em_val = p.get('owner_email_norm') or ''
+                if em_val and not is_generic_email(em_val):
+                    building_unit_emails.setdefault(bkey, {}).setdefault(utoks, set()).add(em_val)
             if family:
                 fbc = family_building_parcel_counts.setdefault(family, {})
                 fbc[bkey] = fbc.get(bkey, 0) + 1
             usable_mail_records.append((bbl, bkey, utoks, family, is_person, canon_person))
 
     _high_box_unit_re = re.compile(r"^\d{4,6}[A-Z]?$")
-    multi_unit_buildings = {
-        bkey for bkey, units in building_distinct_units.items()
-        if len(units) >= MULTI_UNIT_BUILDING_MIN_DISTINCT_UNITS
-        or len({ut for ut_tup in units for ut in ut_tup if _high_box_unit_re.match(ut)}) >= 2
-    }
+    multi_unit_buildings = set()
+    for bkey, units in building_distinct_units.items():
+        if (
+            len(units) >= MULTI_UNIT_BUILDING_MIN_DISTINCT_UNITS
+            or len({ut for ut_tup in units for ut in ut_tup if _high_box_unit_re.match(ut)}) >= 2
+        ):
+            multi_unit_buildings.add(bkey)
+        elif len(units) == 2:
+            u0, u1 = tuple(units)
+            f0 = (building_unit_families.get(bkey) or {}).get(u0) or set()
+            f1 = (building_unit_families.get(bkey) or {}).get(u1) or set()
+            s0 = (building_unit_surnames.get(bkey) or {}).get(u0) or set()
+            s1 = (building_unit_surnames.get(bkey) or {}).get(u1) or set()
+            e0 = (building_unit_emails.get(bkey) or {}).get(u0) or set()
+            e1 = (building_unit_emails.get(bkey) or {}).get(u1) or set()
+            if f0 and f1 and not (f0 & f1) and not (s0 & s1) and not (e0 & e1):
+                multi_unit_buildings.add(bkey)
 
     # Determine each owner family's dominant mailing building so we can structurally detect
     # 3rd-party property-management / tax-billing / lockbox hubs where >=5 independent families
@@ -1923,6 +2221,11 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
 
     by_owner = {}
     by_email = {}
+    email_families = {}
+    email_persons = {}
+    email_bkeys = {}
+    domain_families = {}
+    domain_primary_hqs = {}
     for p in eligible_properties:
         bbl = p['bbl']
         okey = p.get('_owner_link_key')
@@ -1931,6 +2234,21 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
             by_owner.setdefault(okey, []).append(bbl)
         if email and not is_generic_email(email):
             by_email.setdefault(email, []).append(bbl)
+            fam = p.get('_family_key') or p.get('owner_name_norm') or ''
+            bkey = p.get('_building_key') or ''
+            if fam:
+                email_families.setdefault(email, set()).add(fam)
+            if p.get('_is_person') and p.get('_canon_person'):
+                email_persons.setdefault(email, set()).add(p['_canon_person'])
+            if bkey and bkey not in contaminated_building_keys:
+                ec = email_bkeys.setdefault(email, {})
+                ec[bkey] = ec.get(bkey, 0) + 1
+            dom = email.split('@', 1)[1] if '@' in email else ''
+            if dom and fam:
+                domain_families.setdefault(dom, set()).add(fam)
+                prim_b, _ = family_primary_bkey.get(fam, ('', 0))
+                if prim_b and prim_b not in contaminated_building_keys:
+                    domain_primary_hqs.setdefault(dom, set()).add(prim_b)
 
     by_addr_key = {}
     addr_key_to_bkey = {}
@@ -2041,10 +2359,55 @@ def run_union_find_clustering(properties, city, registrar_substrings: tuple = ()
         for other in bbls[1:]:
             union(first, other)
 
+    skipped_email_links = 0
     for email, bbls in by_email.items():
+        if len(bbls) < 2:
+            continue
+        persons_here = email_persons.get(email)
+        if persons_here and len(persons_here) >= 6:
+            surname_counts = {}
+            for pname in persons_here:
+                toks = pname.split()
+                if toks:
+                    sname = toks[-1]
+                    surname_counts[sname] = surname_counts.get(sname, 0) + 1
+            if len(surname_counts) >= 5 and (max(surname_counts.values()) / len(persons_here)) < 0.30:
+                skipped_email_links += 1
+                continue
+
+        fams = email_families.get(email) or set()
+        bkey_counts = email_bkeys.get(email) or {}
+        top_email_bkey = max(bkey_counts.items(), key=lambda kv: (kv[1], kv[0]))[0] if bkey_counts else ''
+        if len(fams) >= 4:
+            divergent_primaries = set()
+            divergent_fams = 0
+            for fam in fams:
+                prim_b, _ = family_primary_bkey.get(fam, ('', 0))
+                if prim_b and prim_b != top_email_bkey:
+                    divergent_fams += 1
+                    divergent_primaries.add(prim_b)
+            if divergent_fams >= 4 and len(divergent_primaries) >= 3:
+                skipped_email_links += 1
+                continue
+
+        dom = email.split('@', 1)[1] if '@' in email else ''
+        if dom and len(domain_families.get(dom) or ()) >= 8 and len(domain_primary_hqs.get(dom) or ()) >= 4:
+            # Domain spans >=8 owner families across >=4 distinct primary HQs (3rd-party manager/brokerage):
+            # never bridge disjoint owner families at distinct primary HQs via an email on that domain.
+            if len(fams) >= 2:
+                distinct_email_prim_hqs = {
+                    (family_primary_bkey.get(fam, ('', 0))[0] or '') for fam in fams
+                } - {''}
+                if len(distinct_email_prim_hqs) >= 2:
+                    skipped_email_links += 1
+                    continue
+
         first = bbls[0]
         for other in bbls[1:]:
             union(first, other)
+
+    if skipped_email_links:
+        print(f"  Skipped {skipped_email_links} divergent/3rd-party manager email link(s) for {city}.")
 
     pass1_groups = {}
     for p in eligible_properties:
@@ -2146,8 +2509,7 @@ def save_city_data(conn, city, network_groups, all_properties=None):
             return
         seen_property_bbls.add(bbl)
         borough = p.get('borough') or city.upper()
-        latitude = p.get('latitude')
-        longitude = p.get('longitude')
+        latitude, longitude = sanitize_city_coordinates(p.get('latitude'), p.get('longitude'), city)
 
         reg_id = source_text(p.get('registration_id'))
         if reg_id:
@@ -2479,6 +2841,11 @@ def populate_city(conn, city):
     # If live fetching failed or returned less than 1,000 properties, raise an error
     if len(properties) < 1000:
         raise ValueError(f"Failed to fetch sufficient real-world data for {city} (only found {len(properties)} properties)")
+
+    if city == "minneapolis":
+        enrich_minneapolis_from_official_parcels_and_geocodes(
+            conn, properties=properties, allow_geocoder=True, update_db=False
+        )
 
     registrar_substrings = load_registrar_address_substrings(conn)
     from api.oc_linker import load_oc_registered_agent_addresses

@@ -1,4 +1,5 @@
 # shared_utils.py
+import math
 import re
 from functools import lru_cache
 from typing import List, Optional, Sequence, Set
@@ -31,11 +32,15 @@ _VIG_TYPO_RE = re.compile(
 )
 _SPACED_LLLP_RE = re.compile(r"\bL\s+L\s+L\s+P\b")
 _SPACED_PLLC_RE = re.compile(r"\bP\s+L\s+L\s+C\b")
+_SPACED_PLC_RE = re.compile(r"\bP\s+L\s+C\b")
 _SPACED_LLC_RE = re.compile(r"\bL\s+L\s+C\b")
 _SPACED_LLP_RE = re.compile(r"\bL\s+L\s+P\b")
 _SPACED_LP_RE = re.compile(r"\bL\s+P\b")
+_SPACED_LC_RE = re.compile(r"\bL\s+C$")
 _SPACED_PC_RE = re.compile(r"\bP\s+C\b")
 _SPACED_INC_RE = re.compile(r"\bI\s+N\s+C\b")
+_COMMA_WORD_SEP_RE = re.compile(r",+")
+_DOT_WORD_SEP_RE = re.compile(r"(?<=[A-Z0-9])\.(?=[A-Z]{2,})")
 _LEAD_INITIALISM_RE = re.compile(r"^([A-Z])\s+([A-Z])\b(?=\s+[A-Z]{3,})")
 _STANDALONE_CO_RE = re.compile(r"(?<![A-Z0-9-])CO(?![A-Z0-9-])")
 _BIZ_ABBREV_MAP = {
@@ -109,6 +114,9 @@ def _apply_learned_biz_abbrevs(text: str) -> str:
 def clear_shared_utils_caches() -> None:
     """Clear LRU caches after learned linking rules are updated."""
     normalize_business_name.cache_clear()
+    looks_like_business_name.cache_clear()
+    looks_like_person_owner.cache_clear()
+    is_business_owned_parcel.cache_clear()
     _registrar_pattern.cache_clear()
     _LEARNED_BIZ_ABBREV_CACHE["version"] = -1
 _SAID_OWNER_PREFIX_RE = re.compile(r"^S\s*/\s*O\s+")
@@ -140,6 +148,10 @@ def normalize_business_name(name: str) -> str:
         normalized = normalized.replace("@", " AT ")
         normalized = _SLASH_RE.sub(" ", normalized)
 
+    if "," in normalized:
+        normalized = _COMMA_WORD_SEP_RE.sub(" ", normalized)
+    if "." in normalized:
+        normalized = _DOT_WORD_SEP_RE.sub(" ", normalized)
     normalized = _PUNCT_STRIP_RE.sub('', normalized)
     if '&' in normalized:
         normalized = normalized.replace('&', ' AND ')
@@ -153,9 +165,11 @@ def normalize_business_name(name: str) -> str:
 
     normalized = _SPACED_LLLP_RE.sub("LLLP", normalized)
     normalized = _SPACED_PLLC_RE.sub("PLLC", normalized)
+    normalized = _SPACED_PLC_RE.sub("PLC", normalized)
     normalized = _SPACED_LLC_RE.sub("LLC", normalized)
     normalized = _SPACED_LLP_RE.sub("LLP", normalized)
     normalized = _SPACED_LP_RE.sub("LP", normalized)
+    normalized = _SPACED_LC_RE.sub("LC", normalized)
     normalized = _SPACED_PC_RE.sub("PC", normalized)
     normalized = _SPACED_INC_RE.sub("INC", normalized)
     normalized = _LEAD_INITIALISM_RE.sub(r"\1\2", normalized)
@@ -254,27 +268,43 @@ def normalize_person_name(name: str) -> str:
 
 
 BUSINESS_ENTITY_TERMS = {
-    'APARTMENT', 'APARTMENTS', 'ASSOC', 'ASSOCIATES', 'ASSOCIATION',
-    'AUTHORITY', 'BANK', 'BOARD', 'BORROWER', 'BUILDERS', 'CDC', 'CENTER', 'CHURCH',
-    'CLUB', 'COM', 'COMMONS', 'COMMONWEALTH', 'COMMUNITY', 'CONDOMINIUM',
-    'CONDOMINIUMS', 'CONDO', 'CONDOS', 'COOPERATIVE', 'COUNCIL', 'COUNTY',
-    'CO', 'COMPANY', 'CORP', 'CORPORATION', 'DBA', 'DEPT', 'DEVEL', 'DEVELOP',
-    'DEVELOPMENT', 'DEVELP', 'DEVELPOMENT', 'DISTRIBUTORS',
-    'ENT', 'ENTERPRISE', 'ENTERPRISES', 'ESTATE', 'ESTATES', 'FOUNDATION',
-    'FUND', 'GARDENS', 'GOVERNMENT', 'GROUP', 'HDFC', 'HOLDCO', 'HOLDING',
-    'HOLDINGS', 'HOMES', 'HOSPITAL', 'HOUSING', 'INC', 'INCORPORATED',
-    'INVESTMENT', 'INVESTMENTS', 'LDHA', 'LDHALLC', 'LDHALP', 'LLC', 'LLLP',
-    'LLP', 'LOFTS', 'LP', 'LPS', 'LTD', 'MANAGEMENT', 'MANOR', 'MINISTRY',
-    'MUNICIPAL', 'MUSEUM', 'MUTUAL', 'OPCO', 'PARTNER', 'PARTNERS',
-    'PARTNERSHIP', 'PC', 'PLAZA', 'PLLC', 'PORTFOLIO', 'PRESERVATION',
-    'PROJECT', 'PROPCO', 'PROPERTIES', 'PROPERTY', 'REAL', 'REALTY',
-    'REDEVELOPMENT', 'RENEWAL', 'RESIDENTIAL', 'SCHOOL', 'SERVICES',
-    'SFR', 'SOCIETY', 'STATE', 'TA', 'TOWERS', 'TRUST', 'UNIVERSITY', 'VENTURES',
-    'VILLAGE',
+    'ACADEMY', 'ACQUISITI', 'ACQUISITION', 'ACQUISITIONS', 'AGENCY', 'AIRPORT',
+    'APARTMENT', 'APARTMENTS', 'ASSOC', 'ASSOCIATES', 'ASSOCIATION', 'AUTH',
+    'AUTHORITY', 'AUTO', 'BANK', 'BLDG', 'BOARD', 'BORROWER', 'BUILDERS',
+    'CAMPUS', 'CAPITAL', 'CDC', 'CENTER', 'CHURCH', 'CITY', 'CLINIC', 'CLUB',
+    'CO', 'COLLEGE', 'COM', 'COMMISS', 'COMMISSION', 'COMMONS', 'COMMONWEALTH',
+    'COMMUNITY', 'COMPANY', 'CONDO', 'CONDOMINIUM', 'CONDOMINIUMS', 'CONDOS',
+    'CONSERVATIO', 'CONSERVATION', 'CONSTRUCTION', 'CONSULTANT', 'CONSULTANTS',
+    'CONTRACTING', 'CONTRACTORS', 'CONVENIENCE', 'COOPERATIVE', 'CORP',
+    'CORPORATION', 'COUNCIL', 'COUNTY', 'CREDIT', 'DBA', 'DEALERSHIP', 'DEPT',
+    'DEVEL', 'DEVELOP', 'DEVELOPER', 'DEVELOPERS', 'DEVELOPMENT', 'DEVELP',
+    'DEVELPOMENT', 'DISTRIBUTION', 'DISTRIBUTORS', 'DPW', 'ELECTRIC', 'ENERGY',
+    'ENT', 'ENTERPRISE', 'ENTERPRISES', 'EQUITIES', 'EQUITY', 'ESTATE',
+    'ESTATES', 'FARM', 'FARMS', 'FINANCE', 'FINANCIAL', 'FOUNDATION', 'FSB',
+    'FUND', 'GARDENS', 'GAS', 'GOVERNMENT', 'GP', 'GROUP', 'HABITAT', 'HDFC',
+    'HEADQUARTERS', 'HEALTH', 'HEALTHCARE', 'HODINGS', 'HOLD', 'HOLDCO',
+    'HOLDING', 'HOLDINGS', 'HOMEBUYER', 'HOMEBUYERS', 'HOMEOWNERS', 'HOMES',
+    'HOSPITAL', 'HOSPITALITY', 'HOTEL', 'HOTELS', 'HOUSING', 'HSNG', 'INC',
+    'INCORPORATED', 'INDUSTRIAL', 'INDUSTRIES', 'INNOVATORS', 'INSTITUTE',
+    'INSURANCE', 'INVEST', 'INVESTMENT', 'INVESTMENTS', 'INVESTOR', 'INVESTORS',
+    'LC', 'LDHA', 'LDHALLC', 'LDHALP', 'LEASING', 'LIVESTOCK', 'LLC', 'LLLP',
+    'LLP', 'LOFTS', 'LP', 'LPS', 'LTD', 'MANAG', 'MANAGEME', 'MANAGEMENT',
+    'MANOR', 'MANSIONS', 'MANUF', 'MEDICAL', 'MINISTRIES', 'MINISTRY',
+    'MORTGAGE', 'MOTEL', 'MOTOR', 'MOTORS', 'MUNICIPAL', 'MUSEUM', 'MUTUAL',
+    'OFFICE', 'OPCO', 'PARTNER', 'PARTNERS', 'PARTNERSHIP', 'PARTS', 'PC',
+    'PLAZA', 'PLC', 'PLLC', 'PORTFOLIO', 'PRESERVATION', 'PROEPRTY',
+    'PROGRAMS', 'PROJECT', 'PROPCO', 'PROPERTIES', 'PROPERTY', 'RANCH', 'REAL',
+    'REALTY', 'REDEVELOPMENT', 'REHAB', 'REHABILITATION', 'REIT', 'RENEWAL',
+    'RENTAL', 'RENTALS', 'REPAIR', 'RESIDENTIAL', 'RESORCES', 'RESORTS',
+    'RESOURCES', 'RESTORATIONS', 'RETAIL', 'SALES', 'SAVINGS', 'SCHOOL',
+    'SECURITY', 'SERVICE', 'SERVICES', 'SFR', 'SOCIETY', 'STATE', 'STORAGE',
+    'SUITES', 'SUPPLIES', 'SUPPLY', 'TA', 'TITLE', 'TOWERS', 'TOWN',
+    'TRANSFER', 'TRANSIT', 'TRUST', 'UNIVERSITY', 'UTILITIES', 'VENTURES',
+    'VILLAGE', 'WAREHOUSE', 'WORKS',
 }
 
 _TRUNCATED_BUSINESS_TAIL_RE = re.compile(
-    r"\s+\b(?:LL|INCORP|INCOR|CORPO|LIMITE|LIMIT|COMPA|PARTNERSHI|PROPERTIE|ASSOCIAT|OWN)$"
+    r"\s+\b(?:LL|TRU|TRUS|INCORP|INCOR|CORPO|LIMITE|LIMIT|COMPA|PARTNERSHI|PROPERTIE|ASSOCIAT|OWN)$"
 )
 
 
@@ -292,14 +322,16 @@ def looks_like_business_name(name: str) -> bool:
 
 
 STRICT_CORPORATE_ENTITY_TERMS = frozenset({
-    'LLC', 'LLP', 'LLLP', 'LP', 'LPS', 'INC', 'INCORPORATED', 'CORP', 'CORPORATION',
-    'LTD', 'LIMITED', 'PC', 'PLLC', 'PA', 'COMPANY', 'CO',
+    'LLC', 'LC', 'LLP', 'LLLP', 'LP', 'LPS', 'INC', 'INCORPORATED', 'CORP', 'CORPORATION',
+    'LTD', 'LIMITED', 'PC', 'PLC', 'PLLC', 'PA', 'COMPANY', 'CO',
     'HOLDINGS', 'HOLDING', 'HOLDCO', 'OPCO', 'PROPCO',
     'PROPERTIES', 'PROPERTY', 'REALTY', 'REAL', 'ESTATES',
     'PARTNERS', 'PARTNERSHIP', 'ASSOCIATES', 'ASSOC',
-    'INVESTMENTS', 'INVESTMENT', 'MANAGEMENT', 'CAPITAL', 'EQUITIES', 'EQUITY',
+    'INVESTMENTS', 'INVESTMENT', 'INVESTORS', 'MANAGEMENT', 'CAPITAL', 'EQUITIES', 'EQUITY',
     'DEVELOPMENT', 'DEVELOPERS', 'BUILDERS', 'VENTURES', 'GROUP', 'ENTERPRISES', 'ENTERPRISE',
     'APARTMENTS', 'APARTMENT', 'RESIDENTIAL', 'PORTFOLIO', 'FUND', 'REIT', 'SFR',
+    'RENTAL', 'RENTALS', 'ACQUISITION', 'ACQUISITIONS', 'STORAGE', 'HOTEL', 'HOTELS',
+    'CONSTRUCTION', 'CONTRACTING', 'LEASING',
     'HDFC', 'LDHA', 'COOPERATIVE', 'CONDOMINIUM', 'CONDOMINIUMS', 'DBA',
 })
 
@@ -310,8 +342,8 @@ _PERSONAL_TRUST_OR_ESTATE_RE = re.compile(
 )
 
 _EXPLICIT_LEGAL_SUFFIX_RE = re.compile(
-    r"\b(?:L\.?L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
-    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?C\.?|H\.?D\.?F\.?C\.?|REIT)\b",
+    r"\b(?:L\.?L\.?C\.?|L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
+    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?L\.?C\.?|P\.?C\.?|H\.?D\.?F\.?C\.?|REIT)\b",
     re.IGNORECASE,
 )
 
@@ -369,6 +401,12 @@ NON_PERSON_COMPLEX_OR_PREPOSITION_TOKENS = {
 _TRADE_NAME_RAW_RE = re.compile(r"\b(?:T/A|D/B/A|A/K/A|F/K/A)\b")
 _DIRECTIONAL_SIDE_RE = re.compile(r"\b(?:EAST|WEST|NORTH|SOUTH)\s+SIDE\b")
 _PERSON_ALPHA_TOKEN_RE = re.compile(r"[A-Z][A-Z-]*")
+_SURNAME_LC_INITIALS_RE = re.compile(r"^[A-Z][A-Z'-]+,\s*L\.?\s*C\.?$")
+_RAW_DOTTED_LEGAL_SUFFIX_RE = re.compile(
+    r"(?:^|[\s,])(?:L\.L\.C\.+|L\.L\.P\.+|L\.L\.L\.P\.+|L\.P\.+|P\.L\.L\.C\.+|P\.L\.C\.+|P\.C\.+|P\.A\.+|N\.A\.+|F\.S\.B\.+|L\.D\.H\.A\.+)(?:\s|$|,)"
+)
+_GLUED_LEGAL_SUFFIX_RE = re.compile(r"^[A-Z]{4,}(?:LLC|LLP|LLLP|PLLC)$")
+_LAW_ENTITY_RE = re.compile(r"\bLAW\s+(?:P\s*\.?\s*A\.?|OFFICE|OFFICES|FIRM|GROUP)\b")
 
 
 @lru_cache(maxsize=65536)
@@ -376,13 +414,21 @@ def looks_like_person_owner(name: str) -> bool:
     """Conservatively identify a human directly named in an ownership source."""
     if not name:
         return False
-    raw_up = str(name).upper()
+    raw_up = str(name).upper().strip()
+    if not raw_up:
+        return False
     if '@' in raw_up or ('/' in raw_up and _TRADE_NAME_RAW_RE.search(raw_up)):
+        return False
+    if _SURNAME_LC_INITIALS_RE.fullmatch(raw_up):
+        return True
+    if _RAW_DOTTED_LEGAL_SUFFIX_RE.search(raw_up) or _LAW_ENTITY_RE.search(raw_up):
         return False
     cleaned = normalize_business_name(name)
     if not cleaned or any(char.isdigit() for char in cleaned):
         return False
     if _DIRECTIONAL_SIDE_RE.search(cleaned):
+        return False
+    if len(cleaned) >= 18 and _TRUNCATED_BUSINESS_TAIL_RE.search(cleaned):
         return False
     parts = cleaned.split()
     organization_fragments = (
@@ -390,21 +436,28 @@ def looks_like_person_owner(name: str) -> bool:
         'HOUSING', 'CONDOMIN', 'COOPERAT', 'ASSOCIAT', 'FOUNDATION', 'BANK',
         'LIMITED', ' TOWER', 'CONVENT', 'BOSTON BAY', 'PORTFOLIO', 'INCORP',
         'LLLP', 'LDHALLC', 'LDHALP', ' SFR ', 'HEALTH SYSTEM', 'NEIGHBOR',
-        'HOPE BAY', 'RIVERWAY MOSAIC',
+        'HOPE BAY', 'RIVERWAY MOSAIC', 'CAR WASH',
     )
     if any(fragment in cleaned for fragment in organization_fragments):
         return False
-    if any(part in BUSINESS_ENTITY_TERMS or part in NON_PERSON_COMPLEX_OR_PREPOSITION_TOKENS for part in parts):
+    if any(
+        part in BUSINESS_ENTITY_TERMS
+        or part in NON_PERSON_COMPLEX_OR_PREPOSITION_TOKENS
+        or _GLUED_LEGAL_SUFFIX_RE.match(part)
+        for part in parts
+    ):
         return False
     core_parts = [part for part in parts if part not in PERSON_OWNER_ROLE_TERMS]
     if not 2 <= len(core_parts) <= 5:
+        return False
+    if len(set(core_parts)) == 1:
         return False
     return all(_PERSON_ALPHA_TOKEN_RE.fullmatch(part) for part in core_parts)
 
 
 _ENTITY_ALIAS_STRIP_RE = re.compile(
-    r"(?:,?\s+(?:L\.?L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
-    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?C\.?|CO\.?|COMPANY|"
+    r"(?:,?\s+(?:L\.?L\.?C\.?|L\.?C\.?|L\.?L\.?P\.?|L\.?L\.?L\.?P\.?|L\.?P\.?|INC\.?|INCORPORATED|"
+    r"CORP\.?|CORPORATION|LTD\.?|LIMITED|P\.?L\.?L\.?C\.?|P\.?L\.?C\.?|P\.?C\.?|CO\.?|COMPANY|"
     r"L\.?D\.?H\.?A\.?(?:\s+L\.?P\.?|\s+L\.?L\.?C\.?)?|DEVELOPMENT|DEV))+\s*$",
     re.IGNORECASE,
 )
@@ -1979,3 +2032,94 @@ def extract_corroborated_series_spv_key(raw_owner: str | None) -> str:
     explicit numbered/lettered corporate series designator."""
     stem, has_series, _ = extract_series_stem_info(raw_owner)
     return stem if (stem and has_series) else ""
+
+
+# Canonical Hartford / CT `code_enforcement` closed-status classification.
+# Shared across Rap Sheets (`/api/monitor`), Monitor City Stats, Network Profile,
+# Network Properties Stream, Insights Dashboard, AI Reports, and Investigative Dossiers
+# so open/closed counts never drift between surfaces.
+CODE_ENFORCEMENT_CLOSED_STATUS_SQL_REGEX = (
+    r"\y(closed|resolved|complied|abated|dismissed|void|complete|completed)\y"
+    r"|entered\s+in\s+error"
+)
+_CODE_ENFORCEMENT_CLOSED_STATUS_PY_RE = re.compile(
+    r"\b(?:closed|resolved|complied|abated|dismissed|void|complete|completed)\b"
+    r"|entered\s+in\s+error",
+    re.IGNORECASE,
+)
+
+
+def is_code_enforcement_closed(record_status: Optional[str], date_closed: object = None) -> bool:
+    """Return True if a `code_enforcement` row is marked closed or entered in error."""
+    if date_closed is not None and str(date_closed).strip() not in ("", "None", "null"):
+        return True
+    if not record_status:
+        return False
+    return bool(_CODE_ENFORCEMENT_CLOSED_STATUS_PY_RE.search(str(record_status)))
+
+
+def code_enforcement_closed_sql(alias: str = "") -> str:
+    """Return the canonical PostgreSQL boolean predicate for a closed/non-open `code_enforcement` row."""
+    prefix = f"{alias}." if alias else ""
+    return (
+        f"({prefix}date_closed IS NOT NULL "
+        f"OR COALESCE({prefix}record_status, '') ~* '{CODE_ENFORCEMENT_CLOSED_STATUS_SQL_REGEX}')"
+    )
+
+
+def code_enforcement_open_sql(alias: str = "") -> str:
+    """Return the canonical PostgreSQL boolean predicate for an open (`not marked closed`) `code_enforcement` row."""
+    return f"(NOT {code_enforcement_closed_sql(alias)})"
+
+
+JURISDICTION_COORD_BOUNDS: dict[str, tuple[float, float, float, float]] = {
+    "ct": (40.90, 42.10, -73.80, -71.70),
+    "nyc": (40.45, 40.95, -74.30, -73.65),
+    "nj": (38.85, 41.40, -75.60, -73.85),
+    "dc": (38.78, 39.00, -77.15, -76.90),
+    "baltimore": (39.18, 39.40, -76.75, -76.50),
+    "boston": (42.20, 42.42, -71.20, -70.95),
+    "detroit": (42.24, 42.46, -83.30, -82.90),
+    "miami": (25.10, 26.05, -80.90, -80.05),
+    "minneapolis": (44.88, 45.06, -93.35, -93.18),
+    "philadelphia": (39.85, 40.15, -75.30, -74.95),
+    "chicago": (41.60, 42.10, -87.95, -87.50),
+    "ma": (41.20, 42.90, -73.55, -69.90),
+    "fl": (24.30, 31.10, -87.70, -79.90),
+    "ny": (40.45, 45.05, -79.80, -71.80),
+    "nys": (40.45, 45.05, -79.80, -71.80),
+    "co": (36.95, 41.05, -109.10, -102.00),
+    "nc": (33.75, 36.62, -84.35, -75.40),
+    "wi": (42.45, 47.15, -92.95, -86.20),
+    "vt": (42.70, 45.05, -73.48, -71.45),
+    "ar": (33.00, 36.52, -94.65, -89.60),
+    "va": (36.52, 39.48, -83.69, -75.22),
+    "mn": (43.49, 49.39, -97.25, -89.48),
+}
+
+
+def sanitize_jurisdiction_coordinates(
+    lat,
+    lon,
+    jurisdiction: Optional[str] = None,
+) -> tuple[Optional[float], Optional[float]]:
+    """Reject sentinel `(0, 0)` / `(-1, -1)`, non-finite, and out-of-bounds coordinates."""
+    if lat is None or lon is None or isinstance(lat, bool) or isinstance(lon, bool):
+        return None, None
+    try:
+        lat_f = float(lat)
+        lon_f = float(lon)
+    except (TypeError, ValueError):
+        return None, None
+    if not (math.isfinite(lat_f) and math.isfinite(lon_f)):
+        return None, None
+    if (lat_f, lon_f) in {(0.0, 0.0), (-1.0, -1.0)} or lat_f == 0.0 or lon_f == 0.0:
+        return None, None
+    if not (24.0 <= lat_f <= 50.0 and -125.0 <= lon_f <= -66.0):
+        return None, None
+    bounds = JURISDICTION_COORD_BOUNDS.get((jurisdiction or "").strip().lower())
+    if bounds:
+        min_lat, max_lat, min_lon, max_lon = bounds
+        if not (min_lat <= lat_f <= max_lat and min_lon <= lon_f <= max_lon):
+            return None, None
+    return lat_f, lon_f
