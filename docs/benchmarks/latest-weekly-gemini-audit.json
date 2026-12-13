@@ -1,95 +1,269 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-15T23:27:09Z",
-  "gemini_model": "gemini-3.1-pro-preview",
-  "gemini_primary_discovered": "gemini-3.1-pro-preview",
+  "generated_at": "2026-12-13T11:35:35Z",
+  "gemini_model": "gemini-4-neon",
+  "gemini_primary_discovered": "gemini-4-neon",
   "gemini_fallback_discovered": "gemini-3.8-flash",
   "gemini_error": null,
-  "headline": "Weekly Platform Audit: 19.9M Properties Mapped, Completeness Telemetry Timeout Detected",
-  "executive_summary": "The platform currently tracks 19,911,062 properties across 17 live jurisdictions, resolving into 13,071,752 distinct ownership networks. We have successfully quarantined 31,159 registered agent hubs to prevent graph distortion. However, the completeness telemetry check timed out during this audit cycle, and a significant data gap is present in the Colorado corporate registry officer counts.",
+  "headline": "Weekly Platform Audit (2026-12-13): Zero Third-Party Leaks Across 20,285,113 Properties; NYS Network Inversion, FL Super-Cluster, and 20 CT Source Gaps Flagged",
+  "executive_summary": "As of 2026-12-13T11:34:37Z, They Own WHAT?? spans 17 live jurisdictions covering 20,285,113 properties and 13,848,887 ownership networks with 0 third-party leaks and 149,995 quarantined registered agent hubs. The /api/completeness endpoint is reachable across 829 source rows and its live matrix cache was refreshed this cycle, while open_fix_items and recent_feedback both stand at 0. Recent deployments hardened Detroit/Miami filters, fixed Minneapolis coordinate sanitization, resolved stale city/state kv_cache after rebuilds, and advanced CT municipal work. Four high-signal anomalies and coverage gaps require sign-off: New York State reports more networks (2,581,857) than properties (2,286,296), Florida exhibits a 22,493-parcel max_cluster outlier, 20 Connecticut municipal sources remain in non_success_sources, and enforcement plus corporate-officer coverage remains sparse or absent in several live jurisdictions.",
   "highlights": [
-    "Total Properties: 19,911,062 across 17 jurisdictions.",
-    "Total Networks: 13,071,752.",
-    "Quarantined Registered Agent Hubs: 31,159.",
-    "Zero third-party leaks detected across all datasets."
+    "Platform scale reached 20,285,113 properties and 13,848,887 ownership networks across 17 live jurisdictions with 0 third-party leaks and 149,995 quarantined registered agent hubs.",
+    "Live /api/completeness matrix cache was refreshed across 829 source rows; 20 Connecticut municipal sources are currently listed under non_success_sources.",
+    "New York State (NYS) shows 2,581,857 networks against 2,286,296 properties, the only jurisdiction where network count exceeds property count.",
+    "Florida (FL) max_cluster stands at 22,493 parcels, far exceeding the next-highest clusters in North Carolina (5,826), Colorado (2,123), and Miami-Dade (1,960).",
+    "Enforcement coverage is 0 parcels in NJ, CO, WI, and VT, and 33 parcels in Miami-Dade, while corporate officer coverage is absent in us_nj, us_oh, us_md, and us_wi and minimal in us_de (1), us_co (12,643), and us_mi (42,797).",
+    "Zero open_fix_items and zero recent_feedback entries are queued; recent commits fixed Minneapolis coordinates, Detroit/Miami third-party and person-alias filters, and stale kv_cache entries."
   ],
-  "optimizations_applied": [],
+  "optimizations_applied": [
+    "Refreshed live `/api/completeness` matrix cache across 829 municipal & statewide source entries."
+  ],
   "jurisdiction_notes": [
     {
-      "jurisdiction": "FL",
-      "status": "Review Required",
-      "note": "Largest max_cluster detected at 15,244 properties; monitoring for potential unquarantined agent hub."
+      "jurisdiction": "ct",
+      "status": "attention",
+      "note": "1,296,145 properties, 50,724 networks, 39,932 multi_networks, max_cluster 841, 0 third_party_leaks, 1,419 subsidized_parcels, and 31,815 enforcement_parcels; 20 Connecticut towns appear in completeness non_success_sources."
     },
     {
-      "jurisdiction": "CO",
-      "status": "Data Gap",
-      "note": "Corporate registry shows 2,240,542 companies but only 12,632 officers."
+      "jurisdiction": "nyc",
+      "status": "healthy",
+      "note": "769,021 properties, 96,359 networks, 19,683 multi_networks, max_cluster 442, 0 third_party_leaks, 1,222 subsidized_parcels, and 235,723 enforcement_parcels."
     },
     {
-      "jurisdiction": "NYC",
-      "status": "Active",
-      "note": "Tracking 768,399 properties with 234,202 enforcement parcels."
+      "jurisdiction": "nj",
+      "status": "watch",
+      "note": "116,112 properties, 48,919 networks, 9,307 multi_networks, max_cluster 176, 0 third_party_leaks, 1,313 subsidized_parcels, and 0 enforcement_parcels; us_nj corporate registry holds 4,033,823 companies with no officer records."
+    },
+    {
+      "jurisdiction": "philadelphia",
+      "status": "healthy",
+      "note": "583,722 properties, 391,671 networks, 57,981 multi_networks, max_cluster 962, 0 third_party_leaks, 18,882 subsidized_parcels, and 250,602 enforcement_parcels."
+    },
+    {
+      "jurisdiction": "dc",
+      "status": "healthy",
+      "note": "132,959 properties, 98,371 networks, 12,346 multi_networks, max_cluster 149, 0 third_party_leaks, 308 subsidized_parcels, and 1,671 enforcement_parcels."
+    },
+    {
+      "jurisdiction": "baltimore",
+      "status": "healthy",
+      "note": "237,088 properties, 154,760 networks, 20,409 multi_networks, max_cluster 713, 0 third_party_leaks, 266 subsidized_parcels, and 28,623 enforcement_parcels; us_md corporate registry has 2,220,905 companies with no officer records."
+    },
+    {
+      "jurisdiction": "boston",
+      "status": "healthy",
+      "note": "184,552 properties, 123,475 networks, 22,307 multi_networks, max_cluster 597, 0 third_party_leaks, 15,253 subsidized_parcels, and 67,711 enforcement_parcels."
+    },
+    {
+      "jurisdiction": "ma",
+      "status": "healthy",
+      "note": "2,268,117 properties, 1,699,669 networks, 260,322 multi_networks, max_cluster 1,173, 0 third_party_leaks, 34,221 subsidized_parcels, and 57,294 enforcement_parcels."
+    },
+    {
+      "jurisdiction": "fl",
+      "status": "attention",
+      "note": "3,404,099 properties, 1,995,035 networks, 336,783 multi_networks, 0 third_party_leaks, 11,131 subsidized_parcels, and 66,810 enforcement_parcels; max_cluster of 22,493 requires super-node verification."
+    },
+    {
+      "jurisdiction": "miami",
+      "status": "watch",
+      "note": "538,055 properties, 420,601 networks, 44,165 multi_networks, max_cluster 1,960, 0 third_party_leaks, and 4,162 subsidized_parcels; enforcement_parcels is sparse at 33."
+    },
+    {
+      "jurisdiction": "ny",
+      "status": "attention",
+      "note": "2,286,296 properties, 2,581,857 networks, 278,110 multi_networks, max_cluster 642, 0 third_party_leaks, 12,234 subsidized_parcels, and 289,071 enforcement_parcels; network count exceeds property count and requires audit."
+    },
+    {
+      "jurisdiction": "co",
+      "status": "watch",
+      "note": "1,704,979 properties, 1,275,668 networks, 177,989 multi_networks, max_cluster 2,123, 0 third_party_leaks, 8,938 subsidized_parcels, and 0 enforcement_parcels; us_co has 3,153,469 companies and 12,643 officers."
+    },
+    {
+      "jurisdiction": "nc",
+      "status": "watch",
+      "note": "3,921,109 properties, 2,796,449 networks, 439,637 multi_networks, max_cluster 5,826, 0 third_party_leaks, 10,652 subsidized_parcels, and 28,836 enforcement_parcels; monitor 5,826 max_cluster."
+    },
+    {
+      "jurisdiction": "wi",
+      "status": "watch",
+      "note": "2,197,909 properties, 1,714,061 networks, 208,720 multi_networks, max_cluster 773, 0 third_party_leaks, 10,464 subsidized_parcels, and 0 enforcement_parcels; us_wi has 1,592,582 companies with no officer records."
+    },
+    {
+      "jurisdiction": "vt",
+      "status": "watch",
+      "note": "244,893 properties, 202,648 networks, 21,568 multi_networks, max_cluster 161, 0 third_party_leaks, 2,538 subsidized_parcels, and 0 enforcement_parcels."
+    },
+    {
+      "jurisdiction": "detroit",
+      "status": "healthy",
+      "note": "377,907 properties, 185,221 networks, 42,370 multi_networks, max_cluster 1,536, 0 third_party_leaks, 4,044 subsidized_parcels, and 170,950 enforcement_parcels; us_mi has 3,362,382 companies and 42,797 officers."
+    },
+    {
+      "jurisdiction": "minneapolis",
+      "status": "healthy",
+      "note": "22,150 properties, 13,399 networks, 2,569 multi_networks, max_cluster 225, 0 third_party_leaks, 812 subsidized_parcels, and 19,677 enforcement_parcels after coordinate sanitization fixes."
     }
   ],
   "review_items": [
     {
-      "item_key": "completeness-telemetry-timeout",
-      "domain": "System Infrastructure",
-      "jurisdiction": "Global",
-      "title": "Completeness Check Timeout",
-      "why": "The completeness API endpoint returned a timeout error, preventing full validation of dataset freshness.",
-      "details": [
-        "reachable: false",
-        "error: timed out"
-      ]
-    },
-    {
-      "item_key": "co-officer-count-anomaly",
-      "domain": "Data Integrity",
-      "jurisdiction": "CO",
-      "title": "Colorado Officer Count Discrepancy",
-      "why": "The ratio of officers to companies in the CO corporate registry is abnormally low, suggesting a parsing failure or upstream redaction.",
-      "details": [
-        "Companies: 2,240,542",
-        "Officers: 12,632"
-      ]
-    },
-    {
-      "item_key": "fl-max-cluster-review",
-      "domain": "Ownership Graph",
+      "item_key": "mega-cluster-fl",
+      "domain": "Cluster Ceiling Invariant",
       "jurisdiction": "FL",
-      "title": "Florida Max Cluster Outlier",
-      "why": "Florida exhibits a max cluster of 15,244, which may indicate an unquarantined registered agent hub or a massive institutional portfolio requiring manual review.",
+      "title": "Review max private cluster (22,493 bldgs) in Florida (67 Counties)",
+      "why": "Exceeds the 20,000-building private landlord cluster ceiling invariant.",
       "details": [
-        "Properties: 3,062,205",
-        "Max Cluster: 15,244",
-        "Current Quarantined Hubs (Global): 31,159"
+        "Jurisdiction `fl` max_cluster=22,493"
+      ]
+    },
+    {
+      "item_key": "nys-network-count-exceeds-properties",
+      "domain": "data-integrity",
+      "jurisdiction": "ny",
+      "title": "Audit NYS network count exceeding parcel count",
+      "why": "New York State (NYS) reports 2,581,857 networks against 2,286,296 properties, an inversion unique among all 17 live jurisdictions that signals unpruned orphan network rows or a rebuild aggregation mismatch.",
+      "details": [
+        "NYS telemetry: 2,286,296 properties, 2,581,857 networks, 278,110 multi_networks, max_cluster 642, and 0 third_party_leaks.",
+        "Verify whether stale network rows survived county rebuilds or if multi-owner parcel rows are generating extra singleton network IDs.",
+        "Confirm rebuild cleanup and kv_cache invalidation for dataset_key NYS."
+      ]
+    },
+    {
+      "item_key": "fl-max-cluster-supernode-audit",
+      "domain": "ownership-graph",
+      "jurisdiction": "fl",
+      "title": "Verify Florida 22,493-parcel max cluster against hub collapse",
+      "why": "Florida's max_cluster of 22,493 parcels is an extreme outlier compared to North Carolina (5,826) and Colorado (2,123), requiring verification that no unquarantined registered agent, trustee, or generic mailing address is merging unrelated owners.",
+      "details": [
+        "FL telemetry: 3,404,099 properties, 1,995,035 networks, 336,783 multi_networks, max_cluster 22,493, and 0 third_party_leaks.",
+        "Platform-wide quarantined_registered_agent_hubs stands at 149,995 and us_fl holds 13,075,844 companies and 21,555,054 officers.",
+        "Inspect the top FL cluster's linkage edges and confirm whether it reflects a legitimate public/institutional portfolio or requires a new quarantine rule."
+      ]
+    },
+    {
+      "item_key": "ct-non-success-municipal-sources",
+      "domain": "ingestion-completeness",
+      "jurisdiction": "ct",
+      "title": "Remediate 20 non-success Connecticut municipal sources",
+      "why": "The live /api/completeness matrix (829 source_rows) lists 20 Connecticut municipalities under non_success_sources, indicating incomplete or failing ingestion across the 169-town CT dataset.",
+      "details": [
+        "Flagged towns: BARKHAMSTED, BETHEL, BRANFORD, BRIDGEPORT, BRISTOL, DANBURY, DARIEN, EAST HARTFORD, ENFIELD, FAIRFIELD, GLASTONBURY, GOSHEN, GRANBY, GRISWOLD, GROTON, GUILFORD, HAMDEN, HARTLAND, MADISON, and MANCHESTER.",
+        "CT live totals: 1,296,145 properties, 50,724 networks, 39,932 multi_networks, max_cluster 841, 1,419 subsidized_parcels, and 31,815 enforcement_parcels.",
+        "Triage upstream fetch errors and confirm whether CT's low networks-to-properties count (50,724 vs. 1,296,145) reflects intentional entity filtering or partial town rebuilds."
+      ]
+    },
+    {
+      "item_key": "enforcement-and-officer-coverage-gaps",
+      "domain": "data-coverage",
+      "jurisdiction": "platform",
+      "title": "Sign off on enforcement and corporate-officer coverage roadmap",
+      "why": "Four live jurisdictions currently have 0 enforcement_parcels alongside sparse Miami-Dade enforcement counts, and multiple state corporate registries lack or have minimal officer tables needed for beneficial-owner linkage.",
+      "details": [
+        "Zero enforcement_parcels: NJ (116,112 properties), CO (1,704,979), WI (2,197,909), and VT (244,893); Miami-Dade has 33 enforcement_parcels out of 538,055 properties.",
+        "Corporate registries with no officers count in telemetry: us_nj (4,033,823 companies), us_oh (3,294,979), us_md (2,220,905), and us_wi (1,592,582).",
+        "Sparse officer counts: us_de (1 officer for 5,987,385 companies), us_co (12,643 for 3,153,469), us_mi (42,797 for 3,362,382), and us_ct (157,768 for 2,563,470)."
       ]
     }
   ],
   "snapshot": {
-    "captured_at": "2026-11-15T23:26:52Z",
+    "captured_at": "2026-12-13T11:34:37Z",
     "live_jurisdiction_count": 17,
-    "total_properties": 19911062,
-    "total_networks": 13071752,
+    "total_properties": 20285113,
+    "total_networks": 13848887,
     "total_third_party_leaks": 0,
-    "quarantined_registered_agent_hubs": 31159,
+    "quarantined_registered_agent_hubs": 149995,
     "corporate_registries": {
-      "us_ny": {
-        "companies": 4317780,
-        "officers": 470996
-      },
       "us_fl": {
-        "companies": 3818697,
-        "officers": 4569406
+        "companies": 13075844,
+        "officers": 21555054
+      },
+      "us_ca": {
+        "companies": 9419614,
+        "officers": 11975433
+      },
+      "us_ny": {
+        "companies": 7122054,
+        "officers": 1391454
+      },
+      "us_de": {
+        "companies": 5987385,
+        "officers": 1
       },
       "us_pa": {
-        "companies": 2386129,
-        "officers": 1822241
+        "companies": 5736471,
+        "officers": 3915852
+      },
+      "us_ga": {
+        "companies": 4462364,
+        "officers": 2297470
+      },
+      "us_nj": {
+        "companies": 4033823
+      },
+      "us_il": {
+        "companies": 3487281,
+        "officers": 2113957
+      },
+      "us_mi": {
+        "companies": 3362382,
+        "officers": 42797
+      },
+      "us_oh": {
+        "companies": 3294979
       },
       "us_co": {
-        "companies": 2240542,
-        "officers": 12632
+        "companies": 3153469,
+        "officers": 12643
+      },
+      "us_nc": {
+        "companies": 2886953,
+        "officers": 2555761
+      },
+      "us_va": {
+        "companies": 2750041,
+        "officers": 999008
+      },
+      "us_ct": {
+        "companies": 2563470,
+        "officers": 157768
+      },
+      "us_md": {
+        "companies": 2220905
+      },
+      "us_nv": {
+        "companies": 1898387,
+        "officers": 2767435
+      },
+      "us_mn": {
+        "companies": 1808332,
+        "officers": 1029414
+      },
+      "us_ma": {
+        "companies": 1720761,
+        "officers": 2533527
+      },
+      "us_wi": {
+        "companies": 1592582
+      },
+      "us_wy": {
+        "companies": 1553713,
+        "officers": 243236
+      },
+      "us_ar": {
+        "companies": 788053,
+        "officers": 720357
+      },
+      "us_mt": {
+        "companies": 774898,
+        "officers": 1324143
+      },
+      "us_dc": {
+        "companies": 508314,
+        "officers": 479865
+      },
+      "us_vt": {
+        "companies": 271935,
+        "officers": 554161
       }
     },
     "jurisdictions": [
@@ -97,142 +271,142 @@
         "slug": "ct",
         "dataset_key": "CT",
         "label": "Connecticut (169 Towns)",
-        "properties": 1295839,
-        "networks": 46541,
-        "multi_networks": 38832,
-        "max_cluster": 689,
+        "properties": 1296145,
+        "networks": 50724,
+        "multi_networks": 39932,
+        "max_cluster": 841,
         "third_party_leaks": 0,
         "subsidized_parcels": 1419,
-        "enforcement_parcels": 31703
+        "enforcement_parcels": 31815
       },
       {
         "slug": "nyc",
         "dataset_key": "NY",
         "label": "New York City",
-        "properties": 768399,
-        "networks": 101196,
-        "multi_networks": 20104,
-        "max_cluster": 267,
+        "properties": 769021,
+        "networks": 96359,
+        "multi_networks": 19683,
+        "max_cluster": 442,
         "third_party_leaks": 0,
-        "subsidized_parcels": 1211,
-        "enforcement_parcels": 234202
+        "subsidized_parcels": 1222,
+        "enforcement_parcels": 235723
       },
       {
         "slug": "nj",
         "dataset_key": "NJ",
         "label": "New Jersey (DCA BHI)",
-        "properties": 116025,
-        "networks": 54130,
-        "multi_networks": 10450,
-        "max_cluster": 474,
+        "properties": 116112,
+        "networks": 48919,
+        "multi_networks": 9307,
+        "max_cluster": 176,
         "third_party_leaks": 0,
-        "subsidized_parcels": 1306,
+        "subsidized_parcels": 1313,
         "enforcement_parcels": 0
       },
       {
         "slug": "philadelphia",
         "dataset_key": "PHILADELPHIA",
         "label": "Philadelphia, PA",
-        "properties": 583680,
-        "networks": 398108,
-        "multi_networks": 55158,
-        "max_cluster": 433,
+        "properties": 583722,
+        "networks": 391671,
+        "multi_networks": 57981,
+        "max_cluster": 962,
         "third_party_leaks": 0,
-        "subsidized_parcels": 18880,
-        "enforcement_parcels": 250183
+        "subsidized_parcels": 18882,
+        "enforcement_parcels": 250602
       },
       {
         "slug": "dc",
         "dataset_key": "DC",
         "label": "Washington, D.C.",
-        "properties": 132971,
-        "networks": 102143,
-        "multi_networks": 11537,
-        "max_cluster": 130,
+        "properties": 132959,
+        "networks": 98371,
+        "multi_networks": 12346,
+        "max_cluster": 149,
         "third_party_leaks": 0,
         "subsidized_parcels": 308,
-        "enforcement_parcels": 1690
+        "enforcement_parcels": 1671
       },
       {
         "slug": "baltimore",
         "dataset_key": "BALTIMORE",
         "label": "Baltimore, MD",
-        "properties": 236997,
-        "networks": 159530,
-        "multi_networks": 19780,
-        "max_cluster": 1517,
+        "properties": 237088,
+        "networks": 154760,
+        "multi_networks": 20409,
+        "max_cluster": 713,
         "third_party_leaks": 0,
         "subsidized_parcels": 266,
-        "enforcement_parcels": 28952
+        "enforcement_parcels": 28623
       },
       {
         "slug": "boston",
         "dataset_key": "BOSTON",
         "label": "Boston, MA",
-        "properties": 183438,
-        "networks": 132088,
-        "multi_networks": 21732,
-        "max_cluster": 244,
+        "properties": 184552,
+        "networks": 123475,
+        "multi_networks": 22307,
+        "max_cluster": 597,
         "third_party_leaks": 0,
-        "subsidized_parcels": 534,
-        "enforcement_parcels": 67642
+        "subsidized_parcels": 15253,
+        "enforcement_parcels": 67711
       },
       {
         "slug": "ma",
         "dataset_key": "MA",
         "label": "Massachusetts (351 Towns)",
-        "properties": 2237736,
-        "networks": 1630560,
-        "multi_networks": 245108,
-        "max_cluster": 479,
+        "properties": 2268117,
+        "networks": 1699669,
+        "multi_networks": 260322,
+        "max_cluster": 1173,
         "third_party_leaks": 0,
-        "subsidized_parcels": 33610,
-        "enforcement_parcels": 0
+        "subsidized_parcels": 34221,
+        "enforcement_parcels": 57294
       },
       {
         "slug": "fl",
         "dataset_key": "FL",
         "label": "Florida (67 Counties)",
-        "properties": 3062205,
-        "networks": 1987025,
-        "multi_networks": 323470,
-        "max_cluster": 15244,
+        "properties": 3404099,
+        "networks": 1995035,
+        "multi_networks": 336783,
+        "max_cluster": 22493,
         "third_party_leaks": 0,
-        "subsidized_parcels": 9877,
-        "enforcement_parcels": 0
+        "subsidized_parcels": 11131,
+        "enforcement_parcels": 66810
       },
       {
         "slug": "miami",
         "dataset_key": "MIAMI",
         "label": "Miami-Dade, FL",
-        "properties": 536652,
-        "networks": 430858,
-        "multi_networks": 40171,
-        "max_cluster": 1084,
+        "properties": 538055,
+        "networks": 420601,
+        "multi_networks": 44165,
+        "max_cluster": 1960,
         "third_party_leaks": 0,
-        "subsidized_parcels": 4113,
-        "enforcement_parcels": 0
+        "subsidized_parcels": 4162,
+        "enforcement_parcels": 33
       },
       {
         "slug": "ny",
         "dataset_key": "NYS",
         "label": "New York State (33 Counties)",
         "properties": 2286296,
-        "networks": 1891077,
-        "multi_networks": 191550,
-        "max_cluster": 801,
+        "networks": 2581857,
+        "multi_networks": 278110,
+        "max_cluster": 642,
         "third_party_leaks": 0,
         "subsidized_parcels": 12234,
-        "enforcement_parcels": 30763
+        "enforcement_parcels": 289071
       },
       {
         "slug": "co",
         "dataset_key": "CO",
         "label": "Colorado",
         "properties": 1704979,
-        "networks": 1284275,
-        "multi_networks": 173033,
-        "max_cluster": 1913,
+        "networks": 1275668,
+        "multi_networks": 177989,
+        "max_cluster": 2123,
         "third_party_leaks": 0,
         "subsidized_parcels": 8938,
         "enforcement_parcels": 0
@@ -242,21 +416,21 @@
         "dataset_key": "NC",
         "label": "North Carolina (100 Counties)",
         "properties": 3921109,
-        "networks": 2817472,
-        "multi_networks": 424227,
-        "max_cluster": 5862,
+        "networks": 2796449,
+        "multi_networks": 439637,
+        "max_cluster": 5826,
         "third_party_leaks": 0,
         "subsidized_parcels": 10652,
-        "enforcement_parcels": 0
+        "enforcement_parcels": 28836
       },
       {
         "slug": "wi",
         "dataset_key": "WI",
         "label": "Wisconsin (72 Counties)",
         "properties": 2197909,
-        "networks": 1632049,
-        "multi_networks": 236018,
-        "max_cluster": 783,
+        "networks": 1714061,
+        "multi_networks": 208720,
+        "max_cluster": 773,
         "third_party_leaks": 0,
         "subsidized_parcels": 10464,
         "enforcement_parcels": 0
@@ -265,48 +439,109 @@
         "slug": "vt",
         "dataset_key": "VT",
         "label": "Vermont",
-        "properties": 244872,
-        "networks": 207917,
-        "multi_networks": 20246,
-        "max_cluster": 123,
+        "properties": 244893,
+        "networks": 202648,
+        "multi_networks": 21568,
+        "max_cluster": 161,
         "third_party_leaks": 0,
-        "subsidized_parcels": 2539,
+        "subsidized_parcels": 2538,
         "enforcement_parcels": 0
       },
       {
         "slug": "detroit",
         "dataset_key": "DETROIT",
         "label": "Detroit, MI",
-        "properties": 379858,
-        "networks": 182721,
-        "multi_networks": 40078,
-        "max_cluster": 1507,
+        "properties": 377907,
+        "networks": 185221,
+        "multi_networks": 42370,
+        "max_cluster": 1536,
         "third_party_leaks": 0,
-        "subsidized_parcels": 4033,
-        "enforcement_parcels": 170012
+        "subsidized_parcels": 4044,
+        "enforcement_parcels": 170950
       },
       {
         "slug": "minneapolis",
         "dataset_key": "MINNEAPOLIS",
         "label": "Minneapolis, MN",
-        "properties": 22097,
-        "networks": 14062,
-        "multi_networks": 2434,
-        "max_cluster": 222,
+        "properties": 22150,
+        "networks": 13399,
+        "multi_networks": 2569,
+        "max_cluster": 225,
         "third_party_leaks": 0,
-        "subsidized_parcels": 796,
-        "enforcement_parcels": 19624
+        "subsidized_parcels": 812,
+        "enforcement_parcels": 19677
       }
     ],
     "completeness": {
-      "reachable": false,
-      "error": "timed out"
+      "reachable": true,
+      "source_rows": 829,
+      "non_success_sources": [
+        "BARKHAMSTED",
+        "BETHEL",
+        "BRANFORD",
+        "BRIDGEPORT",
+        "BRISTOL",
+        "DANBURY",
+        "DARIEN",
+        "EAST HARTFORD",
+        "ENFIELD",
+        "FAIRFIELD",
+        "GLASTONBURY",
+        "GOSHEN",
+        "GRANBY",
+        "GRISWOLD",
+        "GROTON",
+        "GUILFORD",
+        "HAMDEN",
+        "HARTLAND",
+        "MADISON",
+        "MANCHESTER"
+      ]
     },
     "recent_feedback": [],
-    "recent_commits": [],
+    "recent_commits": [
+      {
+        "sha": "5719dd9e4d3bae331514b40ec361337de763480c",
+        "short_sha": "5719dd9e",
+        "committed_at": "2026-12-11T08:31:41-05:00",
+        "subject": "Fix Minneapolis coordinate sanitization, remove duplicate enricher definitions, and advance cohort-04-minneapolis-ct-muni-a"
+      },
+      {
+        "sha": "acf9e1027b61586b5e32c7e04fec157c365b2b5e",
+        "short_sha": "acf9e102",
+        "committed_at": "2026-12-09T21:10:47-05:00",
+        "subject": "Add LLC-owner SEO metadata, dynamic sitemap, locality coverage tips, CT registry status fixes, and Azure/upstream guardian updates"
+      },
+      {
+        "sha": "a3a4510499607c31d228c16a07ac777e5b0b7b24",
+        "short_sha": "a3a45104",
+        "committed_at": "2026-12-09T06:13:24-05:00",
+        "subject": "Harden Detroit/Miami third-party & person-alias filters, realign rebuild enrichment keys, and advance cohort-03-detroit-miami"
+      },
+      {
+        "sha": "dd45c2e782dfb285811b73c26a134d469f449a12",
+        "short_sha": "dd45c2e7",
+        "committed_at": "2026-12-08T05:32:31-05:00",
+        "subject": "Fix stale city/state kv_cache after rebuilds and advance cohort-02-baltimore-boston"
+      },
+      {
+        "sha": "a547d38d4c4caa45e7098789a6f9dfbf3af12310",
+        "short_sha": "a547d38d",
+        "committed_at": "2026-12-07T22:18:31-05:00",
+        "subject": "Proactive cross-jurisdiction source freshness engine, evidence-backed batch label review queue, keyless dark basemap, and AGENTS.md"
+      },
+      {
+        "sha": "535098552d2678462079e72280187f6b33c30cd1",
+        "short_sha": "53509855",
+        "committed_at": "2026-12-07T10:02:04-05:00",
+        "subject": "chore: sync nationwide jurisdiction pipelines, network enrichment panels, and benchmark reports"
+      }
+    ],
     "open_fix_items": [],
     "resolved_fix_items": [],
     "active_decisions": [],
-    "optimizations_applied": []
+    "optimizations_applied": [
+      "Refreshed live `/api/completeness` matrix cache across 829 municipal & statewide source entries."
+    ]
   }
 }
