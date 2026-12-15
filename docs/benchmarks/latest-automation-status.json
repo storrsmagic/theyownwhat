@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T13:30:56Z",
+  "updatedAt": "2026-12-15T18:35:18Z",
   "rotation": {
     "currentCycle": 1,
     "cadencePhase": "initialCoverage",
@@ -9,19 +9,17 @@
     "isDue": false,
     "isOverdue": false,
     "daysSinceLastAdvance": 0.0,
-    "lastRunAt": "2026-12-11T13:30:56Z",
-    "lastAdvancedAt": "2026-12-11T13:30:56Z",
-    "nextDueAt": "2026-12-12T07:30:56Z",
-    "nextCohortIndex": 5,
-    "nextCohortId": "cohort-05-philly-chicago-ct-muni-b",
-    "nextCohortLabel": "Pennsylvania,Massachusetts Statewide & CT Municipal Engines B",
+    "lastRunAt": "2026-12-15T18:35:18Z",
+    "lastAdvancedAt": "2026-12-15T18:35:18Z",
+    "nextDueAt": "2026-12-16T12:35:18Z",
+    "nextCohortIndex": 8,
+    "nextCohortId": "cohort-08-va-ar",
+    "nextCohortLabel": "Mid-South & Commonwealth Statewide Cadastres \u2014 Virginia & Arkansas",
     "nextJurisdictions": [
-      "PHILADELPHIA",
-      "CHICAGO",
-      "MA",
-      "CT_MUNI_COHORT_B"
+      "VA",
+      "AR"
     ],
-    "completedInCycleCount": 10,
+    "completedInCycleCount": 20,
     "totalJurisdictionsCount": 22,
     "completedJurisdictionsInCycle": [
       "CT",
@@ -33,9 +31,7 @@
       "DETROIT",
       "MIAMI",
       "MINNEAPOLIS",
-      "CT_MUNI_COHORT_A"
-    ],
-    "remainingJurisdictionsInCycle": [
+      "CT_MUNI_COHORT_A",
       "PHILADELPHIA",
       "CHICAGO",
       "MA",
@@ -45,25 +41,29 @@
       "CO",
       "NC",
       "WI",
-      "VT",
+      "VT"
+    ],
+    "remainingJurisdictionsInCycle": [
       "VA",
       "AR"
     ],
-    "historyCount": 5
+    "historyCount": 8
   },
   "latestAdvance": {
-    "timestamp": "2026-12-11T13:30:56Z",
+    "timestamp": "2026-12-15T18:35:18Z",
     "cycle": 1,
-    "cohortId": "cohort-04-minneapolis-ct-muni-a",
+    "cohortId": "cohort-07-co-nc-wi-vt",
     "jurisdictions": [
-      "MINNEAPOLIS",
-      "CT_MUNI_COHORT_A"
+      "CO",
+      "NC",
+      "WI",
+      "VT"
     ],
-    "totalChecks": 22,
-    "passedChecks": 22,
+    "totalChecks": 40,
+    "passedChecks": 40,
     "healedFeeds": [],
     "rolledOverToCycle": null,
-    "reportPath": "docs/benchmarks/2026-12-11-cohort-04-minneapolis-ct-muni-a-report.md",
+    "reportPath": "docs/benchmarks/2026-12-15-cohort-07-co-nc-wi-vt-report.md",
     "notes": "Automated battery pass"
   }
 }

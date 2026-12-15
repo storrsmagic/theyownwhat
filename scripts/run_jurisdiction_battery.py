@@ -51,7 +51,7 @@ else:
     load_dotenv()
 
 from api.city_routes import INSTITUTIONAL_NETWORK_PATTERN, RELIABLE_UNIT_CITIES
-from api.shared_utils import THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN
+from api.shared_utils import THIRD_PARTY_INSTITUTIONAL_SQL_PATTERN, is_excluded_third_party_entity
 from scripts.rotate_jurisdiction_optimization import (
     DEFAULT_MANIFEST_PATH,
     advance_manifest,
@@ -238,8 +238,8 @@ UPSTREAM_PROBES: Dict[str, List[Tuple[str, str, Optional[Dict[str, Any]]]]] = {
     ],
     "WI": [
         (
-            "Wisconsin SCO/DOA V11 Statewide Parcels",
-            "https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels/FeatureServer/0/query",
+            "Wisconsin SCO/DOA Statewide Parcels",
+            "https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0/query",
             {"where": "1=1", "returnCountOnly": "true", "f": "json"},
         ),
     ],
@@ -393,6 +393,30 @@ def snapshot_jurisdiction_metrics(conn, code: str, api_city: Optional[str]) -> D
     return {}
 
 
+def _has_top_network_third_party_leaks(conn, api_city: str, limit: int = 2000) -> bool:
+    """Fast indexed check of top networks by building_count to detect stale pre-hardening builds."""
+    if not re.fullmatch(r"^[a-z][a-z0-9_]{1,23}$", (api_city or "").strip().lower()):
+        return False
+    city = api_city.strip().lower()
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT display_name, member_names
+            FROM {city}_networks
+            ORDER BY building_count DESC
+            LIMIT %s
+            """,
+            (int(limit),),
+        )
+        for display_name, member_names in cur.fetchall():
+            if display_name and is_excluded_third_party_entity(display_name):
+                return True
+            for nm in member_names or ():
+                if nm and is_excluded_third_party_entity(nm):
+                    return True
+    return False
+
+
 def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dict[str, Any]]:
     healed: List[Dict[str, Any]] = []
     swept = sweep_stale_running_statuses(conn, max_age_hours=12)
@@ -528,7 +552,8 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
 
         elif code in {"VT", "CO", "NYS", "FL", "WI", "NC", "AR", "MA", "VA"} and api_city:
             st_status = (status_map.get(api_city.upper()) or {}).get("refresh_status", "").lower()
-            if pre.get("properties", 0) < int(j.get("minProperties", 100000)) or st_status in ("failed", "failure", "error", ""):
+            has_top_leaks = _has_top_network_third_party_leaks(conn, api_city)
+            if pre.get("properties", 0) < int(j.get("minProperties", 100000)) or st_status in ("failed", "failure", "error", "") or has_top_leaks:
                 if api_city == "ma":
                     cmd = [sys.executable, "ma/ingest_massgis.py", "--rebuild-only"]
                 elif api_city == "va":
@@ -627,21 +652,41 @@ def verify_global_platform(rec: CheckRecorder, api_base: str, nginx_base: Option
 def probe_upstream_sources(rec: CheckRecorder, code: str):
     probes = UPSTREAM_PROBES.get(code, [])
     for label, url, params in probes:
-        try:
-            resp = requests.get(url, params=params, timeout=15, headers={"User-Agent": "TheyOwnWhat-Audit/1.0"})
-            ok = resp.status_code == 200
-            detail = f"HTTP {resp.status_code}"
-            if ok and params and params.get("f") == "json":
-                payload = resp.json()
-                if "error" in payload:
-                    ok = False
-                    detail = f"ArcGIS error: {payload['error']}"
-                elif "count" in payload:
-                    ok = int(payload["count"] or 0) > 0
-                    detail = f"HTTP 200, live upstream count={payload['count']:,}"
-            rec.record(code, "upstream_currency", f"upstream_probe:{label}", ok, detail)
-        except Exception as exc:
-            rec.record(code, "upstream_currency", f"upstream_probe:{label}", False, f"Probe error: {exc}")
+        last_exc: Optional[Exception] = None
+        ok = False
+        detail = ""
+        for attempt in range(3):
+            try:
+                resp = requests.get(
+                    url,
+                    params=params,
+                    timeout=30,
+                    headers={"User-Agent": "TheyOwnWhat-Audit/1.0"},
+                )
+                ok = resp.status_code == 200
+                detail = f"HTTP {resp.status_code}"
+                if ok and params and params.get("f") == "json":
+                    payload = resp.json()
+                    if "error" in payload:
+                        ok = False
+                        detail = f"ArcGIS error: {payload['error']}"
+                    elif "count" in payload:
+                        ok = int(payload["count"] or 0) > 0
+                        detail = f"HTTP 200, live upstream count={payload['count']:,}"
+                if ok or resp.status_code < 500:
+                    last_exc = None
+                    break
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exc = exc
+            except Exception as exc:
+                last_exc = exc
+                break
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
+        if last_exc is not None:
+            detail = f"Probe error: {last_exc}"
+            ok = False
+        rec.record(code, "upstream_currency", f"upstream_probe:{label}", ok, detail)
 
 
 def verify_ct_statewide(rec: CheckRecorder, conn, api_base: str, j_cfg: Dict[str, Any]):

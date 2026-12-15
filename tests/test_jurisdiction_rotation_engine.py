@@ -313,6 +313,56 @@ class TestDataPipelineGuards(unittest.TestCase):
         self.assertNotIn("violations_last_365d AS violations_last_90d", main_src)
         self.assertNotIn("SUM(COALESCE(s.violations_last_365d, s.violations_open, 0))", main_src)
 
+    def test_wi_upstream_probe_url_and_top_network_leak_detector(self):
+        from scripts.run_jurisdiction_battery import UPSTREAM_PROBES, _has_top_network_third_party_leaks
+
+        wi_probes = UPSTREAM_PROBES["WI"]
+        self.assertTrue(wi_probes)
+        self.assertIn("Wisconsin_Statewide_Parcels_DB/FeatureServer/0/query", wi_probes[0][1])
+
+        class _FakeCur:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                self.sql = sql
+                self.params = params
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def cursor(self):
+                return _FakeCur(self._rows)
+
+        self.assertTrue(
+            _has_top_network_third_party_leaks(
+                _FakeConn([("BODDIE-NOELL ENTERPRISES INC", ["AMERICAN SECURITY INSURANCE COMPANY"])]),
+                "nc",
+            )
+        )
+        self.assertTrue(
+            _has_top_network_third_party_leaks(
+                _FakeConn([("ALDI INC", ["ALDI INC"])]),
+                "wi",
+            )
+        )
+        self.assertFalse(
+            _has_top_network_third_party_leaks(
+                _FakeConn([("BERRADA PROPERTIES MANAGEMENT INC", ["BERRADA PROPERTIES 1 LLC"])]),
+                "wi",
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

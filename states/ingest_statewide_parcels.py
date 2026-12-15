@@ -61,6 +61,7 @@ from api.populate_cities import (
     load_registrar_address_substrings,
     normalize_link_address,
     normalize_owner_name,
+    realign_enrichment_keys_after_city_rebuild,
     rebuild_city_networks_from_db,
     run_union_find_clustering,
     source_float,
@@ -70,6 +71,7 @@ from api.populate_cities import (
 from api.shared_utils import (
     US_STATE_CODES,
     compose_address,
+    filter_non_human_entity_aliases,
     is_excluded_third_party_entity,
     looks_like_business_name,
     looks_like_person_owner,
@@ -1391,6 +1393,33 @@ def enrich_ny_buffalo_enforcement_and_registry(conn) -> Dict[str, int]:
 # PARTITIONED PERSISTENCE & NETWORK CLUSTERING
 # ==============================================================================
 
+def _sanitize_state_network_identities(
+    *,
+    display_name: str,
+    group_owner_names: Iterable[str],
+    oc_holding_entities: Iterable[str],
+    human_counts: Dict[str, int],
+    trusted_human_names: Sequence[str],
+) -> Tuple[List[str], List[str]]:
+    """Filter excluded 3rd-party OC holding entities out of `member_names` and drop
+    suffix-truncated corporate deed aliases from `source_humans`."""
+    clean_oc_holdings = {
+        h for h in oc_holding_entities
+        if h and not is_excluded_third_party_entity(h) and not is_public_entity(h)
+    }
+    member_names = sorted({nm for nm in group_owner_names if nm} | clean_oc_holdings)
+    raw_source_humans = [
+        nm for nm, _ in sorted(human_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+    source_humans = filter_non_human_entity_aliases(
+        raw_source_humans,
+        display_name=display_name,
+        member_names=member_names,
+        trusted_human_names=trusted_human_names,
+    )
+    return member_names, source_humans
+
+
 def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: str, *, skip_oc_relink: bool = False) -> Tuple[int, int]:
     oc_stats = {"evaluated": 0, "matched": 0, "tier1": 0, "tier2": 0, "tier3": 0, "tier4": 0, "quarantined": 0}
     if not skip_oc_relink:
@@ -1607,10 +1636,12 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
             human_counts: Dict[str, int] = {
                 nm: cnt for nm, cnt in owner_counts.items() if looks_like_person_owner(nm)
             }
+            trusted_human_names: List[str] = []
             for p in group:
                 for _, h_raw in bbl_contact_humans.get(p["bbl"], ()):
                     if looks_like_person_owner(h_raw):
                         human_counts[h_raw] = human_counts.get(h_raw, 0) + 1
+                        trusted_human_names.append(h_raw)
             oc_company_ids = set()
             oc_holding_entities = set()
             oc_raw_hq_addrs = set()
@@ -1622,15 +1653,20 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
                     for h in info.get("humans", ()):
                         if looks_like_person_owner(h):
                             human_counts[h] = human_counts.get(h, 0) + 1
+                            trusted_human_names.append(h)
                     oc_holding_entities.update(info.get("holding_entities", ()))
                     oc_raw_hq_addrs.update(info.get("raw_hq_addresses", ()))
 
             entity_counts = {
                 nm: cnt for nm, cnt in owner_counts.items() if not looks_like_person_owner(nm)
             }
-            source_humans = [
-                nm for nm, _ in sorted(human_counts.items(), key=lambda kv: (-kv[1], kv[0]))
-            ]
+            member_names, source_humans = _sanitize_state_network_identities(
+                display_name=display_name,
+                group_owner_names=(p["owner_name"] for p in group if p.get("owner_name")),
+                oc_holding_entities=oc_holding_entities,
+                human_counts=human_counts,
+                trusted_human_names=trusted_human_names,
+            )
             primary_human = source_humans[0] if source_humans else None
             safe_root = re.sub(r"[^a-z0-9_.-]", "_", root_bbl.lower())
             network_key = f"network_{jur}_{safe_root}"
@@ -1645,7 +1681,6 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
                 )
                 else "corp"
             )
-            member_names = sorted({p["owner_name"] for p in group if p.get("owner_name")} | oc_holding_entities)
             member_addrs = sorted({p["mailing_address"] for p in group if p.get("mailing_address")} | oc_raw_hq_addrs)
             member_addr_norms = sorted({p["mailing_address_norm"] for p in group if p.get("mailing_address_norm")})
             bbl_list = [p["bbl"] for p in group]
@@ -1781,6 +1816,7 @@ def build_and_save_state_networks(conn, jur: str, state_code: str, source_tag: s
     conn.commit()
     del oc_resolved
     gc.collect()
+    realign_enrichment_keys_after_city_rebuild(conn, jur)
     # Probe current upstream edition date (if published) so `external_last_updated` advances
     # to the freshly ingested upstream edition instead of staying stuck at a prior snapshot date.
     ingested_ext_date: Optional[dt.date] = None

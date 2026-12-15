@@ -1017,6 +1017,169 @@ class TestAssessorPlaceholderAndInstitutionalHygiene(unittest.TestCase):
         self.assertIn(frozenset({"PR2"}), clusters)          # Unrelated private landlord stays completely separate
         self.assertEqual(len(clusters), 3)
 
+    def test_resolve_oc_company_principals_excludes_third_party_boundary_holdings(self):
+        from api.oc_linker import resolve_oc_company_principals
+
+        companies = {
+            ("us_nc", "0460580"): {
+                "jurisdiction_code": "us_nc",
+                "company_number": "0460580",
+                "name": "CRESCENT 1200, L.L.C.",
+                "name_norm": "CRESCENT 1200 LLC",
+                "company_type": "Limited Liability Company - Foreign",
+                "is_nonprofit": False,
+                "registered_address_raw": "1501 Sunrise Avenue, Suite 100, Raleigh, NC, 27608",
+                "mailing_address_raw": "1501 Sunrise Avenue, Suite 100, Raleigh, NC, 27608",
+                "agent_name": "Baird, Frank P",
+                "agent_address_raw": None,
+                "agent_address_coarse": None,
+                "home_jurisdiction_code": None,
+                "home_company_number": None,
+            },
+            ("us_nc", "0418271"): {
+                "jurisdiction_code": "us_nc",
+                "company_number": "0418271",
+                "name": "Key Partners Xiv-cg, LLC",
+                "name_norm": "KEY PARTNERS XIV CG LLC",
+                "company_type": "Limited Liability Company - Domestic",
+                "is_nonprofit": False,
+                "registered_address_raw": "1501 Sunrise Avenue, Suite 100, Raleigh, NC, 27608",
+                "mailing_address_raw": "1501 Sunrise Avenue, Suite 100, Raleigh, NC, 27608",
+                "agent_name": "Baird, Frank P",
+                "agent_address_raw": None,
+                "agent_address_coarse": None,
+                "home_jurisdiction_code": None,
+                "home_company_number": None,
+            },
+            ("us_de", "9999999"): {
+                "jurisdiction_code": "us_de",
+                "company_number": "9999999",
+                "name": "AMERICAN SECURITY INSURANCE COMPANY",
+                "name_norm": "AMERICAN SECURITY INSURANCE COMPANY",
+                "company_type": "Corporation",
+                "is_nonprofit": False,
+                "registered_address_raw": None,
+                "mailing_address_raw": None,
+                "agent_name": "CORPORATION SERVICE COMPANY",
+                "agent_address_raw": None,
+                "agent_address_coarse": None,
+                "home_jurisdiction_code": None,
+                "home_company_number": None,
+            },
+        }
+        officers = {
+            ("us_nc", "0460580"): [
+                {
+                    "jurisdiction_code": "us_nc",
+                    "company_number": "0460580",
+                    "name": "Key Partners Xiv-cg, LLC",
+                    "name_norm": "KEY PARTNERS XIV CG LLC",
+                    "position": "member",
+                    "role_class": "corporate_parent",
+                    "is_corporate_officer": True,
+                },
+                {
+                    "jurisdiction_code": "us_nc",
+                    "company_number": "0460580",
+                    "name": "American Security Insurance Company",
+                    "name_norm": "AMERICAN SECURITY INSURANCE COMPANY",
+                    "position": "member",
+                    "role_class": "corporate_parent",
+                    "is_corporate_officer": True,
+                },
+            ],
+        }
+        branches = [
+            {
+                "branch_jurisdiction_code": "us_nc",
+                "branch_company_number": "0460580",
+                "home_jurisdiction_code": "us_de",
+                "home_company_number": "9999999",
+            }
+        ]
+
+        class _FakeCur:
+            def __init__(self):
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(sql.split())
+                if "to_regclass" in s:
+                    col = "has_cspb" if "pierced" in s else ("has_ct_pl" if "principal" in s else "has_ct_edges")
+                    self._rows = [{col: False}]
+                elif "oc_registered_agent_addresses" in s or "network_linking_rules" in s:
+                    self._rows = []
+                elif "JOIN oc_branches b ON b.branch_jurisdiction_code = k.j" in s:
+                    keys = set(zip(params[0], params[1]))
+                    self._rows = [b for b in branches if (b["branch_jurisdiction_code"], b["branch_company_number"]) in keys]
+                elif "JOIN oc_branches b ON b.home_jurisdiction_code = k.j" in s:
+                    keys = set(zip(params[0], params[1]))
+                    self._rows = [b for b in branches if (b["home_jurisdiction_code"], b["home_company_number"]) in keys]
+                elif "SELECT c.jurisdiction_code, c.company_number, c.name" in s and "FROM unnest" in s:
+                    keys = list(zip(params[0], params[1]))
+                    self._rows = [companies[k] for k in keys if k in companies]
+                elif "FROM oc_companies WHERE jurisdiction_code = ANY(%s) AND name_norm = ANY(%s)" in s:
+                    jurs, norms = set(params[0]), set(params[1])
+                    self._rows = [
+                        {
+                            "jurisdiction_code": c["jurisdiction_code"],
+                            "company_number": c["company_number"],
+                            "name": c["name"],
+                            "name_norm": c["name_norm"],
+                        }
+                        for c in companies.values()
+                        if c["jurisdiction_code"] in jurs and c["name_norm"] in norms
+                    ]
+                elif "JOIN oc_officers o" in s:
+                    keys = list(zip(params[0], params[1]))
+                    self._rows = [row for k in keys for row in officers.get(k, ())]
+                else:
+                    self._rows = []
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _FakeConn:
+            def cursor(self, *args, **kwargs):
+                return _FakeCur()
+
+        res = resolve_oc_company_principals(_FakeConn(), [("us_nc", "0460580")], max_hops=1)
+        info = res[("us_nc", "0460580")]
+        self.assertIn("Key Partners Xiv-cg, LLC", info["holding_entities"])
+        self.assertNotIn("AMERICAN SECURITY INSURANCE COMPANY", info["holding_entities"])
+        self.assertNotIn("American Security Insurance Company", info["holding_entities"])
+        self.assertNotIn("us_de/9999999", info["reached_companies"])
+
+    def test_sanitize_state_network_identities_drops_third_party_holdings_and_corp_aliases(self):
+        from states.ingest_statewide_parcels import _sanitize_state_network_identities
+
+        member_names, source_humans = _sanitize_state_network_identities(
+            display_name="BODDIE-NOELL ENTERPRISES INC",
+            group_owner_names=["BODDIE-NOELL ENTERPRISES INC", "D R HORTON", "D R HORTON INC"],
+            oc_holding_entities=[
+                "CRESCENT 1200, L.L.C.",
+                "AMERICAN SECURITY INSURANCE COMPANY",
+                "AQUA NORTH CAROLINA INC",
+                "BURGER KING COMPANY LLC",
+            ],
+            human_counts={"D R HORTON": 2, "ALICE LANDLORD": 1},
+            trusted_human_names=["ALICE LANDLORD"],
+        )
+        self.assertIn("CRESCENT 1200, L.L.C.", member_names)
+        self.assertNotIn("AMERICAN SECURITY INSURANCE COMPANY", member_names)
+        self.assertNotIn("AQUA NORTH CAROLINA INC", member_names)
+        self.assertNotIn("BURGER KING COMPANY LLC", member_names)
+        self.assertEqual(source_humans, ["ALICE LANDLORD"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1010,6 +1010,24 @@ def resolve_oc_company_principals(
 
     ra_addrs = load_oc_registered_agent_addresses(conn)
     registrar_substrings = load_registrar_address_substrings(conn)
+    learned_nominees = get_learned_nominee_managers()
+    learned_3p_principals = {
+        canonicalize_person_name(n) for n in get_learned_third_party_principals()
+    }
+    learned_3p_principals.discard("")
+
+    def _is_excluded_oc_entity_name(raw_name: Optional[str]) -> bool:
+        nm = (raw_name or "").strip()
+        if not nm:
+            return False
+        if is_excluded_third_party_entity(nm) or _INTERMEDIARY_EXCHANGE_LENDER_RE.search(nm):
+            return True
+        if learned_nominees:
+            up = nm.upper()
+            norm_b = normalize_business_name(nm)
+            if up in learned_nominees or (norm_b and norm_b in learned_nominees):
+                return True
+        return False
 
     seed_set = set(seed_keys)
     frontier: Set[Tuple[str, str]] = set(seed_keys)
@@ -1234,11 +1252,6 @@ def resolve_oc_company_principals(
                     """,
                     (c_jurs, c_nums),
                 )
-                learned_nominees = get_learned_nominee_managers()
-                learned_3p_principals = {
-                    canonicalize_person_name(n) for n in get_learned_third_party_principals()
-                }
-                learned_3p_principals.discard("")
                 for row in cur.fetchall():
                     ckey = (row["jurisdiction_code"], row["company_number"])
                     if ckey in excluded_company_keys or ckey in all_nonprofit_keys:
@@ -1437,6 +1450,10 @@ def resolve_oc_company_principals(
                     matches = by_home_jur_norm.get((hj, nn), [])
                     if len(matches) == 1:
                         p_jur, p_num, p_name = matches[0]
+                        if _is_excluded_oc_entity_name(p_name):
+                            excluded_company_keys.add((p_jur, p_num))
+                            all_nonprofit_keys.add((p_jur, p_num))
+                            continue
                         parent_edges.setdefault(branch_key, set()).add((p_jur, p_num))
                         entity_labels[(p_jur, p_num)] = p_name
                         next_frontier.add((p_jur, p_num))
@@ -1471,11 +1488,55 @@ def resolve_oc_company_principals(
                             matches = by_jur_norm.get(("us_de", pnorm), [])
                         if len(matches) == 1:
                             p_jur, p_num, p_name = matches[0]
+                            if _is_excluded_oc_entity_name(p_name):
+                                excluded_company_keys.add((p_jur, p_num))
+                                all_nonprofit_keys.add((p_jur, p_num))
+                                continue
                             parent_edges.setdefault(child_key, set()).add((p_jur, p_num))
                             entity_labels[(p_jur, p_num)] = p_name
                             next_frontier.add((p_jur, p_num))
 
             frontier = next_frontier
+
+        # Classify unvisited boundary nodes reached on the final hop so excluded 3rd parties
+        # or nonprofit co-GPs never slip into `holding_entities` / `reached_companies`.
+        boundary_nodes = [k for k in frontier if k not in visited and k not in excluded_company_keys]
+        for bidx in range(0, len(boundary_nodes), 4000):
+            bchunk = boundary_nodes[bidx : bidx + 4000]
+            cur.execute(
+                """
+                SELECT c.jurisdiction_code, c.company_number, c.name, c.company_type, c.is_nonprofit
+                FROM unnest(%s::text[], %s::text[]) AS k(j, n)
+                JOIN oc_companies c
+                  ON c.jurisdiction_code = k.j AND c.company_number = k.n
+                """,
+                ([k[0] for k in bchunk], [k[1] for k in bchunk]),
+            )
+            for row in cur.fetchall():
+                bkey = (row["jurisdiction_code"], row["company_number"])
+                cname = row.get("name") or ""
+                ctype = (row.get("company_type") or "").strip()
+                if cname:
+                    entity_labels[bkey] = cname
+                if (
+                    _is_excluded_oc_entity_name(cname)
+                    or (ctype and _EXCLUDED_OC_COMPANY_TYPE_RE.search(ctype))
+                    or any(
+                        tok in cname.upper()
+                        for tok in ("CO-OPERATIVE", "COOPERATIVE", "YACHT CLUB", "COUNTRY CLUB", "GOLF CLUB", "FAIR SOCIETY", "BOYS & GIRLS CLUB", "BOYS AND GIRLS CLUB")
+                    )
+                ):
+                    excluded_company_keys.add(bkey)
+                    all_nonprofit_keys.add(bkey)
+                elif (
+                    bool(row.get("is_nonprofit"))
+                    or (ctype and _NONPROFIT_BOARD_ISOLATED_TYPE_RE.search(ctype))
+                    or any(
+                        tok in cname.upper()
+                        for tok in ("FOUNDATION", "CHARITABLE", "COMMUNITY LAND TRUST", "HOUSING TRUST", "HOUSING DEVELOPMENT FUND", "MUTUAL HOUSING")
+                    )
+                ):
+                    all_nonprofit_keys.add(bkey)
 
         # 6. CT-Parity Sideways Bipartite Hop:
         #    Walk from verified non-homonym human principals -> their OTHER in-state
@@ -1720,7 +1781,9 @@ def resolve_oc_company_principals(
                     continue
                 seen_nodes.add(parent_node)
                 if parent_node in entity_labels:
-                    holdings.add(entity_labels[parent_node])
+                    lbl = entity_labels[parent_node]
+                    if lbl and not _is_excluded_oc_entity_name(lbl):
+                        holdings.add(lbl)
                 stack.append((parent_node, depth + 1))
         if seed in all_nonprofit_keys or len(humans) > MAX_CUMULATIVE_ROLLUP_OFFICERS or len(ct_pids) > MAX_CUMULATIVE_ROLLUP_OFFICERS:
             humans = set()
