@@ -326,7 +326,24 @@ class CheckRecorder:
         logger.info("%s [%s | %s] %s — %s", icon, jurisdiction, category, name, details)
 
 
-def run_source_only_cmd(args: List[str], db_url: str, timeout: int = 900) -> Tuple[bool, str]:
+def _commit_if_supported(conn) -> None:
+    """Release any open read transaction when given a live DB connection."""
+    if conn is not None and hasattr(conn, "commit") and not getattr(conn, "closed", False):
+        try:
+            conn.commit()
+        except Exception:
+            try:
+                if hasattr(conn, "rollback"):
+                    conn.rollback()
+            except Exception:
+                pass
+
+
+def run_source_only_cmd(
+    args: List[str], db_url: str, timeout: int = 900, *, release_conn=None
+) -> Tuple[bool, str]:
+    # Release any read transaction / AccessShareLock before spawning DDL/rebuild subprocesses.
+    _commit_if_supported(release_conn)
     env = os.environ.copy()
     env["THEYOWNWHAT_SOURCE_ONLY"] = "true"
     env["DATABASE_URL"] = db_url
@@ -349,6 +366,7 @@ def run_source_only_cmd(args: List[str], db_url: str, timeout: int = 900) -> Tup
 
 
 def snapshot_jurisdiction_metrics(conn, code: str, api_city: Optional[str]) -> Dict[str, Any]:
+    result: Dict[str, Any] = {}
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         if code == "CT":
             # Avoid full seqscan contention if safe_network_refresh is actively updating `properties`
@@ -364,13 +382,13 @@ def snapshot_jurisdiction_metrics(conn, code: str, api_city: Optional[str]) -> D
             n_row = cur.fetchone()
             cur.execute("SELECT COUNT(*) AS ce_cnt FROM code_enforcement WHERE municipality = 'HARTFORD'")
             ce_cnt = int(cur.fetchone()["ce_cnt"] or 0)
-            return {
+            result = {
                 "properties": p_cnt,
                 "networks": int(n_row["n_cnt"] or 0),
                 "max_network_size": int(n_row["max_net"] or 0),
                 "hartford_code_enforcement": ce_cnt,
             }
-        if api_city:
+        elif api_city:
             cur.execute(f"SELECT COUNT(*) AS p_cnt FROM {api_city}_properties")
             p_cnt = int(cur.fetchone()["p_cnt"] or 0)
             cur.execute(f"SELECT COUNT(*) FILTER (WHERE COALESCE(building_count, 0) > 0) AS n_cnt, COALESCE(MAX(building_count), 0) AS max_net FROM {api_city}_networks")
@@ -381,7 +399,7 @@ def snapshot_jurisdiction_metrics(conn, code: str, api_city: Optional[str]) -> D
             c_cnt = int(cur.fetchone()["c_cnt"] or 0)
             cur.execute(f"SELECT COUNT(*) AS s_cnt, COALESCE(SUM(violations_total), 0) AS v_tot FROM {api_city}_bbl_stats")
             s_row = cur.fetchone()
-            return {
+            result = {
                 "properties": p_cnt,
                 "networks": int(n_row["n_cnt"] or 0),
                 "max_network_size": int(n_row["max_net"] or 0),
@@ -390,7 +408,8 @@ def snapshot_jurisdiction_metrics(conn, code: str, api_city: Optional[str]) -> D
                 "bbl_stats_rows": int(s_row["s_cnt"] or 0),
                 "total_violations": int(s_row["v_tot"] or 0),
             }
-    return {}
+    _commit_if_supported(conn)
+    return result
 
 
 def _has_top_network_third_party_leaks(conn, api_city: str, limit: int = 2000) -> bool:
@@ -410,10 +429,13 @@ def _has_top_network_third_party_leaks(conn, api_city: str, limit: int = 2000) -
         )
         for display_name, member_names in cur.fetchall():
             if display_name and is_excluded_third_party_entity(display_name):
+                _commit_if_supported(conn)
                 return True
             for nm in member_names or ():
                 if nm and is_excluded_third_party_entity(nm):
+                    _commit_if_supported(conn)
                     return True
+    _commit_if_supported(conn)
     return False
 
 
@@ -426,6 +448,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute("SELECT source_name, refresh_status, last_refreshed_at FROM data_source_status")
         status_map = {r["source_name"]: r for r in cur.fetchall()}
+    _commit_if_supported(conn)
 
     for j in cohort["jurisdictions"]:
         code = j["code"]
@@ -435,7 +458,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
         if code == "CT":
             h_status = (status_map.get("HARTFORD_CODE_ENFORCEMENT") or {}).get("refresh_status", "").lower()
             if h_status in ("failed", "failure", "error", ""):
-                ok, out = run_source_only_cmd([sys.executable, "updater/ingest_hartford_enforcement.py"], db_url, timeout=600)
+                ok, out = run_source_only_cmd([sys.executable, "updater/ingest_hartford_enforcement.py"], db_url, timeout=600, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": "HARTFORD_CODE_ENFORCEMENT",
@@ -451,6 +474,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                     [sys.executable, "-m", "nyc.enrich_ny_dos", "--limit-corps", "600"],
                     db_url,
                     timeout=600,
+                    release_conn=conn,
                 )
                 healed.append({
                     "jurisdiction": code,
@@ -463,7 +487,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
 
         elif code == "DC":
             if pre.get("registrations", 0) == 0 or (status_map.get("DC_RENTAL_LICENSES") or {}).get("refresh_status") != "success":
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_dc_licenses.py"], db_url, timeout=900)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_dc_licenses.py"], db_url, timeout=900, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": "DC_RENTAL_LICENSES",
@@ -473,12 +497,12 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                     "log_tail": out[-300:],
                 })
             if (status_map.get("DC_CODE_ENFORCEMENT") or {}).get("refresh_status") != "success":
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "dc"], db_url, timeout=300)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "dc"], db_url, timeout=300, release_conn=conn)
                 healed.append({"jurisdiction": code, "feed": "DC_CODE_ENFORCEMENT", "success": ok, "log_tail": out[-300:]})
 
         elif code == "BALTIMORE":
             if pre.get("registrations", 0) == 0 or (status_map.get("BALTIMORE_RENTAL_REGISTRATIONS") or {}).get("refresh_status") != "success":
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_baltimore_registrations.py"], db_url, timeout=900)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_baltimore_registrations.py"], db_url, timeout=900, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": "BALTIMORE_RENTAL_REGISTRATIONS",
@@ -489,18 +513,18 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                 })
             b_enf = (status_map.get("BALTIMORE_ENFORCEMENT") or {}).get("refresh_status", "").lower()
             if b_enf in ("failed", "failure", "error", ""):
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "baltimore"], db_url, timeout=900)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "baltimore"], db_url, timeout=900, release_conn=conn)
                 healed.append({"jurisdiction": code, "feed": "BALTIMORE_CODE_ENFORCEMENT", "success": ok, "log_tail": out[-300:]})
 
         elif code == "BOSTON":
             bos_enf = (status_map.get("BOSTON_ENFORCEMENT") or {}).get("refresh_status", "").lower()
             if bos_enf in ("failed", "failure", "error", "") or (status_map.get("BOSTON_CODE_ENFORCEMENT") or {}).get("refresh_status") != "success":
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "boston"], db_url, timeout=900)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "boston"], db_url, timeout=900, release_conn=conn)
                 healed.append({"jurisdiction": code, "feed": "BOSTON_CODE_ENFORCEMENT", "success": ok, "log_tail": out[-300:]})
 
         elif code == "MINNEAPOLIS":
             if pre.get("properties", 0) < int(j.get("minProperties", 18000)):
-                ok, out = run_source_only_cmd([sys.executable, "updater/update_cities.py", "--city", "minneapolis"], db_url, timeout=600)
+                ok, out = run_source_only_cmd([sys.executable, "updater/update_cities.py", "--city", "minneapolis"], db_url, timeout=600, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": "MINNEAPOLIS",
@@ -541,7 +565,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                     })
             cur_post = snapshot_jurisdiction_metrics(conn, code, api_city)
             if cur_post.get("total_violations", 0) == 0 or (status_map.get("MINNEAPOLIS_CODE_ENFORCEMENT") or {}).get("refresh_status") != "success":
-                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "minneapolis"], db_url, timeout=900)
+                ok, out = run_source_only_cmd([sys.executable, "updater/enrich_city_enforcement.py", "--city", "minneapolis"], db_url, timeout=900, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": "MINNEAPOLIS_CODE_ENFORCEMENT",
@@ -560,7 +584,7 @@ def heal_cohort_if_needed(conn, db_url: str, cohort: Dict[str, Any]) -> List[Dic
                     cmd = [sys.executable, "states/ingest_va_parcels.py", "--rebuild-only"]
                 else:
                     cmd = [sys.executable, "states/ingest_statewide_parcels.py", "--states", api_city, "--rebuild-only"]
-                ok, out = run_source_only_cmd(cmd, db_url, timeout=1800)
+                ok, out = run_source_only_cmd(cmd, db_url, timeout=2700, release_conn=conn)
                 healed.append({
                     "jurisdiction": code,
                     "feed": api_city.upper(),
@@ -1269,6 +1293,7 @@ def main() -> int:
         if args.heal:
             for cohort in target_cohorts:
                 healed_feeds.extend(heal_cohort_if_needed(conn, db_url, cohort))
+            conn.commit()
 
         verify_global_platform(rec, api_base, nginx_base)
 
@@ -1281,6 +1306,7 @@ def main() -> int:
                     verify_city_jurisdiction(rec, conn, api_base, j_cfg)
                 elif kind == "ct_municipal_cohort":
                     verify_ct_municipal_cohort(rec, conn, api_base, j_cfg)
+                conn.commit()
                 verified_codes.append(j_cfg["code"])
     finally:
         conn.close()

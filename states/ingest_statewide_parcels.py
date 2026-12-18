@@ -247,26 +247,53 @@ def _record_status(conn, source_name: str, source_type: str, details: Dict[str, 
             """,
             (source_name, source_type, ext_date, Json(details)),
         )
-        cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix'")
+        cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key = 'completeness_matrix'")
     conn.commit()
 
 
 def _arcgis_oid_minmax(query_url: str, oid_field: str = "OBJECTID") -> Tuple[int, int]:
-    resp = requests.get(
-        query_url,
-        params={
-            "where": "1=1",
-            "outStatistics": json.dumps([
-                {"statisticType": "min", "onStatisticField": oid_field, "outStatisticFieldName": "mn"},
-                {"statisticType": "max", "onStatisticField": oid_field, "outStatisticFieldName": "mx"},
-            ]),
-            "f": "json",
-        },
-        headers=HTTP_HEADERS,
-        timeout=35,
-    ).json()
-    attrs = ((resp.get("features") or [{}])[0].get("attributes")) or {}
-    return int(attrs.get("mn") or 1), int(attrs.get("mx") or 1_000_000)
+    last_exc: Optional[Exception] = None
+    for attempt in range(3):
+        try:
+            resp = requests.get(
+                query_url,
+                params={
+                    "where": "1=1",
+                    "outStatistics": json.dumps([
+                        {"statisticType": "min", "onStatisticField": oid_field, "outStatisticFieldName": "mn"},
+                        {"statisticType": "max", "onStatisticField": oid_field, "outStatisticFieldName": "mx"},
+                    ]),
+                    "f": "json",
+                },
+                headers=HTTP_HEADERS,
+                timeout=60,
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            attrs = ((payload.get("features") or [{}])[0].get("attributes")) or {}
+            if attrs.get("mn") is not None and attrs.get("mx") is not None:
+                return int(attrs["mn"]), int(attrs["mx"])
+        except Exception as exc:
+            last_exc = exc
+        time.sleep(2 * (attempt + 1))
+
+    # Fallback to returnIdsOnly when outStatistics times out on slow ArcGIS MapServers
+    try:
+        resp = requests.get(
+            query_url,
+            params={"where": "1=1", "returnIdsOnly": "true", "f": "json"},
+            headers=HTTP_HEADERS,
+            timeout=60,
+        )
+        resp.raise_for_status()
+        oids = [int(x) for x in (resp.json().get("objectIds") or ()) if x is not None]
+        if oids:
+            return min(oids), max(oids)
+    except Exception as exc:
+        last_exc = exc
+    if last_exc is not None:
+        raise last_exc
+    return 1, 1_000_000
 
 
 def _fetch_arcgis_cursor_shard(

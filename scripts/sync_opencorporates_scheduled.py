@@ -206,7 +206,7 @@ def sync_oc_completeness_status(db_url: str, snapshot_label: Optional[str] = Non
                 """,
                 (latest_ext_date, Json(global_details)),
             )
-            cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix'")
+            cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key = 'completeness_matrix'")
         conn.commit()
         print(
             f"✓ Recorded OpenCorporates status for {len(co_rows)} registries "

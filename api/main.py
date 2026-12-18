@@ -5289,8 +5289,23 @@ def _calculate_completeness_matrix(conn):
 
         city_prop_rows = []
         if union_subqueries:
-            cursor.execute(" UNION ALL ".join(union_subqueries))
-            city_prop_rows = [dict(r) for r in cursor.fetchall()]
+            try:
+                cursor.execute(" UNION ALL ".join(union_subqueries))
+                city_prop_rows = [dict(r) for r in cursor.fetchall()]
+            except (psycopg2.errors.QueryCanceled, psycopg2.errors.LockNotAvailable, psycopg2.OperationalError) as exc:
+                logger.warning("Completeness UNION ALL contended (%s); falling back to per-city queries", exc)
+                conn.rollback()
+                for city, subq in zip(active_cities, union_subqueries):
+                    try:
+                        cursor.execute("SET LOCAL lock_timeout = 1500;")
+                        cursor.execute(subq)
+                        row = cursor.fetchone()
+                        if row:
+                            city_prop_rows.append(dict(row))
+                        conn.commit()
+                    except (psycopg2.errors.QueryCanceled, psycopg2.errors.LockNotAvailable, psycopg2.OperationalError) as city_exc:
+                        logger.warning("Completeness fallback skipped %s due to lock/timeout: %s", city, city_exc)
+                        conn.rollback()
 
         cursor.execute("""
             SELECT

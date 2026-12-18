@@ -32,9 +32,93 @@ def validate_jurisdiction_slug(jurisdiction: str) -> str:
     return slug
 
 
+def _table_has_columns(cur, table_name: str, columns: Iterable[str]) -> bool:
+    cols = list(columns)
+    cur.execute(
+        """
+        SELECT COUNT(*)
+        FROM pg_attribute a
+        JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relname = %s
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+          AND a.attname = ANY(%s)
+        """,
+        (table_name, cols),
+    )
+    return int(cur.fetchone()[0] or 0) == len(cols)
+
+
+def _indexes_exist(cur, index_names: Iterable[str]) -> bool:
+    idxs = list(index_names)
+    cur.execute(
+        """
+        SELECT COUNT(*)
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('i', 'I')
+          AND c.relname = ANY(%s)
+        """,
+        (idxs,),
+    )
+    return int(cur.fetchone()[0] or 0) == len(idxs)
+
+
+def _partition_has_default_and_indexes(
+    cur, table_name: str, parent_name: str, expected_default: str, index_names: Iterable[str]
+) -> bool:
+    cur.execute(
+        """
+        SELECT c.relispartition,
+               p.relname,
+               pg_get_expr(d.adbin, d.adrelid)
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_inherits inh ON inh.inhrelid = c.oid
+        JOIN pg_class p ON p.oid = inh.inhparent
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'jurisdiction' AND NOT a.attisdropped
+        LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
+        WHERE n.nspname = 'public' AND c.relname = %s
+        """,
+        (table_name,),
+    )
+    row = cur.fetchone()
+    if not row or not row[0] or row[1] != parent_name:
+        return False
+    default_expr = (row[2] or "").strip()
+    if f"'{expected_default}'" not in default_expr:
+        return False
+    return _indexes_exist(cur, index_names)
+
+
 def ensure_opencorporates_tables(conn) -> None:
     """Idempotently create global OpenCorporates bulk registry tables and indexes."""
     with conn.cursor() as cur:
+        if (
+            _table_has_columns(cur, "oc_companies", ("jurisdiction_code", "company_number", "is_nonprofit", "registry_url"))
+            and _table_has_columns(cur, "oc_officers", ("officer_row_id", "jurisdiction_code", "company_number"))
+            and _table_has_columns(cur, "oc_previous_names", ("id", "company_name_norm", "name_type"))
+            and _table_has_columns(cur, "oc_branches", ("branch_jurisdiction_code", "home_company_number"))
+            and _table_has_columns(cur, "oc_registered_agent_addresses", ("address_coarse",))
+            and _indexes_exist(
+                cur,
+                (
+                    "idx_oc_companies_jur_name_norm",
+                    "idx_oc_companies_jur_prefix18",
+                    "idx_oc_companies_home_entity",
+                    "idx_oc_officers_company",
+                    "idx_oc_officers_beneficial_name",
+                    "idx_oc_prev_names_jur_norm",
+                    "idx_oc_prev_names_company",
+                    "idx_oc_branches_home",
+                ),
+            )
+        ):
+            conn.commit()
+            return
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS oc_companies (
@@ -157,6 +241,43 @@ def ensure_opencorporates_tables(conn) -> None:
 def ensure_nationwide_parent_tables(conn) -> None:
     """Idempotently create LIST-partitioned parent tables (`us_*`) keyed by `jurisdiction`."""
     with conn.cursor() as cur:
+        if (
+            _table_has_columns(
+                cur,
+                "us_properties",
+                (
+                    "jurisdiction",
+                    "appraised_total",
+                    "cama_site_link",
+                    "building_photo_url",
+                    "cama_last_scraped_at",
+                    "cama_details",
+                    "source_fy",
+                ),
+            )
+            and _table_has_columns(cur, "us_networks", ("jurisdiction", "network_key"))
+            and _table_has_columns(cur, "us_hpd_registrations", ("jurisdiction", "registration_id"))
+            and _table_has_columns(cur, "us_hpd_contacts", ("jurisdiction", "source_tag"))
+            and _table_has_columns(
+                cur,
+                "us_bbl_stats",
+                (
+                    "jurisdiction",
+                    "violations_last_365d",
+                    "evictions_last_365d",
+                    "reac_score",
+                    "reac_date",
+                    "tax_delinquent",
+                    "tax_delinquent_amount",
+                    "tax_delinquent_years",
+                    "tax_delinquent_status",
+                    "tax_delinquent_as_of",
+                    "tax_delinquent_source",
+                ),
+            )
+        ):
+            conn.commit()
+            return
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS us_properties (
@@ -328,6 +449,66 @@ def ensure_jurisdiction_partition(conn, jurisdiction: str) -> None:
     ensure_nationwide_parent_tables(conn)
 
     with conn.cursor() as cur:
+        if (
+            _partition_has_default_and_indexes(
+                cur,
+                f"{jur}_properties",
+                "us_properties",
+                jur,
+                (
+                    f"{jur}_properties_bbl_uidx",
+                    f"{jur}_properties_owner_norm_idx",
+                    f"{jur}_properties_borough_idx",
+                    f"{jur}_properties_addr_trgm_idx",
+                    f"{jur}_properties_owner_trgm_idx",
+                    f"{jur}_properties_oc_entity_idx",
+                ),
+            )
+            and _partition_has_default_and_indexes(
+                cur,
+                f"{jur}_networks",
+                "us_networks",
+                jur,
+                (
+                    f"{jur}_networks_key_uidx",
+                    f"{jur}_networks_bldg_count_idx",
+                    f"{jur}_networks_unit_count_idx",
+                    f"{jur}_networks_display_trgm_idx",
+                    f"{jur}_networks_bbl_gin_idx",
+                    f"idx_{jur}_nets_primary_human_upper",
+                ),
+            )
+            and _partition_has_default_and_indexes(
+                cur,
+                f"{jur}_hpd_registrations",
+                "us_hpd_registrations",
+                jur,
+                (
+                    f"{jur}_hpd_registrations_id_uidx",
+                    f"{jur}_hpd_registrations_bbl_idx",
+                ),
+            )
+            and _partition_has_default_and_indexes(
+                cur,
+                f"{jur}_hpd_contacts",
+                "us_hpd_contacts",
+                jur,
+                (
+                    f"{jur}_hpd_contacts_reg_id_idx",
+                    f"{jur}_hpd_contacts_full_name_norm_idx",
+                ),
+            )
+            and _partition_has_default_and_indexes(
+                cur,
+                f"{jur}_bbl_stats",
+                "us_bbl_stats",
+                jur,
+                (f"{jur}_bbl_stats_bbl_uidx",),
+            )
+        ):
+            conn.commit()
+            return
+
         # Check if `{jur}_properties` already exists as a standalone legacy table vs partition
         cur.execute(
             """

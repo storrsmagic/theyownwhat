@@ -55,7 +55,7 @@ def update_status(source_name, status, details=None):
                     refresh_status = EXCLUDED.refresh_status,
                     details = COALESCE(EXCLUDED.details, data_source_status.details);
             """, (source_name, status, details))
-            cur.execute("DELETE FROM kv_cache WHERE key = 'completeness_matrix'")
+            cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key = 'completeness_matrix'")
             conn.commit()
             conn.close()
     except Exception as e:

@@ -14,32 +14,11 @@
       "overdueAfterDays": 10
     }
   },
-  "currentCycle": 1,
-  "nextCohortIndex": 8,
-  "lastRunAt": "2026-12-15T18:35:18Z",
-  "lastAdvancedAt": "2026-12-15T18:35:18Z",
-  "completedJurisdictionsInCycle": [
-    "CT",
-    "NYC",
-    "NJ",
-    "DC",
-    "BALTIMORE",
-    "BOSTON",
-    "DETROIT",
-    "MIAMI",
-    "MINNEAPOLIS",
-    "CT_MUNI_COHORT_A",
-    "PHILADELPHIA",
-    "CHICAGO",
-    "MA",
-    "CT_MUNI_COHORT_B",
-    "FL",
-    "NYS",
-    "CO",
-    "NC",
-    "WI",
-    "VT"
-  ],
+  "currentCycle": 2,
+  "nextCohortIndex": 0,
+  "lastRunAt": "2026-12-18T15:06:03Z",
+  "lastAdvancedAt": "2026-12-18T15:06:03Z",
+  "completedJurisdictionsInCycle": [],
   "cohorts": [
     {
       "id": "cohort-00-ct-nyc",
@@ -540,6 +519,21 @@
       "healedFeeds": [],
       "rolledOverToCycle": null,
       "reportPath": "docs/benchmarks/2026-12-15-cohort-07-co-nc-wi-vt-report.md",
+      "notes": "Automated battery pass"
+    },
+    {
+      "timestamp": "2026-12-18T15:06:03Z",
+      "cycle": 1,
+      "cohortId": "cohort-08-va-ar",
+      "jurisdictions": [
+        "VA",
+        "AR"
+      ],
+      "totalChecks": 24,
+      "passedChecks": 24,
+      "healedFeeds": [],
+      "rolledOverToCycle": 2,
+      "reportPath": "docs/benchmarks/2026-12-18-cohort-08-va-ar-report.md",
       "notes": "Automated battery pass"
     }
   ]

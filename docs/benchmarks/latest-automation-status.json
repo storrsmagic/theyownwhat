@@ -1,27 +1,28 @@
 {
-  "updatedAt": "2026-12-15T18:35:18Z",
+  "updatedAt": "2026-12-18T15:06:03Z",
   "rotation": {
-    "currentCycle": 1,
-    "cadencePhase": "initialCoverage",
-    "frequency": "nightly",
-    "minDaysBetweenAdvances": 0.75,
-    "overdueAfterDays": 2.0,
+    "currentCycle": 2,
+    "cadencePhase": "steadyState",
+    "frequency": "weekly",
+    "minDaysBetweenAdvances": 6.0,
+    "overdueAfterDays": 10.0,
     "isDue": false,
     "isOverdue": false,
     "daysSinceLastAdvance": 0.0,
-    "lastRunAt": "2026-12-15T18:35:18Z",
-    "lastAdvancedAt": "2026-12-15T18:35:18Z",
-    "nextDueAt": "2026-12-16T12:35:18Z",
-    "nextCohortIndex": 8,
-    "nextCohortId": "cohort-08-va-ar",
-    "nextCohortLabel": "Mid-South & Commonwealth Statewide Cadastres \u2014 Virginia & Arkansas",
+    "lastRunAt": "2026-12-18T15:06:03Z",
+    "lastAdvancedAt": "2026-12-18T15:06:03Z",
+    "nextDueAt": "2026-12-24T15:06:03Z",
+    "nextCohortIndex": 0,
+    "nextCohortId": "cohort-00-ct-nyc",
+    "nextCohortLabel": "Priority Core \u2014 Connecticut Statewide & New York City",
     "nextJurisdictions": [
-      "VA",
-      "AR"
+      "CT",
+      "NYC"
     ],
-    "completedInCycleCount": 20,
+    "completedInCycleCount": 0,
     "totalJurisdictionsCount": 22,
-    "completedJurisdictionsInCycle": [
+    "completedJurisdictionsInCycle": [],
+    "remainingJurisdictionsInCycle": [
       "CT",
       "NYC",
       "NJ",
@@ -41,29 +42,25 @@
       "CO",
       "NC",
       "WI",
-      "VT"
-    ],
-    "remainingJurisdictionsInCycle": [
+      "VT",
       "VA",
       "AR"
     ],
-    "historyCount": 8
+    "historyCount": 9
   },
   "latestAdvance": {
-    "timestamp": "2026-12-15T18:35:18Z",
+    "timestamp": "2026-12-18T15:06:03Z",
     "cycle": 1,
-    "cohortId": "cohort-07-co-nc-wi-vt",
+    "cohortId": "cohort-08-va-ar",
     "jurisdictions": [
-      "CO",
-      "NC",
-      "WI",
-      "VT"
+      "VA",
+      "AR"
     ],
-    "totalChecks": 40,
-    "passedChecks": 40,
+    "totalChecks": 24,
+    "passedChecks": 24,
     "healedFeeds": [],
-    "rolledOverToCycle": null,
-    "reportPath": "docs/benchmarks/2026-12-15-cohort-07-co-nc-wi-vt-report.md",
+    "rolledOverToCycle": 2,
+    "reportPath": "docs/benchmarks/2026-12-18-cohort-08-va-ar-report.md",
     "notes": "Automated battery pass"
   }
 }

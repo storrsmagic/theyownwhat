@@ -44,7 +44,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 import psycopg2
-from psycopg2.extras import execute_values
+from psycopg2.extras import RealDictCursor, execute_values
 import pyogrio
 from pyogrio.raw import read as raw_read
 from pyproj import Transformer
@@ -125,6 +125,8 @@ OWNER1_PRIORITY = [
     "OWNER",
     "OWNERS",
     "OWNRNAME",
+    "MLNAM",
+    "AMNAME",
     "RENAME",
     "NAME1",
     "ACCOUNT_NAME",
@@ -144,6 +146,7 @@ OWNER2_PRIORITY = [
     "PROPERTYOWNERNAME2",
     "OWNERS_NAME_2",
     "ACCOUNT_NAME2",
+    "MFNAM",
     "NAME2",
 ]
 
@@ -165,6 +168,10 @@ PARCEL_ID_PRIORITY = [
 FULL_SITE_ADDR_PRIORITY = [
     "FULL_ADDRESS",
     "FULL_ADDRE",
+    "FULLADDR",
+    "PARCELADDR",
+    "LOCATION",
+    "REM_PRCL_L",
     "SITEADDRES",
     "SITE_ADDRE",
     "SITE_ADDR",
@@ -316,9 +323,15 @@ TOTAL_VAL_PRIORITY = [
     "AS_TOTAL_ASSESS_VAL_1",
     "CURRENT_TOTAL_VALUE",
     "MVAL2026",
+    "MTOTPR",
+    "TOT_REASSE",
+    "TOTALAPPRA",
     "FAIRMARKET",
     "FAIRMARKETVALUE",
     "ASSESSMENT",
+    "PRC_TTL_APPRAIS",
+    "PRC_TTL__5",
+    "PRC_TTL__3",
     "TOTAL",
 ]
 
@@ -337,6 +350,8 @@ LAND_VAL_PRIORITY = [
     "ASSESS_LAND",
     "CURRENT_LAND_VALUE",
     "MTOTLD",
+    "PRC_TTL_APPRAIS_LND",
+    "PRC_TTL__4",
     "PRVLNDVAL",
     "TOTLLVAL",
     "LNDVALUE",
@@ -364,6 +379,7 @@ IMP_VAL_PRIORITY = [
     "CRT_MAIN_STRUCTURES",
     "CRTMAINSTRUCTURES",
     "PRC_TTL_APPRAIS_IMPROVEMENTS",
+    "PRC_TTL_AS",
     "TOTAL_ASSESSED_IMPROVEMENTS",
     "TOTAL_IMPROVEMENTS_VALUE",
     "ASSESS_IMPROVEMENTS",
@@ -376,6 +392,7 @@ IMP_VAL_PRIORITY = [
     "CURRIMPROV",
     "YR26_IMP",
     "IVAL2026",
+    "MTOTB",
     "MIMPRV",
     "IMP_VALUE",
     "IMP_VAL",
@@ -383,7 +400,6 @@ IMP_VAL_PRIORITY = [
     "IMPVALUE",
     "IMPRV",
     "IMPROV",
-    "SLH_IMPROV",
     "SUMIMPROVE",
     "MPROV__VALUE",
     "HOME_VALUE",
@@ -397,6 +413,7 @@ SALE_DATE_PRIORITY = [
     "LASTSALEDA",
     "SALEDATE",
     "SALE_DATE",
+    "DATESOLD",
     "LS_DATE2",
     "LS_DATE",
     "DTESLD",
@@ -482,6 +499,102 @@ def _pick_col(fields: Sequence[str], candidates: Sequence[str]) -> Optional[str]
         if cand in up:
             return up[cand]
     return None
+
+
+def _build_va_col_map(fields: Sequence[str], own1_col: str) -> Dict[str, Optional[str]]:
+    """Map locality GDB fields cleanly, handling Vision truncated PRC_TTL_* and dual MTOTB/MIMPRV schemas."""
+    up = {c.upper(): c for c in fields}
+    tot_col = _pick_col(fields, TOTAL_VAL_PRIORITY)
+    land_col = _pick_col(fields, LAND_VAL_PRIORITY)
+    imp_col = _pick_col(fields, IMP_VAL_PRIORITY)
+    imp_extra_col: Optional[str] = None
+
+    # Vision v8 (e.g. New Kent): PRC_TTL__3 = total improvements, PRC_TTL__4 = land, PRC_TTL__5 = total
+    if "PRC_TTL__5" in up and "PRC_TTL__3" in up:
+        imp_col = up["PRC_TTL__3"]
+        land_col = up.get("PRC_TTL__4") or land_col
+        tot_col = up["PRC_TTL__5"]
+    # Vision v7 (e.g. Lexington): PRC_TTL_AP = land, PRC_TTL__1 = building, PRC_TTL__2 = outbuilding, PRC_TTL__3 = total
+    elif "PRC_TTL_AP" in up and "PRC_TTL__1" in up and "PRC_TTL__3" in up:
+        land_col = up["PRC_TTL_AP"]
+        imp_col = up["PRC_TTL__1"]
+        imp_extra_col = up.get("PRC_TTL__2")
+        tot_col = up["PRC_TTL__3"]
+    # Vision v7 (e.g. Powhatan): PRC_TTL_AS = building, PRC_TTL__1 = land, PRC_TTL__2 = outbuilding, PRC_TTL__3 = total
+    elif "PRC_TTL_AS" in up and "PRC_TTL__1" in up and "PRC_TTL__3" in up:
+        imp_col = up["PRC_TTL_AS"]
+        imp_extra_col = up.get("PRC_TTL__2")
+        land_col = up["PRC_TTL__1"]
+        tot_col = up["PRC_TTL__3"]
+    # CAMA schemas with both main building (MTOTB) and other improvements (MIMPRV) (e.g. Amherst)
+    elif "MTOTB" in up and "MIMPRV" in up:
+        imp_col = up["MTOTB"]
+        imp_extra_col = up["MIMPRV"]
+
+    return {
+        "own1": own1_col,
+        "own2": _pick_col(fields, OWNER2_PRIORITY),
+        "pid": _pick_col(fields, PARCEL_ID_PRIORITY),
+        "site_full": _pick_col(fields, FULL_SITE_ADDR_PRIORITY),
+        "hnum": _pick_col(fields, HOUSE_NUM_PRIORITY),
+        "sname": _pick_col(fields, STREET_NAME_PRIORITY),
+        "stype": _pick_col(fields, STREET_TYPE_PRIORITY),
+        "szip": _pick_col(fields, SITE_ZIP_PRIORITY),
+        "maddr1": _pick_col(fields, MAIL_ADDR1_PRIORITY),
+        "maddr2": _pick_col(fields, MAIL_ADDR2_PRIORITY),
+        "mcity": _pick_col(fields, MAIL_CITY_PRIORITY),
+        "mstate": _pick_col(fields, MAIL_STATE_PRIORITY),
+        "mzip": _pick_col(fields, MAIL_ZIP_PRIORITY),
+        "totval": tot_col,
+        "lndval": land_col,
+        "impval": imp_col,
+        "impval_extra": imp_extra_col,
+        "sdate": _pick_col(fields, SALE_DATE_PRIORITY),
+        "sprice": _pick_col(fields, SALE_PRICE_PRIORITY),
+        "yrblt": _pick_col(fields, YEAR_BUILT_PRIORITY),
+        "units": _pick_col(fields, UNITS_PRIORITY),
+        "luse": _pick_col(fields, LAND_USE_PRIORITY),
+        "ucode": _pick_col(fields, USE_CODE_SECONDARY_PRIORITY),
+        "card_url": _pick_col(fields, CAMA_CARD_PRIORITY),
+        "photo_url": _pick_col(fields, PHOTO_URL_PRIORITY),
+        "qpid": _pick_col(fields, ["VGIN_QPID"]),
+        "loc_name": _pick_col(fields, ["VGIN_LOCALITY_NAME"]),
+    }
+
+
+def _is_numeric_cell(val: Any) -> bool:
+    """Return True if a cell holds a real numeric value (including 0), False for blanks or text flags."""
+    if val is None:
+        return False
+    if isinstance(val, (int, float, np.integer, np.floating)):
+        return not (isinstance(val, (float, np.floating)) and np.isnan(val))
+    s = _clean_str(val)
+    if not s:
+        return False
+    s_num = re.sub(r"[^0-9.-]", "", s)
+    if not s_num or s_num in ("-", ".", "-."):
+        return False
+    try:
+        float(s_num)
+        return True
+    except ValueError:
+        return False
+
+
+def _column_has_numeric_values(arr: Any) -> bool:
+    """Return True if an extracted GDB column actually contains numeric assessment values."""
+    if arr is None:
+        return False
+    if np.issubdtype(arr.dtype, np.number):
+        return bool(np.any(~np.isnan(arr))) if np.issubdtype(arr.dtype, np.floating) else len(arr) > 0
+    return any(_is_numeric_cell(v) for v in arr)
+
+
+def _combine_imp_values(v1: Optional[float], v2: Optional[float]) -> Optional[float]:
+    if v1 is None and v2 is None:
+        return None
+    total = (v1 or 0.0) + (v2 or 0.0)
+    return total if total > 0 else None
 
 
 def _to_qpid(val: Any) -> Optional[int]:
@@ -718,34 +831,7 @@ def fetch_vgin_local_schema_parcels(refresh_gdb: bool = False) -> Tuple[List[Dic
             continue
 
         qpid_col = _pick_col(fields, ["VGIN_QPID"])
-        col_map = {
-            "own1": own1_col,
-            "own2": _pick_col(fields, OWNER2_PRIORITY),
-            "pid": _pick_col(fields, PARCEL_ID_PRIORITY),
-            "site_full": _pick_col(fields, FULL_SITE_ADDR_PRIORITY),
-            "hnum": _pick_col(fields, HOUSE_NUM_PRIORITY),
-            "sname": _pick_col(fields, STREET_NAME_PRIORITY),
-            "stype": _pick_col(fields, STREET_TYPE_PRIORITY),
-            "szip": _pick_col(fields, SITE_ZIP_PRIORITY),
-            "maddr1": _pick_col(fields, MAIL_ADDR1_PRIORITY),
-            "maddr2": _pick_col(fields, MAIL_ADDR2_PRIORITY),
-            "mcity": _pick_col(fields, MAIL_CITY_PRIORITY),
-            "mstate": _pick_col(fields, MAIL_STATE_PRIORITY),
-            "mzip": _pick_col(fields, MAIL_ZIP_PRIORITY),
-            "totval": _pick_col(fields, TOTAL_VAL_PRIORITY),
-            "lndval": _pick_col(fields, LAND_VAL_PRIORITY),
-            "impval": _pick_col(fields, IMP_VAL_PRIORITY),
-            "sdate": _pick_col(fields, SALE_DATE_PRIORITY),
-            "sprice": _pick_col(fields, SALE_PRICE_PRIORITY),
-            "yrblt": _pick_col(fields, YEAR_BUILT_PRIORITY),
-            "units": _pick_col(fields, UNITS_PRIORITY),
-            "luse": _pick_col(fields, LAND_USE_PRIORITY),
-            "ucode": _pick_col(fields, USE_CODE_SECONDARY_PRIORITY),
-            "card_url": _pick_col(fields, CAMA_CARD_PRIORITY),
-            "photo_url": _pick_col(fields, PHOTO_URL_PRIORITY),
-            "qpid": qpid_col,
-            "loc_name": _pick_col(fields, ["VGIN_LOCALITY_NAME"]),
-        }
+        col_map = _build_va_col_map(fields, own1_col)
         selected_tables.append((layer_name, _clean_locality_label(layer_name), col_map))
 
         if qpid_col:
@@ -799,6 +885,7 @@ def fetch_vgin_local_schema_parcels(refresh_gdb: bool = False) -> Tuple[List[Dic
         a_tv = _col("totval")
         a_lv = _col("lndval")
         a_iv = _col("impval")
+        a_iv_extra = _col("impval_extra")
         a_sd = _col("sdate")
         a_sp = _col("sprice")
         a_yb = _col("yrblt")
@@ -809,7 +896,7 @@ def fetch_vgin_local_schema_parcels(refresh_gdb: bool = False) -> Tuple[List[Dic
         a_photo = _col("photo_url")
         a_qp = _col("qpid")
         a_ln = _col("loc_name")
-        has_imp_col = a_iv is not None
+        has_imp_col = _column_has_numeric_values(a_iv) or _column_has_numeric_values(a_iv_extra)
 
         for i in range(n_rows):
             owner1 = _clean_str(a_own1[i]) if a_own1 is not None else None
@@ -844,7 +931,10 @@ def fetch_vgin_local_schema_parcels(refresh_gdb: bool = False) -> Tuple[List[Dic
                 if parts:
                     real_site = _clean_va_site_address(" ".join(parts))
 
-            imp_val = _clean_money(a_iv[i]) if a_iv is not None else None
+            imp_val = _combine_imp_values(
+                _clean_money(a_iv[i]) if a_iv is not None else None,
+                _clean_money(a_iv_extra[i]) if a_iv_extra is not None else None,
+            )
             land_val = _clean_money(a_lv[i]) if a_lv is not None else None
             tot_val = _clean_money(a_tv[i]) if a_tv is not None else None
             if tot_val is None and (land_val is not None or imp_val is not None):
@@ -1226,32 +1316,7 @@ def prune_and_enrich_va_from_local_gdb(conn) -> Dict[str, int]:
         if not own1_col:
             continue
 
-        cmap = {
-            "own1": own1_col,
-            "pid": _pick_col(fields, PARCEL_ID_PRIORITY),
-            "site_full": _pick_col(fields, FULL_SITE_ADDR_PRIORITY),
-            "hnum": _pick_col(fields, HOUSE_NUM_PRIORITY),
-            "sname": _pick_col(fields, STREET_NAME_PRIORITY),
-            "stype": _pick_col(fields, STREET_TYPE_PRIORITY),
-            "maddr1": _pick_col(fields, MAIL_ADDR1_PRIORITY),
-            "maddr2": _pick_col(fields, MAIL_ADDR2_PRIORITY),
-            "mcity": _pick_col(fields, MAIL_CITY_PRIORITY),
-            "mstate": _pick_col(fields, MAIL_STATE_PRIORITY),
-            "mzip": _pick_col(fields, MAIL_ZIP_PRIORITY),
-            "totval": _pick_col(fields, TOTAL_VAL_PRIORITY),
-            "lndval": _pick_col(fields, LAND_VAL_PRIORITY),
-            "impval": _pick_col(fields, IMP_VAL_PRIORITY),
-            "sdate": _pick_col(fields, SALE_DATE_PRIORITY),
-            "sprice": _pick_col(fields, SALE_PRICE_PRIORITY),
-            "yrblt": _pick_col(fields, YEAR_BUILT_PRIORITY),
-            "units": _pick_col(fields, UNITS_PRIORITY),
-            "luse": _pick_col(fields, LAND_USE_PRIORITY),
-            "ucode": _pick_col(fields, USE_CODE_SECONDARY_PRIORITY),
-            "card_url": _pick_col(fields, CAMA_CARD_PRIORITY),
-            "photo_url": _pick_col(fields, PHOTO_URL_PRIORITY),
-            "qpid": _pick_col(fields, ["VGIN_QPID"]),
-            "loc_name": _pick_col(fields, ["VGIN_LOCALITY_NAME"]),
-        }
+        cmap = _build_va_col_map(fields, own1_col)
         fallback_loc = _clean_locality_label(layer_name)
         needed_cols = sorted({c for c in cmap.values() if c is not None})
         meta_t, _, _, fdata = raw_read(
@@ -1272,6 +1337,7 @@ def prune_and_enrich_va_from_local_gdb(conn) -> Dict[str, int]:
         a_tv = _col("totval")
         a_lv = _col("lndval")
         a_iv = _col("impval")
+        a_iv_extra = _col("impval_extra")
         a_sd = _col("sdate")
         a_sp = _col("sprice")
         a_yb = _col("yrblt")
@@ -1282,7 +1348,7 @@ def prune_and_enrich_va_from_local_gdb(conn) -> Dict[str, int]:
         a_photo = _col("photo_url")
         a_qp = _col("qpid")
         a_ln = _col("loc_name")
-        has_imp_col = a_iv is not None
+        has_imp_col = _column_has_numeric_values(a_iv) or _column_has_numeric_values(a_iv_extra)
 
         for i in range(n_rows):
             qpid_val = _to_qpid(a_qp[i]) if a_qp is not None else None
@@ -1311,7 +1377,10 @@ def prune_and_enrich_va_from_local_gdb(conn) -> Dict[str, int]:
                 if parts:
                     real_site = _clean_va_site_address(" ".join(parts))
 
-            imp_val = _clean_money(a_iv[i]) if a_iv is not None else None
+            imp_val = _combine_imp_values(
+                _clean_money(a_iv[i]) if a_iv is not None else None,
+                _clean_money(a_iv_extra[i]) if a_iv_extra is not None else None,
+            )
             land_val = _clean_money(a_lv[i]) if a_lv is not None else None
             tot_val = _clean_money(a_tv[i]) if a_tv is not None else None
             if tot_val is None and (land_val is not None or imp_val is not None):
@@ -1420,6 +1489,46 @@ def prune_and_enrich_va_from_local_gdb(conn) -> Dict[str, int]:
     return {"deleted": deleted_vgin + deleted_sql, "enriched": updated_rows}
 
 
+def _fetch_va_feed_with_db_fallback(
+    conn,
+    source_system: str,
+    fetch_fn,
+    *args,
+    min_live_rows: int = 1,
+    **kwargs,
+) -> List[Dict[str, Any]]:
+    """Fetch a live VA regional GIS feed, falling back to existing `va_properties` rows
+    for `source_system` during transient upstream ArcGIS timeouts/outages."""
+    try:
+        rows = fetch_fn(*args, **kwargs)
+        if len(rows) >= min_live_rows:
+            return rows
+        raise RuntimeError(f"{source_system} returned only {len(rows)} rows (<{min_live_rows})")
+    except Exception as exc:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT bbl, address, borough, zip_code, owner_name, owner_name_norm,
+                       owner_co_name, owner_is_truncated, mailing_address, mailing_address_norm,
+                       mailing_address_coarse, mailing_state, land_use, bld_class, num_floors,
+                       units_res, units_total, year_built, assessed_total, last_sale_date,
+                       last_sale_price, latitude, longitude, cama_site_link,
+                       building_photo_url, source_system
+                FROM va_properties
+                WHERE source_system = %s
+                """,
+                (source_system,),
+            )
+            cached = [dict(r) for r in cur.fetchall()]
+        conn.commit()
+        if cached:
+            print(
+                f"  ! [{source_system}] Upstream fetch degraded ({exc}); preserving {len(cached):,} existing `va_properties` rows (partial_live)."
+            )
+            return cached
+        raise
+
+
 def ingest_virginia(*, rebuild_only: bool = False, refresh_gdb: bool = False, prune_and_enrich_local: bool = False) -> Tuple[int, int]:
     t0 = time.time()
     conn = psycopg2.connect(DATABASE_URL)
@@ -1429,9 +1538,15 @@ def ingest_virginia(*, rebuild_only: bool = False, refresh_gdb: bool = False, pr
             prune_and_enrich_va_from_local_gdb(conn)
         elif not rebuild_only:
             vgin_rows, covered = fetch_vgin_local_schema_parcels(refresh_gdb=refresh_gdb)
-            hr_rows = fetch_hrgeo_hampton_roads_parcels(covered)
-            hen_rows = fetch_henrico_parcels()
-            pwc_rows = fetch_prince_william_parcels()
+            hr_rows = _fetch_va_feed_with_db_fallback(
+                conn, "VA_HRGEO_REGIONAL_PARCELS", fetch_hrgeo_hampton_roads_parcels, covered, min_live_rows=100_000
+            )
+            hen_rows = _fetch_va_feed_with_db_fallback(
+                conn, "VA_HENRICO_COUNTY_CAMA", fetch_henrico_parcels, min_live_rows=50
+            )
+            pwc_rows = _fetch_va_feed_with_db_fallback(
+                conn, "VA_PRINCE_WILLIAM_CAMA", fetch_prince_william_parcels, min_live_rows=50_000
+            )
 
             deduped: Dict[str, Dict[str, Any]] = {}
             for p in (*vgin_rows, *hr_rows, *hen_rows, *pwc_rows):
@@ -1473,6 +1588,8 @@ def ingest_virginia(*, rebuild_only: bool = False, refresh_gdb: bool = False, pr
                     p["last_sale_price"],
                     p["latitude"],
                     p["longitude"],
+                    p.get("cama_site_link"),
+                    p.get("building_photo_url"),
                     p["source_system"],
                 )
                 for p in deduped.values()
@@ -1481,26 +1598,94 @@ def ingest_virginia(*, rebuild_only: bool = False, refresh_gdb: bool = False, pr
             del deduped
 
             print(
-                f"Writing {len(rows):,} deduplicated Virginia (`va`) parcels across {localities_cnt} localities into `va_properties`..."
+                f"Writing {len(rows):,} deduplicated Virginia (`va`) parcels across {localities_cnt} localities into `va_properties` via zero-lock staging swap..."
             )
+            staging_prop_tbl = "va_properties_staging"
             with conn.cursor() as cur:
-                cur.execute("TRUNCATE TABLE va_properties;")
+                cur.execute(f"DROP TABLE IF EXISTS public.{staging_prop_tbl};")
+                cur.execute(
+                    f"CREATE TABLE public.{staging_prop_tbl} "
+                    f"(LIKE public.us_properties INCLUDING DEFAULTS INCLUDING GENERATED INCLUDING STORAGE);"
+                )
+                cur.execute(f"ALTER TABLE public.{staging_prop_tbl} ALTER COLUMN jurisdiction SET DEFAULT 'va';")
+                cur.execute(
+                    f"ALTER TABLE public.{staging_prop_tbl} "
+                    f"ADD CONSTRAINT {staging_prop_tbl}_jur_chk CHECK (jurisdiction = 'va');"
+                )
+            conn.commit()
+
+            with conn.cursor() as cur:
                 execute_values(
                     cur,
-                    """
-                    INSERT INTO va_properties (
+                    f"""
+                    INSERT INTO {staging_prop_tbl} (
                         jurisdiction, bbl, address, borough, zip_code, owner_name, owner_name_norm,
                         owner_co_name, owner_is_truncated, mailing_address, mailing_address_norm,
                         mailing_address_coarse, mailing_state, land_use, bld_class, num_floors,
                         units_res, units_total, year_built, assessed_total, last_sale_date,
-                        last_sale_price, latitude, longitude, source_system
+                        last_sale_price, latitude, longitude, cama_site_link, building_photo_url, source_system
                     )
-                    VALUES %s
-                    ON CONFLICT (jurisdiction, bbl) DO NOTHING;
+                    VALUES %s;
                     """,
                     rows,
                     page_size=3000,
                 )
+                cur.execute(
+                    f"ALTER TABLE public.{staging_prop_tbl} "
+                    f"ADD CONSTRAINT {staging_prop_tbl}_pkey PRIMARY KEY (jurisdiction, bbl);"
+                )
+                cur.execute(f"CREATE UNIQUE INDEX {staging_prop_tbl}_bbl_uidx ON public.{staging_prop_tbl} (bbl);")
+                cur.execute(f"CREATE INDEX {staging_prop_tbl}_owner_norm_idx ON public.{staging_prop_tbl} (owner_name_norm);")
+                cur.execute(f"CREATE INDEX {staging_prop_tbl}_borough_idx ON public.{staging_prop_tbl} (borough);")
+                cur.execute(
+                    f"CREATE INDEX {staging_prop_tbl}_addr_trgm_idx "
+                    f"ON public.{staging_prop_tbl} USING GIN (address gin_trgm_ops);"
+                )
+                cur.execute(
+                    f"CREATE INDEX {staging_prop_tbl}_owner_trgm_idx "
+                    f"ON public.{staging_prop_tbl} USING GIN (owner_name gin_trgm_ops);"
+                )
+                cur.execute(
+                    f"CREATE INDEX {staging_prop_tbl}_oc_entity_idx "
+                    f"ON public.{staging_prop_tbl} (oc_jurisdiction_code, oc_company_number) "
+                    f"WHERE oc_company_number IS NOT NULL;"
+                )
+                cur.execute(f"ANALYZE public.{staging_prop_tbl};")
+            conn.commit()
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM pg_inherits
+                        WHERE inhrelid = to_regclass('public.va_properties')
+                          AND inhparent = to_regclass('public.us_properties')
+                    )
+                    """
+                )
+                is_prop_part = bool(cur.fetchone()[0])
+                if is_prop_part:
+                    cur.execute("ALTER TABLE public.us_properties DETACH PARTITION public.va_properties;")
+                cur.execute("DROP TABLE IF EXISTS public.va_properties;")
+                cur.execute(f"ALTER TABLE public.{staging_prop_tbl} RENAME TO va_properties;")
+                cur.execute(
+                    f"ALTER TABLE public.va_properties "
+                    f"RENAME CONSTRAINT {staging_prop_tbl}_pkey TO va_properties_pkey;"
+                )
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_bbl_uidx RENAME TO va_properties_bbl_uidx;")
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_owner_norm_idx RENAME TO va_properties_owner_norm_idx;")
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_borough_idx RENAME TO va_properties_borough_idx;")
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_addr_trgm_idx RENAME TO va_properties_addr_trgm_idx;")
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_owner_trgm_idx RENAME TO va_properties_owner_trgm_idx;")
+                cur.execute(f"ALTER INDEX public.{staging_prop_tbl}_oc_entity_idx RENAME TO va_properties_oc_entity_idx;")
+                if is_prop_part:
+                    cur.execute(
+                        "ALTER TABLE public.us_properties ATTACH PARTITION public.va_properties FOR VALUES IN ('va');"
+                    )
+                    cur.execute(
+                        f"ALTER TABLE public.va_properties DROP CONSTRAINT IF EXISTS {staging_prop_tbl}_jur_chk;"
+                    )
             conn.commit()
             del rows
 

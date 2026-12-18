@@ -265,10 +265,10 @@ def _record_status(
         keys = ["completeness_matrix"]
         for c in invalidate_cities:
             keys.extend([f"city_stats:{c}", f"city_stats:v1:{c}", f"city_stats:v2:{c}"])
-        cur.execute("DELETE FROM kv_cache WHERE key = ANY(%s)", (keys,))
-        cur.execute("DELETE FROM kv_cache WHERE key LIKE 'monitor_non_ct:%'")
+        cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key = ANY(%s)", (keys,))
+        cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key LIKE 'monitor_non_ct:%'")
         for c in invalidate_cities:
-            cur.execute("DELETE FROM kv_cache WHERE key LIKE %s", (f"city_top_nets:%:{c}:%",))
+            cur.execute("UPDATE kv_cache SET created_at = NOW() - INTERVAL '25 hours' WHERE key LIKE %s", (f"city_top_nets:%:{c}:%",))
     conn.commit()
 
 
